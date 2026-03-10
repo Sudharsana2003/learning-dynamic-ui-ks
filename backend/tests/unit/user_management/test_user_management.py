@@ -112,7 +112,9 @@ class LanguageUpdateSerializerTest(TestCase):
     """Test LanguageUpdateSerializer"""
 
     def setUp(self):
-        self.language = Language.objects.create(code="hi", name="Hindi")
+        self.language, _ = Language.objects.get_or_create(
+            code="hi", defaults={"name": "Hindi"}
+        )
 
     def test_valid_language_update(self):
         """Test valid language update data"""
@@ -166,17 +168,23 @@ class UserManagementAPITest(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("error", response.json())
 
-    @patch("user_management.views.auth_viewset.get_otp_from_message_central")
-    def test_send_otp_external_provider(self, mock_get_otp):
+    @patch("user_management.views.auth_viewset.get_otp_provider")
+    def test_send_otp_external_provider(self, mock_get_provider):
         """Test send OTP with external provider"""
-        # Mock successful OTP response
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.json.return_value = {
-            "responseCode": 200,
-            "verificationId": "test_verification_id",
-        }
-        mock_get_otp.return_value = mock_response
+        # Mock OTP provider
+        from otp.providers.base import OTPSendResponse
+
+        mock_provider = MagicMock()
+        mock_provider.send_otp.return_value = OTPSendResponse(
+            success=True,
+            verification_id="test_verification_id",
+            phone_number="+919876543210",
+            message="SUCCESS",
+            timeout=60,
+            transaction_id="test_transaction_id",
+        )
+        mock_provider.provider_name = "message_central"
+        mock_get_provider.return_value = mock_provider
 
         response = self.client.post(
             "/api/user/send_otp/",
@@ -191,7 +199,10 @@ class UserManagementAPITest(APITestCase):
         self.assertEqual(response.status_code, 200)
         response_data = response.json()
         self.assertEqual(response_data["responseCode"], 200)
-        self.assertEqual(response_data["verificationId"], "test_verification_id")
+        self.assertIn("verificationId", response_data["data"])
+        self.assertEqual(
+            response_data["data"]["verificationId"], "test_verification_id"
+        )
 
     def test_send_otp_missing_data(self):
         """Test send OTP with missing data"""
@@ -208,14 +219,14 @@ class UserManagementAPITest(APITestCase):
 
     @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
     @patch("user_management.views.auth_viewset.get_tokens_for_user")
-    @patch("user_management.views.auth_viewset.validate_otp_by_message_central")
+    @patch("user_management.views.auth_viewset.get_otp_provider")
     @patch("user_management.views.auth_viewset.capture_event")
     @patch("user_management.views.auth_viewset.identify_user")
     def test_verify_otp_new_user(
         self,
         mock_identify,
         mock_capture,
-        mock_validate_otp,
+        mock_get_provider,
         mock_get_tokens,
         mock_create_user,
     ):
@@ -229,10 +240,18 @@ class UserManagementAPITest(APITestCase):
             full_name="Test User",
         )
 
-        # Mock successful OTP validation
-        mock_response = MagicMock()
-        mock_response.json.return_value = {"responseCode": 200}
-        mock_validate_otp.return_value = mock_response
+        # Mock OTP provider verification
+        from otp.providers.base import OTPVerifyResponse
+
+        mock_provider = MagicMock()
+        mock_provider.verify_otp.return_value = OTPVerifyResponse(
+            success=True,
+            status="approved",
+            phone_number="+919876543210",
+            message="OTP verified successfully",
+        )
+        mock_provider.provider_name = "message_central"
+        mock_get_provider.return_value = mock_provider
 
         # Mock token generation
         mock_get_tokens.return_value = {
@@ -262,39 +281,48 @@ class UserManagementIntegrationTest(APITestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.language = Language.objects.create(code="hi", name="Hindi")
+        self.language, _ = Language.objects.get_or_create(
+            code="hi", defaults={"name": "Hindi"}
+        )
 
     @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
     @patch("user_management.views.auth_viewset.get_tokens_for_user")
-    @patch("user_management.views.auth_viewset.validate_otp_by_message_central")
-    @patch("user_management.views.auth_viewset.get_otp_from_message_central")
+    @patch("user_management.views.auth_viewset.get_otp_provider")
     @patch("user_management.views.auth_viewset.capture_event")
     @patch("user_management.views.auth_viewset.identify_user")
     def test_complete_user_registration_flow(
         self,
         mock_identify,
         mock_capture,
-        mock_send_otp,
-        mock_validate_otp,
+        mock_get_provider,
         mock_get_tokens,
         mock_create_user,
     ):
         """Test complete user registration flow"""
         mock_create_user.return_value = True
+
         # 1. Check user doesn't exist
         response = self.client.post(
             "/api/user/check_user_exists/", {"phone_number": "+919876543210"}
         )
         self.assertFalse(response.json()["exists"])
 
-        # 2. Send OTP
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.json.return_value = {
-            "responseCode": 200,
-            "verificationId": "test_verification_id",
-        }
-        mock_send_otp.return_value = mock_response
+        # 2. Send OTP - Mock OTP provider
+        from otp.providers.base import OTPSendResponse, OTPVerifyResponse
+
+        mock_provider = MagicMock()
+        mock_provider.provider_name = "message_central"
+
+        # Mock send_otp
+        mock_provider.send_otp.return_value = OTPSendResponse(
+            success=True,
+            verification_id="test_verification_id",
+            phone_number="+919876543210",
+            message="SUCCESS",
+            timeout=60,
+            transaction_id="test_transaction_id",
+        )
+        mock_get_provider.return_value = mock_provider
 
         response = self.client.post(
             "/api/user/send_otp/",
@@ -310,10 +338,13 @@ class UserManagementIntegrationTest(APITestCase):
         # Verify user was created during send_otp
         self.assertTrue(User.objects.filter(phone_number="+919876543210").exists())
 
-        # 3. Verify OTP and create user
-        mock_response = MagicMock()
-        mock_response.json.return_value = {"responseCode": 200}
-        mock_validate_otp.return_value = mock_response
+        # 3. Verify OTP - Mock verify_otp
+        mock_provider.verify_otp.return_value = OTPVerifyResponse(
+            success=True,
+            status="approved",
+            phone_number="+919876543210",
+            message="OTP verified successfully",
+        )
 
         mock_get_tokens.return_value = {
             "access": "test_access_token",

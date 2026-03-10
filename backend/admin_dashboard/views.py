@@ -815,15 +815,26 @@ def episode_edit(request, episode_id):
                     )
                     raise ValueError("Duplicate title")
 
-                # Check for duplicate episode number within the same show
+                # Check for duplicate episode number within the same season
+                # (mirrors the unique_together constraint: season + episode_number)
+                new_season_id = request.POST.get("season") or None
                 number_duplicates = Episode.objects.filter(
-                    show=show, episode_number=new_episode_number
+                    season_id=new_season_id, episode_number=new_episode_number
                 ).exclude(id=episode.id)
 
                 if number_duplicates.exists():
+                    if new_season_id:
+                        from contents.models import Season as SeasonModel
+
+                        season_obj = SeasonModel.objects.filter(
+                            id=new_season_id
+                        ).first()
+                        location_name = season_obj.title if season_obj else show.title
+                    else:
+                        location_name = show.title
                     messages.error(
                         request,
-                        f'Episode number {new_episode_number} already exists in "{show.title}". '
+                        f'Episode number {new_episode_number} already exists in "{location_name}". '
                         f"Please choose a different episode number.",
                     )
                     raise ValueError("Duplicate episode number")
@@ -4479,6 +4490,22 @@ def user_subscription_delete(request, subscription_id):
 
     return redirect(
         "admin_dashboard:user_subscription_detail", subscription_id=subscription_id
+    )
+
+
+@login_required
+@requires_revenue_reader
+def subscription_management_guidelines(request):
+    """
+    Subscription package setup guidelines page.
+    Displays comprehensive instructions for configuring subscription plans across
+    Google Play Console, RevenueCat, and CMS.
+    """
+    context = {
+        "page_title": "Subscription Package Setup Guidelines",
+    }
+    return render(
+        request, "admin_dashboard/subscription_management_guidelines.html", context
     )
 
 

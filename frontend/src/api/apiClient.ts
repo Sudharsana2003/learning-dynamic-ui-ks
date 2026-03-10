@@ -65,6 +65,7 @@ const PUBLIC_ENDPOINTS = [
   '/user/check_user_exists',
   '/user/token/refresh',
   '/user/validate_token',
+  '/user/apple_auth',
 ];
 
 // Request tracking for retries

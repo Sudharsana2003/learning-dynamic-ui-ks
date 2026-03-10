@@ -3,6 +3,8 @@ Admin Dashboard Models
 Role-based access control for the CMS admin dashboard
 """
 
+from simple_history.models import HistoricalRecords
+
 from django.conf import settings
 from django.db import models
 
@@ -60,6 +62,7 @@ class CMSRole(models.Model):
     can_read = models.BooleanField(default=True)
     can_update = models.BooleanField(default=False)
     can_delete = models.BooleanField(default=False)
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name = "CMS Role"

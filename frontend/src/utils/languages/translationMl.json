@@ -91,6 +91,35 @@
     "loading_messages": "സന്ദേശങ്ങൾ ലോഡ് ചെയ്യുന്നു...",
     "add_comment_placeholder": "ഒരു അഭിപ്രായം ചേർക്കുക..."
   },
+  "buy_coins_modal": {
+    "accessibility_label": "Purchase coin modal",
+    "title": "Buy Coins",
+    "this_episode": "This Episode:",
+    "balance": "Balance:",
+    "loading": "Loading...",
+    "failed_to_load_packages": "Failed to load packages",
+    "verification_failed": "Verification failed: {{error}}",
+    "purchase_failed": "Purchase failed",
+    "order_creation_failed": "Failed to create purchase order. Please try again.",
+    "dev_mode_error": "Purchases are not available in development mode. Please test on a production build.",
+    "package_not_available": "Selected coin package is not available for purchase.",
+    "invalid_transaction": "Could not get valid transaction ID. Please contact support.",
+    "coin_grant_failed": "Failed to grant coins. Please contact support.",
+    "network_error": "Network error. Please check your connection and try again.",
+    "purchase_cancelled": "Purchase was cancelled.",
+    "billing_error": "Billing error. Please check your payment method.",
+    "welcome_title": "Welcome Offer! Get bonus coins on your first purchase",
+    "welcome_hint": "Special deals for new users only",
+    "first_time_offers": "First-Time Offers",
+    "coins_count": "{{count}} Coins",
+    "limited_time": "Limited Time",
+    "bonus_coins": "+{{count}} Bonus Coins",
+    "first_7_days": "Only for first 7 days",
+    "get_package": "Get {{name}}",
+    "try_premium_hint": "Try Premium content for just {{currency}}{{price}}!",
+    "active_plan": "Active: {{name}}",
+    "days_remaining": "{{count}} days remaining"
+  },
   "profile_screen": {
     "default_user_name": "ഉപയോക്താവ്",
     "id_label": "ഐഡി",
@@ -516,7 +545,7 @@
     "top_up": "ടോപ്പ് അപ്പ്",
     "transaction_history": "ഇടപാട് ചരിത്രം",
     "consumption_records": "ഉപയോഗ രേഖകൾ",
-    "autoplay_next_video": "അടുത്ത വീഡിയോ സ്വയം പ്ലേ ചെയ്യുക"
+    "autoplay_next_video": "അടുത്ത വീഡിയോ ഓട്ടോ അൺലോക്ക് ചെയ്യുക"
   },
   "rewards": {
     "header": {
@@ -543,7 +572,8 @@
       "buttons": {
         "login": "ലോഗിൻ",
         "turn_on": "ഓൺ ചെയ്യുക",
-        "follow": "പിന്തുടരുക"
+        "follow": "പിന്തുടരുക",
+        "claimed": "ക്ലെയിം ചെയ്തു"
       }
     }
   },
@@ -572,7 +602,8 @@
       "buttons": {
         "login": "ലോഗിൻ",
         "turn_on": "ഓൺ ചെയ്യുക",
-        "follow": "പിന്തുടരുക"
+        "follow": "പിന്തുടരുക",
+        "claimed": "ക്ലെയിം ചെയ്തു"
       }
     },
     "rewards_popup": {
@@ -616,7 +647,26 @@
       "original": "യഥാർത്ഥം"
     },
     "episode_counter": "എപി.",
-    "loading": "എപ്പിസോഡ് ലോഡ് ചെയ്യുന്നു..."
+    "loading": "എപ്പിസോഡ് ലോഡ് ചെയ്യുന്നു...",
+    "auto_bookmarked_toast": "മൈ ഫോളോയിങ്ങിൽ ചേർക്കപ്പെട്ടു"
+  },
+  "show_rating_modal": {
+    "title": "ഇതുവരെ നാടകം ഇഷ്ടപ്പെട്ടോ?",
+    "subtitle": "നിങ്ങളുടെ അഭിപ്രായം റേറ്റ് ചെയ്ത് പറയൂ!",
+    "comment_placeholder": "കഥ, സബ്‌ടൈറ്റിലുകൾ, ശബ്ദ അഭിനയം അല്ലെങ്കിൽ മറ്റേതെങ്കിലും കാര്യത്തെക്കുറിച്ച് നിങ്ങളുടെ ചിന്തകൾ പങ്കിടുക",
+    "submit": "സമർപ്പിക്കുക",
+    "submitting": "സമർപ്പിക്കുന്നു...",
+    "submit_success": "നിങ്ങളുടെ അഭിപ്രായത്തിന് നന്ദി!"
+  },
+  "bottom_sheet_rating": {
+    "title": "ഈ നാടകത്തിന് റേറ്റ് ചെയ്യാൻ താരങ്ങളിൽ ടാപ്പ് ചെയ്യുക",
+    "comment_placeholder": "കഥ, സബ്‌ടൈറ്റിലുകൾ, ശബ്ദ അഭിനയം അല്ലെങ്കിൽ മറ്റേതെങ്കിലും കാര്യത്തെക്കുറിച്ച് നിങ്ങളുടെ ചിന്തകൾ പങ്കിടുക",
+    "submit": "സമർപ്പിക്കുക",
+    "star_1": "വളരെ മോശം",
+    "star_2": "ശരാശരി",
+    "star_3": "നല്ലത്",
+    "star_4": "ശുപാർശ ചെയ്യുന്നു",
+    "star_5": "കാണാതെ പോകരുത്"
   },
   "video_player": {
     "speed_playing": ">> 2.0x വേഗതയിൽ പ്ലേ ചെയ്യുന്നു",
@@ -689,7 +739,8 @@
     "episodes": "എപ്പിസോഡുകൾ",
     "episodes_count": "{{count}} എപ്പിസോഡുകൾ",
     "no_image": "ചിത്രമില്ല",
-    "rated": "{{rating}} ({{total}}) റേറ്റുചെയ്‌തത്"
+    "rated": "{{rating}} ({{total}}) റേറ്റുചെയ്‌തത്",
+    "rating_gate_message": "റേറ്റ് ചെയ്യുന്നതിന് മുമ്പ് കുറഞ്ഞത് 3 എപ്പിസോഡുകൾ കാണുക."
   },
   "synopsis_tab": {
     "more_like_this": "ഇതുപോലെയുള്ളവ",
@@ -717,7 +768,7 @@
     "card_subtitle": "സുഹൃത്തുകളെ ക്ഷണിച്ച് നാണയങ്ങൾ സമ്പാദിക്കൂ — മാസം പരമാവധി 5 പരിചയപ്പെടുത്തലുകൾ!",
     "no_referrals": "ഈ മാസം നിങ്ങൾ ഇതുവരെ ആരെയും ക്ഷണിച്ചിട്ടില്ല ({{current}}/{{total}})",
     "share_hint": "ആദ്യ സുഹൃത്തിനൊപ്പം പങ്കുവച്ച് 10 നാണയങ്ങൾ സമ്പാദിക്കൂ",
-    "invite_button": "ക്ഷണിച്ച് നാണയങ്ങൾ സമ്പാദിക്കൂ",
+    "invite_button": "ക്ഷണിക്കൂ",
     "how_to_title": "നാണയങ്ങൾ എങ്ങനെ സമ്പാദിക്കാം?",
     "step_1_title": "പടി 1",
     "step_1_desc": "നിങ്ങളുടെ ക്ഷണ ലിങ്ക് സുഹൃത്തുകൾക്ക് അയയ്ക്കുക",
@@ -736,5 +787,60 @@
     "title": "അഭിനന്ദനങ്ങൾ!",
     "description": "നിങ്ങൾ വിജയകരമായി സുഹൃത്തുക്കളെ ക്ഷണിച്ച് {{coins}} നാണയങ്ങൾ സമ്പാദിച്ചു!",
     "claim_button": "ബഹുമതികൾ ക്ലെയിം ചെയ്യുക"
+  },
+  "genre_screen": {
+    "tab_trending": "ട്രെൻഡിങ്",
+    "tab_latest": "പുതിയത്"
+  },
+  "festival_offer_screen": {
+    "back": "പിന്നോട്ട്",
+    "hero_title": "ക്രിസ്മസ് സ്പെഷ്യൽ",
+    "hero_subtitle": "ഏറ്റവും മികച്ച വിലയ്ക്ക് നാണയങ്ങൾ നേടൂ!",
+    "auto_refill": "ഓട്ടോ റീഫിൽ ലഭ്യമാണ്",
+    "cancel_anytime": "ഏത് സമയത്തും റദ്ദാക്കാം",
+    "choose_plan": "നിങ്ങളുടെ പ്ലാൻ തിരഞ്ഞെടുക്കൂ",
+    "plan_subtitle": "ഈ ക്രിസ്മസിൽ നിങ്ങൾക്ക് അതിരറ്റ വിനോദം സ്വയം സമ്മാനിക്കൂ",
+    "feature_unlimited": "അൺലിമിറ്റഡ് കാഴ്ച",
+    "feature_download": "ഓഫ്‌ലൈൻ ഡൗൺലോഡ്",
+    "feature_hd": "1080p ഗുണനിലവാരം",
+    "feature_daily_points": "ദൈനംദിന പോയിന്റ് ബഹുമതി",
+    "percent_off": "{{percentage}}% ഓഫ്",
+    "coins": "{{count}} നാണയങ്ങൾ",
+    "bonus": "+{{count}} ബോണസ്",
+    "processing": "പ്രോസസ് ചെയ്യുന്നു…",
+    "select_package": "പ്യാക്കേജ് തിരഞ്ഞെടുക്കൂ",
+    "terms_title": "നിബന്ധനകളും വ്യവസ്ഥകളും",
+    "term_1": "കാലാവധി അവസാനിക്കുന്നതിന് 24 മണിക്കൂർ മുൻപ് റദ്ദാക്കിയില്ലെങ്കിൽ സബ്‌സ്‌ക്രിപ്‌ഷൻ ഓട്ടോ-റിന്യൂ ആകും.",
+    "term_2": "കൊള്ളിക്കൽ സ്ഥിരീകരണ സമയത്ത് നിങ്ങളുടെ അക്കൗണ്ടിൽ നിന്ന് തുക ഈടാക്കും.",
+    "term_3": "അക്കൗണ്ട് ക്രമീകരണങ്ങളിൽ സബ്‌സ്‌ക്രിപ്‌ഷനുകൾ നിയന്ത്രിക്കാം, ഓട്ടോ-റിന്യൂ ഓഫ് ചെയ്യാം.",
+    "term_4": "ഉപയോഗിക്കാത്ത സബ്‌സ്‌ക്രിപ്‌ഷൻ ഭാഗങ്ങൾക്ക് റീഫണ്ട് ലഭ്യമല്ല.",
+    "term_5": "ഉള്ളടക്കത്തിന്റെ ലഭ്യത പ്രദേശം അനുസരിച്ച് വ്യത്യാസപ്പെടാം, മാറ്റങ്ങൾ വരാനിടയുണ്ട്.",
+    "term_6": "കൈ ഷോർട്ട്സ് ഏത് സമയത്തും വിലനിർണ്ണയവും പ്ലാനുകളും പരിഷ്ക്കരിക്കാനുള്ള അവകാശം നിലനിർത്തുന്നു."
+  },
+  "weekend_pass": {
+    "back": "പിന്നോട്ട്",
+    "title_line1": "നിങ്ങളുടെ അൾട്ടിമേറ്റ്",
+    "title_line2": "വീക്കെൻഡ് ബിഞ്ച്!",
+    "subtitle_prefix": "ഉൾപ്പെടെ ",
+    "subtitle_bonus": "500 ബോണസ് നാണയങ്ങൾ",
+    "subtitle_suffix": ", നിങ്ങളുടെ പ്രിയപ്പെട്ട സീരീസിൽ ചെലവഴിക്കാൻ.",
+    "offer_expires": "ഓഫർ കഴിയുന്നതിന്",
+    "hrs": "മണി",
+    "min": "മിനി",
+    "sec": "സെക്",
+    "card_title": "വീക്കെൻഡ് പാസ്",
+    "card_desc": "ഈ വാരാന്ത്യത്തിൽ സ്വതന്ത്രമായി കാണൂ — നിങ്ങളുടെ നാണയങ്ങൾ സുരക്ഷിതം",
+    "validity_label": "സാധുവാണ്",
+    "validity_days": "വെള്ളി - ഞായർ",
+    "discount": "60% ഓഫ്",
+    "feature_series": "പരിധിയില്ലാത്ത സീരീസ് ആക്സസ്",
+    "feature_coins_prefix": "ഉൾപ്പെടെ ",
+    "feature_coins_bonus": "50 ബോണസ്",
+    "feature_coins_suffix": " നാണയങ്ങൾ",
+    "feature_adfree": "പരസ്യരഹിത അനുഭവം",
+    "popular_dramas": "ജനപ്രിയ നാടകങ്ങൾ",
+    "popular_suffix": " ഈ വാരാന്ത്യത്തിൽ കാണാൻ",
+    "cta": "വീക്കെൻഡ് പാസ് സജീവമാക്കുക",
+    "disclaimer": "ഞായറാഴ്ചയ്ക്ക് ശേഷം സ്വയം റദ്ദാകും. പ്രതിബദ്ധതയില്ല"
   }
 }

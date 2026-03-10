@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, StatusBar } from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Platform,
+  StatusBar,
+  Switch,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -103,21 +111,15 @@ const MyWalletScreen: React.FC = () => {
           <Text style={[styles.listItemText, { color: colors.text.primary }]}>
             {t('my_wallet_screen.autoplay_next_video')}
           </Text>
-          <TouchableOpacity
-            activeOpacity={1}
-            onPress={() => setAutoUnlockEnabled(!autoUnlockEnabled)}
-            style={[
-              styles.toggleTrack,
-              { backgroundColor: autoUnlockEnabled ? '#CF2E4E' : '#000' },
-            ]}
-          >
-            <View
-              style={[
-                styles.toggleThumb,
-                { alignSelf: autoUnlockEnabled ? 'flex-end' : 'flex-start' },
-              ]}
-            />
-          </TouchableOpacity>
+          <Switch
+            value={autoUnlockEnabled}
+            onValueChange={setAutoUnlockEnabled}
+            trackColor={{
+              false: '#929596',
+              true: '#CF2E4E',
+            }}
+            thumbColor={autoUnlockEnabled ? '#FFFFFF' : '#f4f3f4'}
+          />
         </View>
       </View>
 
@@ -228,23 +230,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Roboto',
     fontWeight: '400',
     lineHeight: scaleFontSize(20),
-  },
-  toggleTrack: {
-    width: scaleSize(34),
-    height: scaleSize(18),
-    borderRadius: scaleSize(100),
-    paddingHorizontal: scaleSize(2),
-    justifyContent: 'center',
-  },
-  toggleThumb: {
-    width: scaleSize(14),
-    height: scaleSize(14),
-    backgroundColor: '#FFF',
-    borderRadius: scaleSize(7),
-    elevation: 2,
-    shadowColor: '#272727',
-    shadowOffset: { width: 0, height: scaleSize(2) },
-    shadowOpacity: 0.1,
   },
 });
 

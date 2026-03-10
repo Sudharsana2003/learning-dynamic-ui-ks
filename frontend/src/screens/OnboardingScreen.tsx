@@ -83,7 +83,7 @@ const OnboardingScreen = () => {
 
   const handleGetStarted = async () => {
     await setOnboardingCompleted();
-    navigation.replace('PhoneNumber');
+    navigation.replace('LoginPage');
   };
 
   const styles = createStyles(colors);

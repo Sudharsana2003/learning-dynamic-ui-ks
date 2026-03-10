@@ -1,0 +1,735 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}FAQ Management - Kadhai Shorts Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">
+        <i class="fas fa-question-circle me-2"></i>FAQ Management
+    </h1>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card text-center border-0 shadow-sm">
+            <div class="card-body py-3">
+                <div class="fs-3 fw-bold text-primary">{{ categories|length }}</div>
+                <div class="text-muted small">Categories</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center border-0 shadow-sm">
+            <div class="card-body py-3">
+                <div class="fs-3 fw-bold text-success">{{ all_faqs|length }}</div>
+                <div class="text-muted small">Total FAQs</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center border-0 shadow-sm">
+            <div class="card-body py-3">
+                <div class="fs-3 fw-bold text-info">{{ active_categories_count }}</div>
+                <div class="text-muted small">Active Categories</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Category Dashboard Cards -->
+{% if categories %}
+<div class="row g-3 mb-4" id="categoryCards">
+    <div class="col-sm-6 col-md-4 col-lg-3">
+        <div class="cat-card category-filter-card active-filter-card" data-category-id="all">
+            <div class="cat-card-accent"></div>
+            <div class="cat-card-body">
+                <div class="cat-card-name">All Categories</div>
+                <div class="cat-card-count">{{ all_faqs|length }}</div>
+                <div class="cat-card-label">Total FAQs</div>
+            </div>
+        </div>
+    </div>
+    {% for category in categories %}
+    <div class="col-sm-6 col-md-4 col-lg-3">
+        <div class="cat-card category-filter-card {% if category.is_active %}cat-active{% else %}cat-inactive{% endif %}" data-category-id="{{ category.id }}">
+            <div class="cat-card-accent"></div>
+            <div class="cat-card-body">
+                <div class="cat-card-name">{{ category.name_en }}</div>
+                <div class="cat-card-count">{{ category.faqs.count }}</div>
+                <div class="cat-card-label">FAQ{{ category.faqs.count|pluralize }}
+                    <span class="ms-1 badge {% if category.is_active %}bg-success{% else %}bg-secondary{% endif %}" style="font-size:0.6rem;vertical-align:middle;">{% if category.is_active %}Active{% else %}Inactive{% endif %}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- FAQ Categories Section -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="fas fa-folder me-2"></i>FAQ Categories</h5>
+        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#createCategoryModal">
+            <i class="fas fa-plus me-1"></i>Add Category
+        </button>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Name</th>
+                        <th>Display Order</th>
+                        <th>FAQs</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for category in categories %}
+                    <tr>
+                        <td><strong>{{ category.name_en }}</strong></td>
+                        <td>{{ category.display_order }}</td>
+                        <td><span class="badge bg-secondary" style="min-width:70px;display:inline-block;text-align:center;">{{ category.faqs.count }} FAQ{{ category.faqs.count|pluralize }}</span></td>
+                        <td>
+                            {% if category.is_active %}
+                                <span class="badge bg-success" style="min-width:70px;display:inline-block;text-align:center;">Active</span>
+                            {% else %}
+                                <span class="badge bg-secondary" style="min-width:70px;display:inline-block;text-align:center;">Inactive</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-primary me-1" data-bs-toggle="modal" data-bs-target="#editCategoryModal{{ category.id }}">
+                                <i class="fas fa-edit me-1"></i>Edit
+                            </button>
+                            <form method="post" action="{% url 'admin_dashboard:toggle_faq_category_status' category.id %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm {% if category.is_active %}btn-warning{% else %}btn-success{% endif %} me-1" style="min-width:110px;">
+                                    {% if category.is_active %}<i class="fas fa-toggle-off me-1"></i>Deactivate
+                                    {% else %}<i class="fas fa-toggle-on me-1"></i>Activate&nbsp;&nbsp;&nbsp;{% endif %}
+                                </button>
+                            </form>
+                            <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#deleteCategoryModal{{ category.id }}">
+                                <i class="fas fa-trash me-1"></i>Delete
+                            </button>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-5">
+                            <i class="fas fa-folder-open fa-2x mb-2 d-block"></i>No FAQ categories yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- FAQs Section -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="fas fa-question-circle me-2"></i>FAQs
+            <span id="faqFilterLabel" class="ms-2 badge bg-primary" style="display:none; font-size:0.75rem;"></span>
+        </h5>
+        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#createFAQModal">
+            <i class="fas fa-plus me-1"></i>Add FAQ
+        </button>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>S.No</th>
+                        <th>Question</th>
+                        <th>Answer</th>
+                        <th>Category</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for faq in all_faqs %}
+                    <tr class="faq-row" data-category-id="{{ faq.category_id }}">
+                        <td class="text-muted small">{{ forloop.counter }}</td>
+                        <td style="max-width: 260px;"><div class="text-truncate" title="{{ faq.question_en }}">{{ faq.question_en }}</div></td>
+                        <td style="max-width: 260px;"><div class="text-truncate text-muted small" title="{{ faq.answer_en }}">{{ faq.answer_en }}</div></td>
+                        <td><span class="badge bg-light text-dark border">{{ faq.category__name_en }}</span></td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-primary me-1" data-bs-toggle="modal" data-bs-target="#editFAQModal{{ faq.id }}">
+                                <i class="fas fa-edit me-1"></i>Edit
+                            </button>
+                            <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#deleteFAQModal{{ faq.id }}">
+                                <i class="fas fa-trash me-1"></i>Delete
+                            </button>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-5">
+                            <i class="fas fa-question-circle fa-2x mb-2 d-block"></i>No FAQs yet. Add one above.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ===========================================
+     CREATE CATEGORY MODAL
+=========================================== -->
+<div class="modal fade" id="createCategoryModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header d-flex justify-content-between align-items-center">
+                <h5 class="modal-title"><i class="fas fa-folder-plus me-2"></i>Create FAQ Category</h5>
+                <div class="d-flex align-items-center gap-2">
+                    <ul class="nav nav-pills mb-0" role="tablist">
+                        {% for lang_code, lang_name in languages %}
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link faq-lang-pill {% if lang_code == 'en' %}active{% endif %}"
+                                    data-bs-toggle="pill"
+                                    data-bs-target="#createCat-{{ lang_code }}"
+                                    type="button" role="tab">
+                                {{ lang_code|upper }}
+                                <span class="translation-indicator faq-indicator {% if lang_code != 'en' %}empty{% endif %}" data-lang="{{ lang_code }}">
+                                    {% if lang_code == 'en' %}✓{% else %}○{% endif %}
+                                </span>
+                            </button>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    <button type="button" class="btn-close ms-2" data-bs-dismiss="modal"></button>
+                </div>
+            </div>
+            <form method="post" action="{% url 'admin_dashboard:create_faq_category' %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="tab-content">
+                        {% for lang_code, lang_name in languages %}
+                        <div class="tab-pane fade {% if lang_code == 'en' %}show active{% endif %}" id="createCat-{{ lang_code }}" role="tabpanel">
+                            <h6 class="mb-3 text-muted">{{ lang_name }} {% if lang_code == 'en' %}<span class="text-danger">*</span>{% endif %}</h6>
+                            <div class="mb-3">
+                                <label class="form-label">Category Name{% if lang_code == 'en' %} <span class="text-danger">*</span>{% endif %}</label>
+                                <input type="text"
+                                       name="name_{{ lang_code }}"
+                                       class="form-control faq-cat-name-field"
+                                       data-modal="createCat"
+                                       data-lang="{{ lang_code }}"
+                                       placeholder="e.g. {% if lang_code == 'en' %}Payment Issues{% else %}{{ lang_name }} translation{% endif %}"
+                                       {% if lang_code == 'en' %}required{% endif %}>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div class="mb-0 mt-2">
+                        <label class="form-label">Display Order</label>
+                        <input type="number" name="display_order" class="form-control" value="0" min="0">
+                        <div class="form-text">Lower numbers appear first in the app.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Create Category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ===========================================
+     EDIT CATEGORY MODALS
+=========================================== -->
+{% for cat_raw in categories_raw %}
+<div class="modal fade" id="editCategoryModal{{ cat_raw.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header d-flex justify-content-between align-items-center">
+                <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Edit FAQ Category</h5>
+                <div class="d-flex align-items-center gap-2">
+                    <ul class="nav nav-pills mb-0" role="tablist">
+                        {% for lang_code, lang_name in languages %}
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link faq-lang-pill {% if lang_code == 'en' %}active{% endif %}"
+                                    data-bs-toggle="pill"
+                                    data-bs-target="#editCat{{ cat_raw.id }}-{{ lang_code }}"
+                                    type="button" role="tab">
+                                {{ lang_code|upper }}
+                                <span class="translation-indicator faq-indicator {% if lang_code != 'en' %}empty{% endif %}" data-lang="{{ lang_code }}">
+                                    {% if lang_code == 'en' %}✓
+                                    {% elif lang_code == 'ta' %}{% if cat_raw.name_ta %}✓{% else %}○{% endif %}
+                                    {% elif lang_code == 'te' %}{% if cat_raw.name_te %}✓{% else %}○{% endif %}
+                                    {% elif lang_code == 'kn' %}{% if cat_raw.name_kn %}✓{% else %}○{% endif %}
+                                    {% elif lang_code == 'ml' %}{% if cat_raw.name_ml %}✓{% else %}○{% endif %}
+                                    {% endif %}
+                                </span>
+                            </button>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    <button type="button" class="btn-close ms-2" data-bs-dismiss="modal"></button>
+                </div>
+            </div>
+            <form method="post" action="{% url 'admin_dashboard:edit_faq_category' cat_raw.id %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="editCat{{ cat_raw.id }}-en" role="tabpanel">
+                            <h6 class="mb-3 text-muted">English <span class="text-danger">*</span></h6>
+                            <div class="mb-3">
+                                <label class="form-label">Category Name <span class="text-danger">*</span></label>
+                                <input type="text" name="name_en" class="form-control faq-cat-name-field" data-modal="editCat{{ cat_raw.id }}" data-lang="en" value="{{ cat_raw.name_en }}" required>
+                            </div>
+                        </div>
+                        <div class="tab-pane fade" id="editCat{{ cat_raw.id }}-ta" role="tabpanel">
+                            <h6 class="mb-3 text-muted">Tamil</h6>
+                            <div class="mb-3">
+                                <label class="form-label">Category Name</label>
+                                <input type="text" name="name_ta" class="form-control faq-cat-name-field" data-modal="editCat{{ cat_raw.id }}" data-lang="ta" value="{{ cat_raw.name_ta|default:'' }}">
+                            </div>
+                        </div>
+                        <div class="tab-pane fade" id="editCat{{ cat_raw.id }}-te" role="tabpanel">
+                            <h6 class="mb-3 text-muted">Telugu</h6>
+                            <div class="mb-3">
+                                <label class="form-label">Category Name</label>
+                                <input type="text" name="name_te" class="form-control faq-cat-name-field" data-modal="editCat{{ cat_raw.id }}" data-lang="te" value="{{ cat_raw.name_te|default:'' }}">
+                            </div>
+                        </div>
+                        <div class="tab-pane fade" id="editCat{{ cat_raw.id }}-kn" role="tabpanel">
+                            <h6 class="mb-3 text-muted">Kannada</h6>
+                            <div class="mb-3">
+                                <label class="form-label">Category Name</label>
+                                <input type="text" name="name_kn" class="form-control faq-cat-name-field" data-modal="editCat{{ cat_raw.id }}" data-lang="kn" value="{{ cat_raw.name_kn|default:'' }}">
+                            </div>
+                        </div>
+                        <div class="tab-pane fade" id="editCat{{ cat_raw.id }}-ml" role="tabpanel">
+                            <h6 class="mb-3 text-muted">Malayalam</h6>
+                            <div class="mb-3">
+                                <label class="form-label">Category Name</label>
+                                <input type="text" name="name_ml" class="form-control faq-cat-name-field" data-modal="editCat{{ cat_raw.id }}" data-lang="ml" value="{{ cat_raw.name_ml|default:'' }}">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-0 mt-2">
+                        <label class="form-label">Display Order</label>
+                        <input type="number" name="display_order" class="form-control" value="{{ cat_raw.display_order }}" min="0">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Update Category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- ===========================================
+     DELETE CATEGORY MODALS
+=========================================== -->
+{% for category in categories %}
+<div class="modal fade" id="deleteCategoryModal{{ category.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="fas fa-trash me-2"></i>Delete FAQ Category</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'admin_dashboard:delete_faq_category' category.id %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Warning:</strong> This action cannot be undone!
+                    </div>
+                    <p>Are you sure you want to delete the category <strong>"{{ category.name_en }}"</strong>?</p>
+                    <p class="text-muted mb-0 small">
+                        <i class="fas fa-info-circle me-1"></i>
+                        All <strong>{{ category.faqs.count }}</strong> FAQ{{ category.faqs.count|pluralize }} in this category will also be deleted.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger"><i class="fas fa-trash me-1"></i>Delete Category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- ===========================================
+     CREATE FAQ MODAL
+=========================================== -->
+<div class="modal fade" id="createFAQModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header d-flex justify-content-between align-items-center">
+                <h5 class="modal-title"><i class="fas fa-plus-circle me-2"></i>Create FAQ</h5>
+                <div class="d-flex align-items-center gap-2">
+                    <ul class="nav nav-pills mb-0" role="tablist">
+                        {% for lang_code, lang_name in languages %}
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link faq-lang-pill {% if lang_code == 'en' %}active{% endif %}"
+                                    data-bs-toggle="pill"
+                                    data-bs-target="#createFAQ-{{ lang_code }}"
+                                    type="button" role="tab">
+                                {{ lang_code|upper }}
+                                <span class="translation-indicator faq-indicator {% if lang_code != 'en' %}empty{% endif %}" data-lang="{{ lang_code }}">
+                                    {% if lang_code == 'en' %}✓{% else %}○{% endif %}
+                                </span>
+                            </button>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    <button type="button" class="btn-close ms-2" data-bs-dismiss="modal"></button>
+                </div>
+            </div>
+            <form method="post" action="{% url 'admin_dashboard:create_faq' %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Category <span class="text-danger">*</span></label>
+                        <select name="category_id" class="form-select" required>
+                            <option value="">-- Select Category --</option>
+                            {% for category in categories %}
+                            <option value="{{ category.id }}">{{ category.name_en }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="tab-content">
+                        {% for lang_code, lang_name in languages %}
+                        <div class="tab-pane fade {% if lang_code == 'en' %}show active{% endif %}" id="createFAQ-{{ lang_code }}" role="tabpanel">
+                            <h6 class="mb-3 text-muted">{{ lang_name }} {% if lang_code == 'en' %}<span class="text-danger">*</span>{% endif %}</h6>
+                            <div class="mb-3">
+                                <label class="form-label">Question{% if lang_code == 'en' %} <span class="text-danger">*</span>{% endif %}</label>
+                                <textarea name="question_{{ lang_code }}"
+                                          class="form-control faq-question-field"
+                                          data-modal="createFAQ"
+                                          data-lang="{{ lang_code }}"
+                                          rows="2"
+                                          {% if lang_code == 'en' %}required{% endif %}></textarea>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Answer{% if lang_code == 'en' %} <span class="text-danger">*</span>{% endif %}</label>
+                                <textarea name="answer_{{ lang_code }}"
+                                          class="form-control faq-answer-field"
+                                          data-modal="createFAQ"
+                                          data-lang="{{ lang_code }}"
+                                          rows="3"
+                                          {% if lang_code == 'en' %}required{% endif %}></textarea>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Create FAQ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ===========================================
+     EDIT FAQ MODALS
+=========================================== -->
+{% for faq in all_faqs %}
+<div class="modal fade" id="editFAQModal{{ faq.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header d-flex justify-content-between align-items-center">
+                <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Edit FAQ</h5>
+                <div class="d-flex align-items-center gap-2">
+                    <ul class="nav nav-pills mb-0" role="tablist">
+                        <li class="nav-item">
+                            <button class="nav-link faq-lang-pill active" data-bs-toggle="pill" data-bs-target="#editFAQ{{ faq.id }}-en" type="button">
+                                EN <span class="translation-indicator faq-indicator" data-lang="en">✓</span>
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link faq-lang-pill" data-bs-toggle="pill" data-bs-target="#editFAQ{{ faq.id }}-ta" type="button">
+                                TA <span class="translation-indicator faq-indicator {% if not faq.question_ta %}empty{% endif %}" data-lang="ta">{% if faq.question_ta %}✓{% else %}○{% endif %}</span>
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link faq-lang-pill" data-bs-toggle="pill" data-bs-target="#editFAQ{{ faq.id }}-te" type="button">
+                                TE <span class="translation-indicator faq-indicator {% if not faq.question_te %}empty{% endif %}" data-lang="te">{% if faq.question_te %}✓{% else %}○{% endif %}</span>
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link faq-lang-pill" data-bs-toggle="pill" data-bs-target="#editFAQ{{ faq.id }}-kn" type="button">
+                                KN <span class="translation-indicator faq-indicator {% if not faq.question_kn %}empty{% endif %}" data-lang="kn">{% if faq.question_kn %}✓{% else %}○{% endif %}</span>
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link faq-lang-pill" data-bs-toggle="pill" data-bs-target="#editFAQ{{ faq.id }}-ml" type="button">
+                                ML <span class="translation-indicator faq-indicator {% if not faq.question_ml %}empty{% endif %}" data-lang="ml">{% if faq.question_ml %}✓{% else %}○{% endif %}</span>
+                            </button>
+                        </li>
+                    </ul>
+                    <button type="button" class="btn-close ms-2" data-bs-dismiss="modal"></button>
+                </div>
+            </div>
+            <form method="post" action="{% url 'admin_dashboard:edit_faq' faq.id %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Category <span class="text-danger">*</span></label>
+                        <select name="category_id" class="form-select" required>
+                            {% for category in categories %}
+                            <option value="{{ category.id }}" {% if faq.category_id == category.id %}selected{% endif %}>{{ category.name_en }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="editFAQ{{ faq.id }}-en" role="tabpanel">
+                            <h6 class="mb-3 text-muted">English <span class="text-danger">*</span></h6>
+                            <div class="mb-3">
+                                <label class="form-label">Question <span class="text-danger">*</span></label>
+                                <textarea name="question_en" class="form-control faq-question-field" data-modal="editFAQ{{ faq.id }}" data-lang="en" rows="2" required>{{ faq.question_en }}</textarea>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Answer <span class="text-danger">*</span></label>
+                                <textarea name="answer_en" class="form-control faq-answer-field" data-modal="editFAQ{{ faq.id }}" data-lang="en" rows="3" required>{{ faq.answer_en }}</textarea>
+                            </div>
+                        </div>
+                        <div class="tab-pane fade" id="editFAQ{{ faq.id }}-ta" role="tabpanel">
+                            <h6 class="mb-3 text-muted">Tamil</h6>
+                            <div class="mb-3">
+                                <label class="form-label">Question</label>
+                                <textarea name="question_ta" class="form-control faq-question-field" data-modal="editFAQ{{ faq.id }}" data-lang="ta" rows="2">{{ faq.question_ta|default:'' }}</textarea>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Answer</label>
+                                <textarea name="answer_ta" class="form-control faq-answer-field" data-modal="editFAQ{{ faq.id }}" data-lang="ta" rows="3">{{ faq.answer_ta|default:'' }}</textarea>
+                            </div>
+                        </div>
+                        <div class="tab-pane fade" id="editFAQ{{ faq.id }}-te" role="tabpanel">
+                            <h6 class="mb-3 text-muted">Telugu</h6>
+                            <div class="mb-3">
+                                <label class="form-label">Question</label>
+                                <textarea name="question_te" class="form-control faq-question-field" data-modal="editFAQ{{ faq.id }}" data-lang="te" rows="2">{{ faq.question_te|default:'' }}</textarea>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Answer</label>
+                                <textarea name="answer_te" class="form-control faq-answer-field" data-modal="editFAQ{{ faq.id }}" data-lang="te" rows="3">{{ faq.answer_te|default:'' }}</textarea>
+                            </div>
+                        </div>
+                        <div class="tab-pane fade" id="editFAQ{{ faq.id }}-kn" role="tabpanel">
+                            <h6 class="mb-3 text-muted">Kannada</h6>
+                            <div class="mb-3">
+                                <label class="form-label">Question</label>
+                                <textarea name="question_kn" class="form-control faq-question-field" data-modal="editFAQ{{ faq.id }}" data-lang="kn" rows="2">{{ faq.question_kn|default:'' }}</textarea>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Answer</label>
+                                <textarea name="answer_kn" class="form-control faq-answer-field" data-modal="editFAQ{{ faq.id }}" data-lang="kn" rows="3">{{ faq.answer_kn|default:'' }}</textarea>
+                            </div>
+                        </div>
+                        <div class="tab-pane fade" id="editFAQ{{ faq.id }}-ml" role="tabpanel">
+                            <h6 class="mb-3 text-muted">Malayalam</h6>
+                            <div class="mb-3">
+                                <label class="form-label">Question</label>
+                                <textarea name="question_ml" class="form-control faq-question-field" data-modal="editFAQ{{ faq.id }}" data-lang="ml" rows="2">{{ faq.question_ml|default:'' }}</textarea>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Answer</label>
+                                <textarea name="answer_ml" class="form-control faq-answer-field" data-modal="editFAQ{{ faq.id }}" data-lang="ml" rows="3">{{ faq.answer_ml|default:'' }}</textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Update FAQ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- ===========================================
+     DELETE FAQ MODALS
+=========================================== -->
+{% for faq in all_faqs %}
+<div class="modal fade" id="deleteFAQModal{{ faq.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="fas fa-trash me-2"></i>Delete FAQ</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'admin_dashboard:delete_faq' faq.id %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Warning:</strong> This action cannot be undone!
+                    </div>
+                    <p>Are you sure you want to delete this FAQ?</p>
+                    <p class="text-muted small border-start border-secondary ps-3"><strong>Q:</strong> {{ faq.question_en }}</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger"><i class="fas fa-trash me-1"></i>Delete FAQ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}
+
+{% block extra_js %}
+<style>
+    /* ── Category dashboard cards ── */
+    .cat-card {
+        display: flex;
+        align-items: stretch;
+        background: #fff;
+        border-radius: 12px;
+        overflow: hidden;
+        cursor: pointer;
+        border: 2px solid transparent;
+        box-shadow: 0 1px 6px rgba(0,0,0,0.07);
+        transition: border-color 0.18s, box-shadow 0.18s, transform 0.15s;
+        user-select: none;
+    }
+    .cat-card:hover { box-shadow: 0 4px 18px rgba(13,110,253,0.15); transform: translateY(-2px); }
+    .cat-card.active-filter-card { border-color: #0d6efd; box-shadow: 0 4px 18px rgba(13,110,253,0.22); }
+    .cat-card-accent {
+        width: 6px;
+        flex-shrink: 0;
+        background: #0d6efd;
+    }
+    .cat-inactive .cat-card-accent { background: #adb5bd; }
+    .cat-card-body { padding: 14px 16px; flex: 1; min-width: 0; }
+    .cat-card-name {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #344054;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-bottom: 4px;
+    }
+    .cat-card-count {
+        font-size: 1.7rem;
+        font-weight: 700;
+        color: #0d6efd;
+        line-height: 1.1;
+    }
+    .cat-inactive .cat-card-count { color: #6c757d; }
+    .cat-card-label { font-size: 0.72rem; color: #888; margin-top: 2px; }
+    .category-filter-card { transition: none; }
+    .translation-indicator {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        text-align: center;
+        line-height: 16px;
+        font-size: 10px;
+        margin-left: 4px;
+        background-color: #28a745;
+        color: white;
+    }
+    .translation-indicator.empty {
+        background-color: #6c757d;
+        opacity: 0.5;
+    }
+    .faq-lang-pill {
+        font-size: 13px;
+        padding: 5px 12px;
+        margin-right: 3px;
+    }
+    #createFAQModal .tab-content,
+    #createCategoryModal .tab-content,
+    [id^="editFAQModal"] .tab-content,
+    [id^="editCategoryModal"] .tab-content {
+        min-height: 160px;
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // ── Category card filter ──────────────────────────────────────────────
+    const filterCards = document.querySelectorAll('.category-filter-card');
+    const faqRows = document.querySelectorAll('.faq-row');
+    const filterLabel = document.getElementById('faqFilterLabel');
+
+    filterCards.forEach(function (card) {
+        card.addEventListener('click', function () {
+            const catId = card.dataset.categoryId;
+
+            // Update active card
+            filterCards.forEach(c => c.classList.remove('active-filter-card'));
+            card.classList.add('active-filter-card');
+
+            // Filter FAQ rows
+            let visible = 0;
+            faqRows.forEach(function (row) {
+                const match = catId === 'all' || row.dataset.categoryId === catId;
+                row.style.display = match ? '' : 'none';
+                if (match) visible++;
+            });
+
+            // Update label in FAQs section header
+            if (catId === 'all') {
+                filterLabel.style.display = 'none';
+            } else {
+                const name = card.querySelector('h6').textContent.trim();
+                filterLabel.textContent = name + ' — ' + visible + ' FAQ' + (visible !== 1 ? 's' : '');
+                filterLabel.style.display = '';
+            }
+
+            // Scroll down to FAQs table
+            document.querySelector('.card:last-of-type').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    });
+
+    // ── Translation indicators ────────────────────────────────────────────
+    // Update a single indicator inside a modal
+    function updateIndicator(modal, lang) {
+        const indicator = modal.querySelector(`.faq-indicator[data-lang="${lang}"]`);
+        if (!indicator) return;
+
+        const qField = modal.querySelector(`.faq-question-field[data-lang="${lang}"], .faq-cat-name-field[data-lang="${lang}"]`);
+        const filled = qField && qField.value.trim().length > 0;
+
+        if (lang === 'en') return; // EN always stays green
+        if (filled) {
+            indicator.classList.remove('empty');
+            indicator.textContent = '✓';
+        } else {
+            indicator.classList.add('empty');
+            indicator.textContent = '○';
+        }
+    }
+
+    // Init all modals
+    document.querySelectorAll('.modal').forEach(function (modal) {
+        // Set initial indicator state
+        ['ta', 'te', 'kn', 'ml'].forEach(lang => updateIndicator(modal, lang));
+
+        // Live update on input
+        modal.querySelectorAll('.faq-question-field, .faq-cat-name-field').forEach(function (field) {
+            field.addEventListener('input', function () {
+                updateIndicator(modal, field.dataset.lang);
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

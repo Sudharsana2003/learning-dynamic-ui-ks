@@ -10,8 +10,6 @@
 
 # Install dependencies
 pip install --upgrade pip
-pip install --upgrade --no-cache-dir pip setuptools wheel
-pip install --force-reinstall --no-cache-dir setuptools wheel
 pip install -r requirements.txt
 
 # Set environment (defaults to production, override with DJANGO_ENVIRONMENT env var)

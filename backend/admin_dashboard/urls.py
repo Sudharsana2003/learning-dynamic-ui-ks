@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import access_views, api_views, referral_views, support_views, views
+from . import access_views, api_views, faq_views, referral_views, support_views, views
 
 app_name = "admin_dashboard"
 
@@ -269,6 +269,11 @@ urlpatterns = [
         "subscriptions/users/<int:subscription_id>/delete/",
         views.user_subscription_delete,
         name="user_subscription_delete",
+    ),
+    path(
+        "subscriptions/guidelines/",
+        views.subscription_management_guidelines,
+        name="subscription_management_guidelines",
     ),
     path("analytics/", views.analytics_dashboard, name="analytics_dashboard"),
     # Analytics endpoints
@@ -628,6 +633,31 @@ urlpatterns = [
         support_views.get_available_agents,
         name="get_available_agents",
     ),
+    # FAQ Management (Support Admin only)
+    path("faqs/", faq_views.faq_management, name="faq_management"),
+    path(
+        "faqs/categories/create/",
+        faq_views.create_faq_category,
+        name="create_faq_category",
+    ),
+    path(
+        "faqs/categories/<int:category_id>/edit/",
+        faq_views.edit_faq_category,
+        name="edit_faq_category",
+    ),
+    path(
+        "faqs/categories/<int:category_id>/toggle/",
+        faq_views.toggle_faq_category_status,
+        name="toggle_faq_category_status",
+    ),
+    path(
+        "faqs/categories/<int:category_id>/delete/",
+        faq_views.delete_faq_category,
+        name="delete_faq_category",
+    ),
+    path("faqs/create/", faq_views.create_faq, name="create_faq"),
+    path("faqs/<int:faq_id>/edit/", faq_views.edit_faq, name="edit_faq"),
+    path("faqs/<int:faq_id>/delete/", faq_views.delete_faq, name="delete_faq"),
     # App Version Management (Super Admin only)
     path("app-versions/", views.app_version_list, name="app_version_list"),
     path("app-versions/create/", views.app_version_create, name="app_version_create"),

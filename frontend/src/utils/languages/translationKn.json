@@ -91,6 +91,35 @@
     "loading_messages": "ಸಂದೇಶಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...",
     "add_comment_placeholder": "ಕಾಮೆಂಟ್ ಸೇರಿಸಿ..."
   },
+  "buy_coins_modal": {
+    "accessibility_label": "Purchase coin modal",
+    "title": "Buy Coins",
+    "this_episode": "This Episode:",
+    "balance": "Balance:",
+    "loading": "Loading...",
+    "failed_to_load_packages": "Failed to load packages",
+    "verification_failed": "Verification failed: {{error}}",
+    "purchase_failed": "Purchase failed",
+    "order_creation_failed": "Failed to create purchase order. Please try again.",
+    "dev_mode_error": "Purchases are not available in development mode. Please test on a production build.",
+    "package_not_available": "Selected coin package is not available for purchase.",
+    "invalid_transaction": "Could not get valid transaction ID. Please contact support.",
+    "coin_grant_failed": "Failed to grant coins. Please contact support.",
+    "network_error": "Network error. Please check your connection and try again.",
+    "purchase_cancelled": "Purchase was cancelled.",
+    "billing_error": "Billing error. Please check your payment method.",
+    "welcome_title": "Welcome Offer! Get bonus coins on your first purchase",
+    "welcome_hint": "Special deals for new users only",
+    "first_time_offers": "First-Time Offers",
+    "coins_count": "{{count}} Coins",
+    "limited_time": "Limited Time",
+    "bonus_coins": "+{{count}} Bonus Coins",
+    "first_7_days": "Only for first 7 days",
+    "get_package": "Get {{name}}",
+    "try_premium_hint": "Try Premium content for just {{currency}}{{price}}!",
+    "active_plan": "Active: {{name}}",
+    "days_remaining": "{{count}} days remaining"
+  },
   "profile_screen": {
     "default_user_name": "ಬಳಕೆದಾರ",
     "id_label": "ಐಡಿ",
@@ -516,7 +545,7 @@
     "top_up": "ಟಾಪ್ ಅಪ್",
     "transaction_history": "ವಹಿವಾಟು ಇತಿಹಾಸ",
     "consumption_records": "ಬಳಕೆ ದಾಖಲೆಗಳು",
-    "autoplay_next_video": "ಮುಂದಿನ ವೀಡಿಯೊ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಚಾಲನೆ"
+    "autoplay_next_video": "ಮುಂದಿನ ವೀಡಿಯೊ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಅನ್‌ಲಾಕ್ ಮಾಡಿ"
   },
   "rewards_screen": {
     "header": {
@@ -542,7 +571,8 @@
       "buttons": {
         "login": "ಲಾಗಿನ್",
         "turn_on": "ಆನ್ ಮಾಡಿ",
-        "follow": "ಅನುಸರಿಸಿ"
+        "follow": "ಅನುಸರಿಸಿ",
+        "claimed": "ಪಡೆಯಲಾಗಿದೆ"
       }
     },
     "rewards_popup": {
@@ -586,7 +616,26 @@
       "original": "ಮೂಲ"
     },
     "episode_counter": "ಸಂ.",
-    "loading": "ಸಂಚಿಕೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ..."
+    "loading": "ಸಂಚಿಕೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
+    "auto_bookmarked_toast": "ಮೈ ಫಾಲೋಯಿಂಗ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ"
+  },
+  "show_rating_modal": {
+    "title": "ಇಲ್ಲಿಯವರೆಗೆ ನಾಟಕ ಇಷ್ಟವಾಗಿದೆಯೇ?",
+    "subtitle": "ನಿಮ್ಮ ಅಭಿಪ್ರಾಯವನ್ನು ರೇಟ್ ಮಾಡಿ ಮತ್ತು ತಿಳಿಸಿ!",
+    "comment_placeholder": "ಕಥೆ, ಉಪಶೀರ್ಷಿಕೆಗಳು, ಧ್ವನಿ ನಟನೆ ಅಥವಾ ಬೇರೆ ಯಾವುದರ ಬಗ್ಗೆ ನಿಮ್ಮ ಆಲೋಚನೆಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಿ",
+    "submit": "ಸಲ್ಲಿಸಿ",
+    "submitting": "ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ...",
+    "submit_success": "ನಿಮ್ಮ ಅಭಿಪ್ರಾಯಕ್ಕೆ ಧನ್ಯವಾದಗಳು!"
+  },
+  "bottom_sheet_rating": {
+    "title": "ಈ ನಾಟಕವನ್ನು ರೇಟ್ ಮಾಡಲು ನಕ್ಷತ್ರಗಳನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ",
+    "comment_placeholder": "ಕಥೆ, ಉಪಶೀರ್ಷಿಕೆಗಳು, ಧ್ವನಿ ನಟನೆ ಅಥವಾ ಬೇರೆ ಯಾವುದರ ಬಗ್ಗೆ ನಿಮ್ಮ ಆಲೋಚನೆಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಿ",
+    "submit": "ಸಲ್ಲಿಸಿ",
+    "star_1": "ತುಂಬಾ ಕಳಪೆ",
+    "star_2": "ಪರವಾಗಿಲ್ಲ",
+    "star_3": "ಒಳ್ಳೆಯದು",
+    "star_4": "ಶಿಫಾರಸು ಮಾಡಲಾಗಿದೆ",
+    "star_5": "ಖಂಡಿತ ನೋಡಿ"
   },
   "video_player": {
     "speed_playing": ">> 2.0x ವೇಗದಲ್ಲಿ ಪ್ಲೇ ಆಗುತ್ತಿದೆ",
@@ -659,7 +708,8 @@
     "episodes": "ಎಪಿಸೋಡ್‌ಗಳು",
     "episodes_count": "{{count}} ಎಪಿಸೋಡ್‌ಗಳು",
     "no_image": "ಚಿತ್ರವಿಲ್ಲ",
-    "rated": "{{rating}} ({{total}}) ರೇಟ್ ಮಾಡಲಾಗಿದೆ"
+    "rated": "{{rating}} ({{total}}) ರೇಟ್ ಮಾಡಲಾಗಿದೆ",
+    "rating_gate_message": "ರೇಟ್ ಮಾಡುವ ಮೊದಲು ಕನಿಷ್ಠ 3 ಎಪಿಸೋಡ್‌ಗಳನ್ನು ನೋಡಿ."
   },
   "synopsis_tab": {
     "more_like_this": "ಈ ರೀತಿಯ ಇನ್ನಷ್ಟು",
@@ -687,7 +737,7 @@
     "card_subtitle": "ಸ್ನೇಹಿತರನ್ನು ಆಹ್ವಾನಿಸಿ ನಾಣ್ಯಗಳನ್ನು ಗಳಿಸಿ — ಪ್ರತಿ ತಿಂಗಳಿಗೆ ಗರಿಷ್ಠ 5 ಪರಿಚಯಗಳು!",
     "no_referrals": "ಈ ತಿಂಗಳು ನೀವು ಇನ್ನೂ ಯಾರನ್ನೂ ಆಹ್ವಾನಿಸಿಲ್ಲ ({{current}}/{{total}})",
     "share_hint": "ಮೊದಲ ಸ್ನೇಹಿತನೊಂದಿಗೆ ಹಂಚಿಕೊಂಡು 10 ನಾಣ್ಯಗಳನ್ನು ಗಳಿಸಿ",
-    "invite_button": "ಆಹ್ವಾನಿಸಿ ನಾಣ್ಯಗಳನ್ನು ಗಳಿಸಿ",
+    "invite_button": "ಆಹ್ವಾನಿಸಿ",
     "how_to_title": "ನಾಣ್ಯಗಳನ್ನು ಹೇಗೆ ಗಳಿಸಬೇಕು?",
     "step_1_title": "ಹಂತ 1",
     "step_1_desc": "ನಿಮ್ಮ ಆಹ್ವಾನ ಲಿಂಕ್ ಅನ್ನು ಸ್ನೇಹಿತರಿಗೆ ಕಳುಹಿಸಿ",
@@ -706,5 +756,60 @@
     "title": "ಅಭಿನಂದನೆಗಳು!",
     "description": "ಸ್ನೇಹಿತರನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಆಹ್ವಾನಿಸಿ {{coins}} ನಾಣ್ಯಗಳನ್ನು ಗಳಿಸಿದ್ದೀರಿ!",
     "claim_button": "ಬಹುಮಾನಗಳನ್ನು ಪಡೆಯಿರಿ"
+  },
+  "genre_screen": {
+    "tab_trending": "ಟ್ರೆಂಡಿಂಗ್",
+    "tab_latest": "ಇತ್ತೀಚಿನ"
+  },
+  "festival_offer_screen": {
+    "back": "ಹಿಂದೆ",
+    "hero_title": "ಕ್ರಿಸ್ಮಸ್ ವಿಶೇಷ",
+    "hero_subtitle": "ಅತ್ಯುತ್ತಮ ಬೆಲೆಯಲ್ಲಿ ನಾಣ್ಯಗಳನ್ನು ಪಡೆಯಿರಿ!",
+    "auto_refill": "ಆಟೋ ರೀಫಿಲ್ ಲಭ್ಯವಿದೆ",
+    "cancel_anytime": "ಯಾವಾಗಲಾದರೂ ರದ್ದು ಮಾಡಿ",
+    "choose_plan": "ನಿಮ್ಮ ಯೋಜನೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+    "plan_subtitle": "ಈ ಕ್ರಿಸ್ಮಸ್ ನಿಮಗೆ ಅಮಿತ ಮನರಂಜನೆ ಉಡುಗೊರೆ ನೀಡಿಕೊಳ್ಳಿ",
+    "feature_unlimited": "ಅಮಿತ ವೀಕ್ಷಣೆ",
+    "feature_download": "ಆಫ್‌ಲೈನ್ ಡೌನ್‌ಲೋಡ್",
+    "feature_hd": "1080p ಗುಣಮಟ್ಟ",
+    "feature_daily_points": "ದೈನಂದಿನ ಪಾಯಿಂಟ್ ಬಹುಮಾನ",
+    "percent_off": "{{percentage}}% ರಿಯಾಯಿತಿ",
+    "coins": "{{count}} ನಾಣ್ಯಗಳು",
+    "bonus": "+{{count}} ಬೋನಸ್",
+    "processing": "ಪ್ರಕ್ರಿಯೆಗೊಳ್ಳುತ್ತಿದೆ…",
+    "select_package": "ಪ್ಯಾಕೇಜ್ ಆಯ್ಕೆ ಮಾಡಿ",
+    "terms_title": "ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು",
+    "term_1": "ಅವಧಿ ಮುಗಿಯುವ 24 ಗಂಟೆ ಮೊದಲು ರದ್ದು ಮಾಡದ ಹೊರತು ಚಂದಾದಾರಿಕೆ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ನವೀಕರಿಸಲ್ಪಡುತ್ತದೆ.",
+    "term_2": "ಖರೀದಿ ದೃಢೀಕರಿಸಿದಾಗ ನಿಮ್ಮ ಖಾತೆಗೆ ಪಾವತಿ ವಿಧಿಸಲಾಗುವುದು.",
+    "term_3": "ಖಾತೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಚಂದಾದಾರಿಕೆಗಳನ್ನು ನಿರ್ವಹಿಸಬಹುದು ಮತ್ತು ಸ್ವಯಂ-ನವೀಕರಣವನ್ನು ಆಫ್ ಮಾಡಬಹುದು.",
+    "term_4": "ಬಳಸದ ಚಂದಾದಾರಿಕೆ ಭಾಗಗಳಿಗೆ ಮರುಪಾವತಿ ನೀಡಲಾಗುವುದಿಲ್ಲ.",
+    "term_5": "ವಿಷಯದ ಲಭ್ಯತೆ ಪ್ರದೇಶದ ಪ್ರಕಾರ ಬದಲಾಗಬಹುದು ಮತ್ತು ಬದಲಾವಣೆಗೆ ಒಳಪಟ್ಟಿರುತ್ತದೆ.",
+    "term_6": "ಕಾಧೈ ಶಾರ್ಟ್ಸ್ ಯಾವುದೇ ಸಮಯದಲ್ಲಿ ಬೆಲೆ ಮತ್ತು ಯೋಜನೆಗಳನ್ನು ಮಾರ್ಪಡಿಸುವ ಹಕ್ಕನ್ನು ಹೊಂದಿದೆ."
+  },
+  "weekend_pass": {
+    "back": "ಹಿಂದೆ",
+    "title_line1": "ನಿಮ್ಮ ಅಂತಿಮ",
+    "title_line2": "ವೀಕೆಂಡ್ ಬಿಂಜ್!",
+    "subtitle_prefix": "ಸೇರಿದಂತೆ ",
+    "subtitle_bonus": "500 ಬೋನಸ್ ನಾಣ್ಯಗಳು",
+    "subtitle_suffix": ", ನಿಮ್ಮ ಇಷ್ಟದ ಸರಣಿಯಲ್ಲಿ ಖರ್ಚು ಮಾಡಲು.",
+    "offer_expires": "ಆಫರ್ ಮುಗಿಯಲಿದೆ",
+    "hrs": "ಗಂಟೆ",
+    "min": "ನಿಮಿ",
+    "sec": "ಸೆಕೆ",
+    "card_title": "ವೀಕೆಂಡ್ ಪಾಸ್",
+    "card_desc": "ಈ ವಾರಾಂತ್ಯದಲ್ಲಿ ಮುಕ್ತವಾಗಿ ನೋಡಿ — ನಿಮ್ಮ ನಾಣ್ಯಗಳು ಹಾಗೇ ಇರುತ್ತವೆ",
+    "validity_label": "ಮಾನ್ಯ",
+    "validity_days": "ಶುಕ್ರವಾರ - ಭಾನುವಾರ",
+    "discount": "60% ರಿಯಾಯಿತಿ",
+    "feature_series": "ಅಪರಿಮಿತ ಸರಣಿ ಪ್ರವೇಶ",
+    "feature_coins_prefix": "ಸೇರಿದಂತೆ ",
+    "feature_coins_bonus": "50 ಬೋನಸ್",
+    "feature_coins_suffix": " ನಾಣ್ಯಗಳು",
+    "feature_adfree": "ಜಾಹೀರಾತು ರಹಿತ ಅನುಭವ",
+    "popular_dramas": "ಜನಪ್ರಿಯ ನಾಟಕಗಳು",
+    "popular_suffix": " ಈ ವಾರಾಂತ್ಯದಲ್ಲಿ ನೋಡಲು",
+    "cta": "ವೀಕೆಂಡ್ ಪಾಸ್ ಸಕ್ರಿಯಗೊಳಿಸಿ",
+    "disclaimer": "ಭಾನುವಾರದ ನಂತರ ಸ್ವಯಂ ರದ್ದಾಗುತ್ತದೆ. ಬದ್ಧತೆ ಇಲ್ಲ"
   }
 }

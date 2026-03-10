@@ -21,6 +21,7 @@ interface VideoProgressTrackerProps {
   duration: number;
   isActive: boolean;
   onCurrentTimeUpdate?: (time: number) => void;
+  onAutoBookmark?: (showId: number) => void;
 }
 
 /**
@@ -31,8 +32,8 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
   player,
   episodeId,
   duration,
-  isActive,
   onCurrentTimeUpdate,
+  onAutoBookmark,
 }) => {
   const lastProgressUpdate = useRef(0);
   const completionTracked = useRef(false);
@@ -40,6 +41,10 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
   const failureCount = useRef(0); // Track consecutive failures for backoff
   const progressBatch = useRef<ProgressDataPoint[]>([]); // Batch progress updates
   const batchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const onAutoBookmarkRef = useRef(onAutoBookmark);
+  useEffect(() => {
+    onAutoBookmarkRef.current = onAutoBookmark;
+  }, [onAutoBookmark]);
 
   // Reset completion tracking when episode changes
   useEffect(() => {
@@ -105,6 +110,11 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
 
         lastProgressUpdate.current = Date.now();
         failureCount.current = 0; // Reset failure count on success
+
+        // Auto-bookmark: backend signals when show should be added to Following
+        if (response.data?.auto_bookmarked && response.data?.show_id && onAutoBookmarkRef.current) {
+          onAutoBookmarkRef.current(response.data.show_id);
+        }
       } catch (error: any) {
         failureCount.current += 1;
 

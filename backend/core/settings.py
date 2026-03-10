@@ -164,6 +164,7 @@ INSTALLED_APPS = [
     "corsheaders",  # CORS headers for web support form
     "rest_framework",
     "easyaudit",  # Audit logging for login, CRUD, and request tracking
+    "simple_history",  # Model history tracking with version comparison
     "core.apps.CoreConfig",
     "modeltranslation",  # Must be before apps with translated models
     # Local Apps
@@ -180,6 +181,7 @@ INSTALLED_APPS = [
     "notification.apps.NotificationConfig",
     "payment_integration",
     "support_tickets",
+    "otp",
 ]
 
 MIDDLEWARE = [
@@ -191,6 +193,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "simple_history.middleware.HistoryRequestMiddleware",
     "easyaudit.middleware.easyaudit.EasyAuditMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -201,7 +204,7 @@ ROOT_URLCONF = "core.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -391,6 +394,8 @@ LANGUAGES = (
     ("te", "Telugu"),
     ("kn", "Kannada"),
     ("ml", "Malayalam"),
+    ("hi", "Hindi"),
+    ("bn", "Bengali"),
 )
 
 # Modeltranslation settings
@@ -464,6 +469,12 @@ POSTHOG_API_KEY = os.environ.get("POSTHOG_API_KEY", "")
 POSTHOG_HOST = os.environ.get("POSTHOG_HOST", "https://us.i.posthog.com")
 
 MSG_CENTRAL_AUTH_TOKEN = os.environ.get("MSG_CENTRAL_AUTH_TOKEN", "")
+MSG_CENTRAL_CUSTOMER_ID = os.environ.get(
+    "CUSTOMCONNSTR_MSG_CENTRAL_CUSTOMER_ID"
+) or os.environ.get("MSG_CENTRAL_CUSTOMER_ID", "")
+MSG_CENTRAL_PASSWORD = os.environ.get(
+    "CUSTOMCONNSTR_MSG_CENTRAL_PASSWORD"
+) or os.environ.get("MSG_CENTRAL_PASSWORD", "")
 
 # Google Service Account Configuration
 GOOGLE_SERVICE_ACCOUNT_CREDENTIALS_JSON = os.environ.get(
@@ -512,6 +523,8 @@ ANDROID_PACKAGE_NAME = os.getenv("ANDROID_PACKAGE_NAME", "com.poornatha_learning
 
 IOS_TEAM_ID = os.getenv("IOS_TEAM_ID", "")
 IOS_APP_ID = os.getenv("IOS_APP_ID", "")
+APPLE_BUNDLE_ID = os.getenv("APPLE_BUNDLE_ID", "")
+APPLE_SERVICE_ID = os.getenv("APPLE_SERVICE_ID", "")
 # App Integrity is enabled only when GOOGLE_CLOUD_PROJECT_NUMBER is configured
 APP_INTEGRITY_ENABLED = bool(GOOGLE_CLOUD_PROJECT_NUMBER)
 
@@ -530,3 +543,14 @@ AZURE_STORAGE_CONNECTION_STRING = os.getenv(
     "CUSTOMCONNSTR_AZURE_STORAGE_CONNECTION_STRING",
     os.getenv("AZURE_STORAGE_CONNECTION_STRING"),
 )
+
+# Twilio Verify Configuration (OTP)
+TWILIO_ACCOUNT_SID = os.getenv("CUSTOMCONNSTR_TWILIO_ACCOUNT_SID") or os.getenv(
+    "TWILIO_ACCOUNT_SID", ""
+)
+TWILIO_AUTH_TOKEN = os.getenv("CUSTOMCONNSTR_TWILIO_AUTH_TOKEN") or os.getenv(
+    "TWILIO_AUTH_TOKEN", ""
+)
+TWILIO_VERIFY_SERVICE_SID = os.getenv(
+    "CUSTOMCONNSTR_TWILIO_VERIFY_SERVICE_SID"
+) or os.getenv("TWILIO_VERIFY_SERVICE_SID", "")

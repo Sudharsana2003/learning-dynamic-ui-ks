@@ -37,7 +37,9 @@ class CloudflareStreamClientTest(TestCase):
 
     def setUp(self):
         """Create test data"""
-        self.language = Language.objects.create(code="hi", name="Hindi")
+        self.language, _ = Language.objects.get_or_create(
+            code="hi", defaults={"name": "Hindi"}
+        )
         self.genre = Genre.objects.create(name="Drama")
         self.show = Show.objects.create(title="Test Show", genre=self.genre)
         self.episode = Episode.objects.create(
@@ -180,8 +182,12 @@ class CloudflareUtilsTest(TestCase):
             username="testuser", email="test@example.com", phone_number="+919876543210"
         )
 
-        self.language = Language.objects.create(code="hi", name="Hindi")
-        self.english = Language.objects.create(code="en", name="English")
+        self.language, _ = Language.objects.get_or_create(
+            code="hi", defaults={"name": "Hindi"}
+        )
+        self.english, _ = Language.objects.get_or_create(
+            code="en", defaults={"name": "English"}
+        )
         self.genre = Genre.objects.create(name="Drama")
         self.show = Show.objects.create(title="Test Show", genre=self.genre)
 
@@ -326,7 +332,9 @@ class VideoStreamingIntegrationTest(TestCase):
             username="testuser", email="test@example.com", phone_number="+919876543210"
         )
 
-        self.language = Language.objects.create(code="hi", name="Hindi")
+        self.language, _ = Language.objects.get_or_create(
+            code="hi", defaults={"name": "Hindi"}
+        )
         self.genre = Genre.objects.create(name="Drama")
         self.show = Show.objects.create(title="Test Show", genre=self.genre)
 

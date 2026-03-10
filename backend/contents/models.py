@@ -1,3 +1,5 @@
+from simple_history.models import HistoricalRecords
+
 from django.db import models
 from django.utils import timezone
 
@@ -28,6 +30,7 @@ class VideoStreamingSettings(models.Model):
         blank=True,
         help_text="Last user who updated these settings",
     )
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name = "Video Streaming Settings"
@@ -58,6 +61,7 @@ class Genre(models.Model):
     is_active = models.BooleanField(default=True)
     display_order = models.PositiveIntegerField(default=0)
     tag_image = models.ImageField(upload_to="genre_tags/", blank=True, null=True)
+    # history registered via simple_history.register() in apps.py (after modeltranslation)
 
     class Meta:
         ordering = ["display_order", "name"]
@@ -89,6 +93,7 @@ class Show(models.Model):
         related_name="disabled_shows",
         help_text="Languages where this show is disabled. Empty means available in all languages.",
     )
+    # history registered via simple_history.register() in apps.py (after modeltranslation)
 
     def __str__(self):
         return self.title
@@ -189,6 +194,7 @@ class Trailer(models.Model):
         default=True, help_text="Trailer is visible to users when active"
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    # history registered via simple_history.register() in apps.py (after modeltranslation)
 
     class Meta:
         ordering = ["show", "order"]
@@ -801,6 +807,7 @@ class Episode(models.Model):
         related_name="disabled_episodes",
         help_text="Languages where this episode is disabled. Inherits from show's disabled languages too.",
     )
+    # history registered via simple_history.register() in apps.py (after modeltranslation)
 
     class Meta:
         unique_together = [
@@ -2085,6 +2092,7 @@ class Season(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    history = HistoricalRecords()
 
     class Meta:
         unique_together = ("show", "number")
@@ -2092,3 +2100,56 @@ class Season(models.Model):
 
     def __str__(self):
         return f"{self.show.title} - Season {self.number}"
+
+
+class Rating(models.Model):
+    """
+    User ratings for shows (1-5 stars) with feedback comments.
+    One rating per user per show.
+    Both rating and comment are completely optional - users can submit without either.
+    """
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="show_ratings"
+    )
+    show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="ratings")
+    rating = models.PositiveSmallIntegerField(
+        help_text="Rating from 1 to 5 stars (optional)",
+        choices=[
+            (1, "1 Star"),
+            (2, "2 Stars"),
+            (3, "3 Stars"),
+            (4, "4 Stars"),
+            (5, "5 Stars"),
+        ],
+        null=True,
+        blank=True,
+    )
+    comment = models.TextField(
+        blank=True,
+        null=True,
+        help_text="Optional feedback comment from user",
+    )
+    popup_shown = models.BooleanField(
+        default=False,
+        help_text="Whether the rating popup has been shown to this user for this show",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    history = HistoricalRecords()
+
+    class Meta:
+        unique_together = ("user", "show")
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"{self.user.email} - {self.show.title}: {self.rating} stars"
+
+    def save(self, *args, **kwargs):
+        """Invalidate show metadata cache on save"""
+        super().save(*args, **kwargs)
+        # Invalidate metadata cache for this show
+        from contents.cache_service import content_cache
+
+        content_cache.invalidate_show_metadata(self.show_id)
+        content_cache.invalidate_show_all_caches(self.show_id)

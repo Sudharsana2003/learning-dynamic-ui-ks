@@ -63,7 +63,7 @@ class LanguageModelTest(TestCase):
         """Test string representation of languages"""
         languages = [
             Language.objects.create(code="en", name="English"),
-            Language.objects.create(code="hi", name="हिंदी"),
+            Language.objects.update_or_create(code="hi", defaults={"name": "हिंदी"})[0],
             Language.objects.create(code="zh", name="中文"),
         ]
 
@@ -80,7 +80,9 @@ class LanguageRelationshipTest(TestCase):
         mock_create_user.return_value = True
 
         self.english = Language.objects.create(code="en", name="English")
-        self.hindi = Language.objects.create(code="hi", name="Hindi")
+        self.hindi = Language.objects.get_or_create(
+            code="hi", defaults={"name": "Hindi"}
+        )[0]
 
         self.user = User.objects.create_user(
             username="testuser", email="test@example.com"
@@ -149,7 +151,9 @@ class LanguageQueryTest(TestCase):
 
         # Create multiple languages
         self.english = Language.objects.create(code="en", name="English")
-        self.hindi = Language.objects.create(code="hi", name="Hindi")
+        self.hindi = Language.objects.get_or_create(
+            code="hi", defaults={"name": "Hindi"}
+        )[0]
         self.spanish = Language.objects.create(code="es", name="Spanish")
 
         # Create test data

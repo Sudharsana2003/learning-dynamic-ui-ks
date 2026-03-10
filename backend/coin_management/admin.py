@@ -2,11 +2,14 @@ from django.contrib import admin
 from django.db.models import Count, Q, Sum
 from django.utils.html import format_html
 
+from core.history_admin import RestrictedHistoryAdmin
+
 from .models import CoinTransaction, UserCoin
 
 
 @admin.register(UserCoin)
-class UserCoinAdmin(admin.ModelAdmin):
+class UserCoinAdmin(RestrictedHistoryAdmin):
+    history_list_display = ["user", "balance", "lifetime_earned", "lifetime_spent"]
     list_display = [
         "user",
         "balance",
@@ -27,7 +30,8 @@ class UserCoinAdmin(admin.ModelAdmin):
 
 
 @admin.register(CoinTransaction)
-class CoinTransactionAdmin(admin.ModelAdmin):
+class CoinTransactionAdmin(RestrictedHistoryAdmin):
+    history_list_display = ["user", "amount", "transaction_type", "description"]
     list_display = [
         "user",
         "amount_display",

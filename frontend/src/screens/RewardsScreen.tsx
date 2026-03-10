@@ -7,7 +7,9 @@ import {
   ScrollView,
   SafeAreaView,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import { scaleSize, scaleFontSize } from '@/utils/responsiveUtils';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +19,11 @@ import BackButton from '@/components/StyledBackButton';
 import GlobalText from '../components/common/GlobalText';
 import { useUserBalance } from '@/contexts/UserBalanceContext';
 import { useCheckIn } from '@/hooks/useCheckIn';
+import { getAvailableRewards, claimReward, getReferralStats } from '@/api/rewards';
+import { trackEvent } from '@/services/posthog';
+import { toggleNotificationPreference } from '@/utils/notificationPreferences';
 
+import GiftIcon from '../assets/ReferralScreen/Gift.svg';
 import LoginIcon from '../assets/RewardsScreen/login.svg';
 import BellIcon from '../assets/RewardsScreen/bell.svg';
 import YTIcon from '../assets/RewardsScreen/yt.svg';
@@ -28,24 +34,42 @@ import TickIcon from '../assets/RewardsScreen/tick.svg';
 import CoinIcon from '../assets/RewardsScreen/coin.svg';
 
 import RewardsClaimedPopUp from '../screens/RewardsClaimedPopUp';
-import ComingSoonPopup from '../components/common/ComingSoonPopup';
+import NotificationEnableModal from '@/components/rewards/NotificationEnableModal';
+import { AvailableRewardItem } from '../types/checkin';
+
+const TASK_ICON_MAP: Record<string, React.ComponentType<any>> = {
+  google_login: LoginIcon,
+  enable_notifications: BellIcon,
+  follow_youtube: YTIcon,
+  follow_instagram: InstaIcon,
+  follow_facebook: FBIcon,
+  follow_twitter: TwitterIcon,
+};
+
+const TASK_BTN_KEY_MAP: Record<string, string> = {
+  google_login: 'login',
+  enable_notifications: 'turn_on',
+  follow_youtube: 'follow',
+  follow_instagram: 'follow',
+  follow_facebook: 'follow',
+  follow_twitter: 'follow',
+};
 
 const RewardsScreen = () => {
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
   const themeTextColor = colors.text.primary;
   const navigation = useNavigation<any>();
-  const { balance } = useUserBalance();
-
-  const [popupVisible, setPopupVisible] = React.useState(false);
-  const showPopup = () => setPopupVisible(true);
-  const hidePopup = () => setPopupVisible(false);
-  const [comingSoonVisible, setComingSoonVisible] = React.useState(false);
-  const showComingSoon = () => setComingSoonVisible(true);
-  const hideComingSoon = () => setComingSoonVisible(false);
+  const { balance, refreshBalance } = useUserBalance();
 
   const [rewardsPopupVisible, setRewardsPopupVisible] = useState(false);
   const [coinsEarned, setCoinsEarned] = useState(0);
+
+  const [availableRewards, setAvailableRewards] = useState<AvailableRewardItem[]>([]);
+  const [claimingTaskType, setClaimingTaskType] = useState<string | null>(null);
+  const [notificationModalVisible, setNotificationModalVisible] = useState(false);
+  const [referralRewardPerInvite, setReferralRewardPerInvite] = useState<number>(0);
+  const [referralSystemActive, setReferralSystemActive] = useState(false);
 
   const {
     checkInStatus,
@@ -62,12 +86,10 @@ const RewardsScreen = () => {
       setCoinsEarned(earnedCoins);
       setRewardsPopupVisible(true);
 
-      // Clear any existing timeout
       if (rewardsPopupTimeoutRef.current) {
         clearTimeout(rewardsPopupTimeoutRef.current);
       }
 
-      // Set timeout with ref for cleanup
       rewardsPopupTimeoutRef.current = setTimeout(() => {
         setRewardsPopupVisible(false);
         rewardsPopupTimeoutRef.current = null;
@@ -75,15 +97,94 @@ const RewardsScreen = () => {
     },
   });
 
-  // Fetch check-in status when screen comes into focus
+  const fetchAvailableRewards = async () => {
+    try {
+      const [rewardsResponse, referralResponse] = await Promise.all([
+        getAvailableRewards(),
+        getReferralStats(),
+      ]);
+      setAvailableRewards(rewardsResponse.data.rewards ?? []);
+      setReferralRewardPerInvite(referralResponse.data.reward_per_referral ?? 0);
+      setReferralSystemActive(referralResponse.data.system_active === true);
+    } catch (err) {
+      console.error('Failed to fetch available rewards:', err);
+    }
+  };
+
   useFocusEffect(
     React.useCallback(() => {
       fetchCheckInStatus();
+      fetchAvailableRewards();
     }, [])
   );
 
   const handleCheckIn = () => {
     performCheckInAction();
+  };
+
+  const handleClaimReward = async (taskType: string, externalUrl: string | null) => {
+    if (claimingTaskType) return;
+
+    if (taskType === 'enable_notifications') {
+      const { status } = await Notifications.getPermissionsAsync();
+
+      if (status === 'denied') {
+        setNotificationModalVisible(true);
+        return;
+      }
+
+      if (status !== 'granted') {
+        const { status: newStatus } = await Notifications.requestPermissionsAsync();
+        if (newStatus !== 'granted') {
+          setNotificationModalVisible(true);
+          return;
+        }
+      }
+
+      try {
+        await toggleNotificationPreference(true);
+      } catch (err) {
+        console.error('Failed to enable notification preference:', err);
+      }
+    }
+
+    if (externalUrl) {
+      try {
+        await Linking.openURL(externalUrl);
+      } catch (err) {
+        console.error('Failed to open external URL:', err);
+      }
+    }
+
+    setClaimingTaskType(taskType);
+    try {
+      const response = await claimReward(taskType);
+      if (response.data.success) {
+        const earned = response.data.coins_earned as number;
+
+        await trackEvent('reward_task_claimed', {
+          task_type: taskType,
+          coins_earned: earned,
+        });
+
+        setCoinsEarned(earned);
+        setRewardsPopupVisible(true);
+
+        if (rewardsPopupTimeoutRef.current) {
+          clearTimeout(rewardsPopupTimeoutRef.current);
+        }
+        rewardsPopupTimeoutRef.current = setTimeout(() => {
+          setRewardsPopupVisible(false);
+          rewardsPopupTimeoutRef.current = null;
+        }, 2000);
+
+        await Promise.all([refreshBalance(true), fetchAvailableRewards()]);
+      }
+    } catch (err: any) {
+      console.error('Failed to claim reward:', err);
+    } finally {
+      setClaimingTaskType(null);
+    }
   };
 
   return (
@@ -245,82 +346,88 @@ const RewardsScreen = () => {
         </Text>
 
         {/* Tasks */}
-        <TaskItem
-          Icon={LoginIcon}
-          title={t('rewards_screen.earn_rewards.tasks.login_google')}
-          reward={`+30 ${t('profile_screen.coins')}`}
-          btnText={t('rewards_screen.earn_rewards.buttons.login')}
-          themeTextColor={themeTextColor}
-          isDark={isDark}
-          bgColor={isDark ? '#212121' : colors.background.secondary}
-          onPress={showComingSoon}
-        />
-        <TaskItem
-          Icon={BellIcon}
-          title={t('rewards_screen.earn_rewards.tasks.notifications')}
-          reward={`+20 ${t('profile_screen.coins')}`}
-          btnText={t('rewards_screen.earn_rewards.buttons.turn_on')}
-          themeTextColor={themeTextColor}
-          isDark={isDark}
-          bgColor={isDark ? '#212121' : colors.background.secondary}
-          onPress={showComingSoon}
-        />
-        <TaskItem
-          Icon={YTIcon}
-          title={t('rewards_screen.earn_rewards.tasks.youtube')}
-          reward={`+50 ${t('profile_screen.coins')}`}
-          btnText={t('rewards_screen.earn_rewards.buttons.follow')}
-          themeTextColor={themeTextColor}
-          isDark={isDark}
-          bgColor={isDark ? '#212121' : colors.background.secondary}
-          onPress={showComingSoon}
-        />
-        <TaskItem
-          Icon={InstaIcon}
-          title={t('rewards_screen.earn_rewards.tasks.instagram')}
-          reward={`+10 ${t('profile_screen.coins')}`}
-          btnText={t('rewards_screen.earn_rewards.buttons.follow')}
-          themeTextColor={themeTextColor}
-          isDark={isDark}
-          bgColor={isDark ? '#212121' : colors.background.secondary}
-          onPress={showComingSoon}
-        />
-        <TaskItem
-          Icon={FBIcon}
-          title={t('rewards_screen.earn_rewards.tasks.facebook')}
-          reward={`+10 ${t('profile_screen.coins')}`}
-          btnText={t('rewards_screen.earn_rewards.buttons.follow')}
-          themeTextColor={themeTextColor}
-          isDark={isDark}
-          bgColor={isDark ? '#212121' : colors.background.secondary}
-          onPress={showComingSoon}
-        />
-        <TaskItem
-          Icon={TwitterIcon}
-          title={t('rewards_screen.earn_rewards.tasks.twitter')}
-          reward={`+10 ${t('profile_screen.coins')}`}
-          btnText={t('rewards_screen.earn_rewards.buttons.follow')}
-          themeTextColor={themeTextColor}
-          isDark={isDark}
-          bgColor={isDark ? '#212121' : colors.background.secondary}
-          onPress={showComingSoon}
-        />
+        {availableRewards.map(({ task, can_claim }) => {
+          const Icon = TASK_ICON_MAP[task.task_type] ?? CoinIcon;
+          const btnKey = TASK_BTN_KEY_MAP[task.task_type] ?? 'follow';
+          const isClaiming = claimingTaskType === task.task_type;
+
+          const btnText = isClaiming
+            ? ''
+            : can_claim
+              ? t(`rewards_screen.earn_rewards.buttons.${btnKey}`)
+              : t('rewards_screen.earn_rewards.buttons.claimed', 'Claimed');
+
+          return (
+            <TaskItem
+              key={task.task_type}
+              Icon={Icon}
+              title={task.title}
+              reward={`+${task.coin_reward} ${t('profile_screen.coins')}`}
+              btnText={btnText}
+              canClaim={can_claim}
+              isClaiming={isClaiming}
+              themeTextColor={themeTextColor}
+              isDark={isDark}
+              bgColor={isDark ? '#212121' : colors.background.secondary}
+              onPress={
+                can_claim ? () => handleClaimReward(task.task_type, task.external_url) : undefined
+              }
+            />
+          );
+        })}
+
+        {referralSystemActive && (
+          <TaskItem
+            Icon={GiftIcon}
+            title={t('referral_screen.title')}
+            reward={`+${referralRewardPerInvite * 5} ${t('profile_screen.coins')}`}
+            btnText={t('referral_screen.invite_button', 'Invite')}
+            canClaim={true}
+            isClaiming={false}
+            themeTextColor={themeTextColor}
+            isDark={isDark}
+            bgColor={isDark ? '#212121' : colors.background.secondary}
+            onPress={() => navigation.navigate('ReferralScreen')}
+          />
+        )}
       </ScrollView>
-      <ComingSoonPopup
-        visible={comingSoonVisible}
-        message={t('common.coming_soon_popup.message')}
-        onClose={hideComingSoon}
-      />
       <RewardsClaimedPopUp
         visible={rewardsPopupVisible}
         coinsEarned={coinsEarned}
         onClose={() => setRewardsPopupVisible(false)}
       />
+      <NotificationEnableModal
+        visible={notificationModalVisible}
+        onClose={() => setNotificationModalVisible(false)}
+      />
     </SafeAreaView>
   );
 };
 
-const TaskItem = ({ Icon, title, reward, btnText, themeTextColor, bgColor, onPress }: any) => (
+interface TaskItemProps {
+  Icon: React.ComponentType<any>;
+  title: string;
+  reward: string;
+  btnText: string;
+  canClaim: boolean;
+  isClaiming: boolean;
+  themeTextColor: string;
+  isDark: boolean;
+  bgColor: string;
+  onPress?: () => void;
+}
+
+const TaskItem = ({
+  Icon,
+  title,
+  reward,
+  btnText,
+  canClaim,
+  isClaiming,
+  themeTextColor,
+  bgColor,
+  onPress,
+}: TaskItemProps) => (
   <View style={[styles.taskContainer, { backgroundColor: bgColor }]}>
     <View style={styles.taskLeftSection}>
       <View style={styles.iconContainer}>
@@ -335,14 +442,22 @@ const TaskItem = ({ Icon, title, reward, btnText, themeTextColor, bgColor, onPre
       </View>
     </View>
 
-    <TouchableOpacity activeOpacity={0.8} onPress={onPress}>
+    <TouchableOpacity
+      activeOpacity={0.8}
+      onPress={onPress}
+      disabled={isClaiming || (!canClaim && onPress === undefined)}
+    >
       <LinearGradient
-        colors={['#CF2E4E', '#FF9500']}
+        colors={canClaim ? ['#CF2E4E', '#FF9500'] : ['#666', '#888']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={styles.actionButton}
       >
-        <Text style={[styles.actionBtnText, { color: themeTextColor }]}>{btnText}</Text>
+        {isClaiming ? (
+          <ActivityIndicator size="small" color="#fff" />
+        ) : (
+          <Text style={[styles.actionBtnText, { color: themeTextColor }]}>{btnText}</Text>
+        )}
       </LinearGradient>
     </TouchableOpacity>
   </View>
@@ -479,8 +594,6 @@ const styles = StyleSheet.create({
     borderRadius: scaleSize(25),
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: scaleSize(1),
-    borderColor: '#CF2E4E',
   },
   actionBtnText: { fontFamily: 'Roboto', fontSize: scaleSize(14), fontWeight: '700' },
   rewardCoinIcon: { marginRight: scaleSize(4) },

@@ -22,8 +22,10 @@ from django.utils import timezone
 from core.cache import cache_user_api
 from core.posthog_client import capture_event, identify_user
 from language.models import Language
+from otp.providers import get_otp_provider
 from rewards.referral_service import ReferralService
 from user_management.app_integrity import verify_request_integrity
+from user_management.models import AppleAuthProfile
 from user_management.models import CustomUser as User
 from user_management.models import LoginHistory
 from user_management.serializers import (
@@ -38,16 +40,159 @@ from user_management.utils.demo_accounts import (
 )
 from utils.etag_utils import etag_response
 from utils.request_utils import get_client_ip
-from wrappers.auth_io import (
-    MessageCentralError,
-    classify_message_central_error,
-    get_otp_from_message_central,
-    get_tokens_for_user,
-    validate_otp_by_message_central,
-)
+from wrappers.auth_io import classify_message_central_error, get_tokens_for_user
 from wrappers.internal_otp import generate_and_store_otp, validate_internal_otp
 
 logger = logging.getLogger(__name__)
+
+
+def _verify_apple_token(identity_token: str, audience: str) -> dict:
+    """
+    Verify Apple identity token using Apple's JWKS endpoint.
+
+    audience: IOS_APP_ID (bundle ID) for iOS, APPLE_SERVICE_ID for Android/web.
+    """
+    import jwt
+    from jwt import PyJWKClient
+
+    jwks_client = PyJWKClient("https://appleid.apple.com/auth/keys")
+    signing_key = jwks_client.get_signing_key_from_jwt(identity_token)
+    payload = jwt.decode(
+        identity_token,
+        signing_key.key,
+        algorithms=["RS256"],
+        audience=audience,
+        issuer="https://appleid.apple.com",
+    )
+    return payload
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@parser_classes([JSONParser])
+def apple_auth_view(request):
+    """
+    Authenticate or register a user via Sign in with Apple.
+
+    Request body:
+    - identity_token: JWT identity token from Apple (required)
+    - full_name: User's full name (optional, Apple only sends on first sign-in)
+    - email: User's email (optional, Apple only sends on first sign-in)
+    - device_info: Device info dict (optional)
+    """
+    identity_token = request.data.get("identity_token")
+    full_name = request.data.get("full_name")
+    email = request.data.get("email")
+    device_info = request.data.get("device_info")
+    platform = request.data.get("platform", "ios")
+
+    if not identity_token:
+        return JsonResponse({"error": "identity_token is required."}, status=400)
+
+    if platform == "android":
+        audience = settings.APPLE_SERVICE_ID
+    else:
+        audience = settings.IOS_APP_ID
+
+    if not audience:
+        logger.error(f"[Apple Auth] Missing audience setting for platform={platform}")
+        return JsonResponse(
+            {"error": "Apple Sign-In is not configured for this platform."}, status=500
+        )
+
+    try:
+        apple_payload = _verify_apple_token(identity_token, audience)
+    except Exception as e:
+        logger.warning(f"[Apple Auth] Token verification failed: {e}")
+        return JsonResponse(
+            {"error": "Invalid or expired Apple identity token."}, status=401
+        )
+
+    apple_user_id = apple_payload.get("sub")
+    if not apple_user_id:
+        return JsonResponse(
+            {"error": "Invalid Apple token: missing subject."}, status=401
+        )
+
+    # Apple only sends email on first sign-in; prefer token value
+    resolved_email = email or apple_payload.get("email") or ""
+
+    with transaction.atomic():
+        try:
+            apple_profile = AppleAuthProfile.objects.select_related("user").get(
+                apple_id=apple_user_id
+            )
+            user = apple_profile.user
+            is_new_user = False
+            if full_name and not apple_profile.full_name:
+                apple_profile.full_name = full_name
+                apple_profile.save(update_fields=["full_name", "updated_at"])
+            if full_name and not user.full_name:
+                user.full_name = full_name
+                user.save(update_fields=["full_name"])
+        except AppleAuthProfile.DoesNotExist:
+            base_username = f"apple_{apple_user_id[:20]}"
+            username = base_username
+            counter = 1
+            while User.objects.filter(username=username).exists():
+                username = f"{base_username}_{counter}"
+                counter += 1
+
+            user = User.objects.create(
+                username=username,
+                email=resolved_email,
+                full_name=full_name or "",
+                login_by="apple",
+            )
+            AppleAuthProfile.objects.create(
+                user=user,
+                apple_id=apple_user_id,
+                email=resolved_email,
+                full_name=full_name or "",
+            )
+            is_new_user = True
+
+    if not user.is_active:
+        return JsonResponse(
+            {
+                "error": "Your account has been deactivated. Please contact support.",
+                "code": "account_deactivated",
+            },
+            status=403,
+        )
+
+    ReferralService.ensure_user_has_code(user)
+    track_api_login(request, user, device_info)
+    user_logged_in.send(sender=user.__class__, request=request, user=user)
+
+    identify_user(
+        user.id,
+        {
+            "email": resolved_email,
+            "full_name": user.full_name,
+            "signup_date": user.date_joined.isoformat(),
+            "login_method": "apple",
+        },
+    )
+
+    capture_event(
+        "user_registered" if is_new_user else "user_logged_in",
+        user.id,
+        {"login_method": "apple", "platform": platform},
+    )
+
+    tokens = get_tokens_for_user(user)
+
+    return JsonResponse(
+        {
+            "user": user.id,
+            "verified": True,
+            "message": "Apple authentication successful.",
+            "access": tokens["access"],
+            "refresh": tokens["refresh"],
+        }
+    )
 
 
 @api_view(["POST"])
@@ -153,6 +298,7 @@ def send_otp_view(request):
             username=phone_number_str,
             date_of_birth=dob,
             full_name=full_name,
+            login_by="phone",
         )
 
         # Track new user registration in PostHog
@@ -164,27 +310,26 @@ def send_otp_view(request):
         payload, status = generate_and_store_otp(phone_number_str)
         return JsonResponse(payload, status=status)
 
-    # External provider path (Message Central)
-    try:
-        response = get_otp_from_message_central(country_code, phone_number)
-    except MessageCentralError as e:
-        # Log internal details, return user-friendly message
-        logger.error(f"Message Central error: {e.internal_message}")
+    # External provider path — provider selected via OTP_PROVIDER toggle setting
+    provider = get_otp_provider()
+    result = provider.send_otp(phone_number, country_code)
+
+    if result.success:
         return JsonResponse(
-            {"status": "error", "message": e.message}, status=e.status_code
+            {
+                "responseCode": 200,
+                "data": {
+                    "verificationId": result.verification_id,
+                    "timeout": str(result.timeout),
+                    "transactionId": result.transaction_id or "",
+                },
+            }
         )
 
-    if response.status_code == 200:
-        return JsonResponse(response.json())
-
-    # Classify the error response (includes user-friendly messages for all errors)
-    user_message, status_code, internal_message = classify_message_central_error(
-        response
+    logger.error(
+        f"OTP send failed via {provider.provider_name} for {phone_number_str}: {result.message}"
     )
-    logger.error(f"Message Central error: {internal_message}")
-    return JsonResponse(
-        {"status": "error", "message": user_message}, status=status_code
-    )
+    return JsonResponse({"status": "error", "message": result.message}, status=400)
 
 
 def track_api_login(request, user, device_info=None):
@@ -628,44 +773,60 @@ def verify_otp_view(request):
                 {"status": code, "message": message}, status=http_status
             )
 
-    # External provider path (Message Central)
-    try:
-        response = validate_otp_by_message_central(verification_id, otp_code)
-    except MessageCentralError as e:
-        logger.error(f"Message Central validation error: {e.internal_message}")
-        return JsonResponse(
-            {"status": "error", "message": e.message}, status=e.status_code
-        )
+    # External provider path — provider selected via OTP_PROVIDER admin toggle
+    provider = get_otp_provider()
+    otp_result = provider.verify_otp(verification_id, otp_code, phone_number)
 
-    try:
-        response_data = response.json()
-    except ValueError:
-        logger.error(f"Failed to parse Message Central response: {response.text[:200]}")
-        return JsonResponse(
-            {
-                "status": "error",
-                "message": "OTP verification service error. Please try again later.",
-            },
-            status=500,
-        )
-
-    if response_data.get("responseCode") == 200:
+    if otp_result.success:
         return _handle_successful_otp_verification(
             request,
             user,
             device_info,
             integrity_verification,
-            "message_central",
+            provider.provider_name,
             referral_code,
         )
-    else:
-        user_message, status_code, internal_message = classify_message_central_error(
-            response
+
+    logger.warning(
+        f"OTP verification failed: provider={provider.provider_name}, "
+        f"status={otp_result.status}, phone={phone_number}"
+    )
+
+    if (
+        provider.provider_name == "message_central"
+        and otp_result.raw_response is not None
+    ):
+
+        class _MCResponseAdapter:
+            def __init__(self, data):
+                self._data = data
+                self.status_code = 400
+                self.text = str(data)
+
+            def json(self):
+                return self._data
+
+        user_message, http_status, internal_message = classify_message_central_error(
+            _MCResponseAdapter(otp_result.raw_response)
         )
-        logger.error(f"Message Central OTP validation error: {internal_message}")
+        logger.error(f"MC OTP verification error: {internal_message}")
         return JsonResponse(
-            {"status": "error", "message": user_message}, status=status_code
+            {"status": "error", "message": user_message}, status=http_status
         )
+
+    # Twilio (or MC with no raw_response): map standardised OTPVerifyResponse status
+    _twilio_status_map = {
+        "expired": ("OTP has expired. Please request a new one.", 400),
+        "max_attempts": ("Too many incorrect attempts. Please request a new OTP.", 429),
+        "pending": ("Invalid OTP code. Please try again.", 400),
+        "canceled": ("Verification was canceled. Please request a new OTP.", 400),
+    }
+    user_message, http_status = _twilio_status_map.get(
+        otp_result.status, (otp_result.message, 400)
+    )
+    return JsonResponse(
+        {"status": "error", "message": user_message}, status=http_status
+    )
 
 
 def _handle_successful_otp_verification(

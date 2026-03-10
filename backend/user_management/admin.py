@@ -1,7 +1,10 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
+from core.history_admin import RestrictedHistoryAdmin
+
 from .models import (
+    AppleAuthProfile,
     AppVersionConfig,
     CustomUser,
     DemoAccount,
@@ -17,12 +20,37 @@ class UserPreferenceInline(admin.StackedInline):
     verbose_name_plural = "Preferences"
 
 
+class AppleAuthProfileInline(admin.StackedInline):
+    model = AppleAuthProfile
+    can_delete = False
+    verbose_name = "Apple Auth Profile"
+    readonly_fields = (
+        "apple_id",
+        "email",
+        "full_name",
+        "real_user_status",
+        "created_at",
+        "updated_at",
+    )
+    extra = 0
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(CustomUser)
-class CustomUserAdmin(UserAdmin):
+class CustomUserAdmin(RestrictedHistoryAdmin, UserAdmin):
     """Enhanced admin interface for CustomUser"""
 
-    inlines = [UserPreferenceInline]
+    inlines = [UserPreferenceInline, AppleAuthProfileInline]
 
+    history_list_display = [
+        "username",
+        "email",
+        "phone_number",
+        "user_type",
+        "is_active",
+    ]
     list_display = (
         "username",
         "email",
@@ -58,6 +86,7 @@ class CustomUserAdmin(UserAdmin):
                     "image",
                     "full_name",
                     "date_of_birth",
+                    "login_by",
                 )
             },
         ),
@@ -86,6 +115,29 @@ class CustomUserAdmin(UserAdmin):
             },
         ),
     )
+
+    def history_view(self, request, object_id, extra_context=None):
+        extra_context = extra_context or {}
+        try:
+            user = CustomUser.all_objects.get(pk=object_id)
+            if hasattr(user, "preference"):
+                pref_records = list(
+                    user.preference.history.all().order_by("-history_date")
+                )
+                for i, record in enumerate(pref_records):
+                    if i + 1 < len(pref_records):
+                        delta = record.diff_against(
+                            pref_records[i + 1], foreign_keys_are_objs=True
+                        )
+                        record.history_delta_changes = delta.changes if delta else []
+                    else:
+                        record.history_delta_changes = []
+                extra_context["preference_history"] = pref_records
+            else:
+                extra_context["preference_history"] = []
+        except (CustomUser.DoesNotExist, AttributeError):
+            extra_context["preference_history"] = []
+        return super().history_view(request, object_id, extra_context)
 
     def get_queryset(self, request):
         """Override to show all users including soft-deleted ones in admin"""

@@ -93,7 +93,18 @@
     "coin_grant_failed": "Failed to grant coins. Please contact support.",
     "network_error": "Network error. Please check your connection and try again.",
     "purchase_cancelled": "Purchase was cancelled.",
-    "billing_error": "Billing error. Please check your payment method."
+    "billing_error": "Billing error. Please check your payment method.",
+    "welcome_title": "Welcome Offer! Get bonus coins on your first purchase",
+    "welcome_hint": "Special deals for new users only",
+    "first_time_offers": "First-Time Offers",
+    "coins_count": "{{count}} Coins",
+    "limited_time": "Limited Time",
+    "bonus_coins": "+{{count}} Bonus Coins",
+    "first_7_days": "Only for first 7 days",
+    "get_package": "Get {{name}}",
+    "try_premium_hint": "Try Premium content for just {{currency}}{{price}}!",
+    "active_plan": "Active: {{name}}",
+    "days_remaining": "{{count}} days remaining"
   },
   "episodes_modal": {
     "accessibility_label": "Episodes modal",
@@ -590,7 +601,7 @@
     "top_up": "Top Up",
     "transaction_history": "Transaction History",
     "consumption_records": "Consumption Records",
-    "autoplay_next_video": "Autoplay next video"
+    "autoplay_next_video": "Auto-unlock next video"
   },
   "rewards_screen": {
     "header": {
@@ -616,7 +627,8 @@
       "buttons": {
         "login": "Login",
         "turn_on": "Turn On",
-        "follow": "Follow"
+        "follow": "Follow",
+        "claimed": "Claimed"
       }
     },
     "rewards_popup": {
@@ -660,7 +672,26 @@
       "original": "Original"
     },
     "episode_counter": "E.",
-    "loading": "Loading episode..."
+    "loading": "Loading episode...",
+    "auto_bookmarked_toast": "Added to My Following"
+  },
+  "show_rating_modal": {
+    "title": "Loving the drama so far?",
+    "subtitle": "Tap to rate and tell us what you think!",
+    "comment_placeholder": "Share your thoughts on the story, subtitles, voice acting, or anything else",
+    "submit": "Submit",
+    "submitting": "Submitting...",
+    "submit_success": "Thanks for your feedback!"
+  },
+  "bottom_sheet_rating": {
+    "title": "Tap the stars to rate this Drama",
+    "comment_placeholder": "Share your thoughts on the story, subtitles, voice acting, or anything else",
+    "submit": "Submit",
+    "star_1": "Very Poor",
+    "star_2": "Fair",
+    "star_3": "Good",
+    "star_4": "Recommended",
+    "star_5": "Must-Watch"
   },
   "video_player": {
     "speed_playing": ">> 2.0x Speed Playing",
@@ -733,7 +764,8 @@
     "episodes": "Episodes",
     "episodes_count": "{{count}} episodes",
     "no_image": "No Image",
-    "rated": "{{rating}} ({{total}}) Rated"
+    "rated": "{{rating}} ({{total}}) Rated",
+    "rating_gate_message": "Please watch at least 3 episodes before rating."
   },
   "synopsis_tab": {
     "more_like_this": "More Like this",
@@ -761,7 +793,7 @@
     "card_subtitle": "Invite friends and earn coins — up to 5 referrals per month!",
     "no_referrals": "You haven't invite any friends yet monthly({{current}}/{{total}})",
     "share_hint": "Share with the first friend to earn 10 coins",
-    "invite_button": "Invite & Earn Coins",
+    "invite_button": "Invite",
     "how_to_title": "How to Earn Coins?",
     "step_1_title": "Step 1",
     "step_1_desc": "Send your invite link to friends",
@@ -780,5 +812,60 @@
     "title": "Congratulations!",
     "description": "You've successfully invited friends and earned {{coins}} coins!",
     "claim_button": "Claim Rewards"
+  },
+  "genre_screen": {
+    "tab_trending": "Trending",
+    "tab_latest": "Latest"
+  },
+  "festival_offer_screen": {
+    "back": "Back",
+    "hero_title": "Christmas Special",
+    "hero_subtitle": "Get Coins at the Best Price!",
+    "auto_refill": "Auto refill available",
+    "cancel_anytime": "Cancel anytime",
+    "choose_plan": "Choose Your Plan",
+    "plan_subtitle": "Gift yourself unlimited entertainment this Christmas",
+    "feature_unlimited": "Unlimited viewing",
+    "feature_download": "Offline download",
+    "feature_hd": "1080p quality",
+    "feature_daily_points": "Daily points reward",
+    "percent_off": "{{percentage}}% OFF",
+    "coins": "{{count}} Coins",
+    "bonus": "+{{count}} bonus",
+    "processing": "Processing…",
+    "select_package": "Select Package",
+    "terms_title": "Terms & Conditions",
+    "term_1": "Subscription auto-renews unless cancelled 24 hours before the end of the period.",
+    "term_2": "Payment will be charged to your account at confirmation of purchase.",
+    "term_3": "Subscriptions can be managed and auto-renewal can be turned off in Account Settings.",
+    "term_4": "No refunds will be provided for unused portions of subscriptions.",
+    "term_5": "Content availability may vary by region and is subject to change.",
+    "term_6": "Kadhai Shorts reserves the right to modify pricing and plans at any time."
+  },
+  "weekend_pass": {
+    "back": "Back",
+    "title_line1": "Unlock Your Ultimate",
+    "title_line2": "Weekend Binge!",
+    "subtitle_prefix": "Includes ",
+    "subtitle_bonus": "500 bonus coins",
+    "subtitle_suffix": ", to spend on your\nfavourite series.",
+    "offer_expires": "Offer expires in",
+    "hrs": "HRS",
+    "min": "MIN",
+    "sec": "SEC",
+    "card_title": "Weekend Pass",
+    "card_desc": "Watch freely this weekend — your coins stay untouched",
+    "validity_label": "Valid",
+    "validity_days": "Friday - Sunday",
+    "discount": "60% OFF",
+    "feature_series": "Unlimited series access",
+    "feature_coins_prefix": "Includes ",
+    "feature_coins_bonus": "50 bonus",
+    "feature_coins_suffix": " coins",
+    "feature_adfree": "Ad-free experience",
+    "popular_dramas": "Popular Dramas",
+    "popular_suffix": " to Watch This Weekend",
+    "cta": "Activate Weekend Pass",
+    "disclaimer": "Auto-cancels after Sunday. No commitment"
   }
 }

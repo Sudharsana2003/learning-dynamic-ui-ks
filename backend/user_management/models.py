@@ -1,5 +1,7 @@
 import uuid
 
+from simple_history.models import HistoricalRecords
+
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
@@ -56,6 +58,16 @@ class CustomUser(AbstractUser):
     full_name = models.CharField(null=True, blank=True, max_length=100)
     date_of_birth = models.DateField(null=True, blank=True)
 
+    LOGIN_BY_CHOICES = [
+        ("phone", "Phone Number"),
+        ("apple", "Apple"),
+        ("google", "Google"),
+        ("email", "Email"),
+    ]
+    login_by = models.CharField(
+        max_length=20, choices=LOGIN_BY_CHOICES, default="phone"
+    )
+
     # User Type - distinguishes app users from CMS users
     USER_TYPE_CHOICES = [
         ("app_user", "App User"),
@@ -95,6 +107,7 @@ class CustomUser(AbstractUser):
     # Use custom manager
     objects = CustomUserManager()
     all_objects = models.Manager()  # Access all users including deleted
+    history = HistoricalRecords()
 
     @property
     def is_cms_user(self):
@@ -203,12 +216,36 @@ class UserPreference(models.Model):
         help_text="Automatically scroll to the next episode when the current one ends",
     )
 
+    history = HistoricalRecords()
+
     class Meta:
         verbose_name = "User Preference"
         verbose_name_plural = "User Preferences"
 
     def __str__(self):
         return f"Preferences for {self.user}"
+
+
+class AppleAuthProfile(models.Model):
+    """Stores Apple Sign-In specific data for a user."""
+
+    user = models.OneToOneField(
+        CustomUser, on_delete=models.CASCADE, related_name="apple_profile"
+    )
+    apple_id = models.CharField(max_length=255, unique=True)
+    email = models.CharField(max_length=255, blank=True)
+    full_name = models.CharField(max_length=100, blank=True)
+    real_user_status = models.CharField(max_length=20, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Apple Auth Profile"
+        verbose_name_plural = "Apple Auth Profiles"
+
+    def __str__(self):
+        return f"Apple profile for {self.user}"
 
 
 class LoginHistory(models.Model):

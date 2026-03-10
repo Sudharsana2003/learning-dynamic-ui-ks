@@ -80,7 +80,7 @@ KathaiShorts Admin{% endblock %} {% block content %}
                     max-width: 100%;
                     object-fit: contain;
                   "
-                  onerror="document.getElementById('imagePreview').classList.add('d-none'); document.getElementById('imageError').classList.remove('d-none');"
+                  onerror="if(document.getElementById('image_link').value.trim()){document.getElementById('imagePreview').classList.add('d-none');document.getElementById('imageError').classList.remove('d-none');}"
                 />
               </div>
             </div>

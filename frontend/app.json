@@ -15,13 +15,16 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.kadhaishorts.media",
       "appleTeamId": "SWP9VMUB62",
+      "usesAppleSignIn": true,
       "infoPlist": {
         "NSSupportsLiveActivities": true,
         "NSSupportsLiveActivitiesFrequentUpdates": false,
         "ITSAppUsesNonExemptEncryption": false,
         "UIBackgroundModes": ["fetch"]
       },
-      "entitlements": {}
+      "entitlements": {
+        "com.apple.developer.applesignin": ["Default"]
+      }
     },
     "android": {
       "edgeToEdgeEnabled": true,
@@ -83,7 +86,8 @@
       ],
       "./withCapturePrevention",
       "expo-background-fetch",
-      "expo-task-manager"
+      "expo-task-manager",
+      "expo-apple-authentication"
     ],
     "notification": {
       "icon": "./src/assets/KadhaishortsAppLogo.png",

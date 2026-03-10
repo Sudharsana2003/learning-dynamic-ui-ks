@@ -1,9 +1,11 @@
 from rest_framework import serializers
 
+from django.db.models import Avg, Sum
+
 from user_progress.models import Reservation
 from utils.translation_utils import get_translated_field_value
 
-from .models import Episode, Genre, Season, Show, Trailer, TrailerLike
+from .models import Episode, Genre, Rating, Season, Show, Trailer, TrailerLike
 
 
 class GenreSerializer(serializers.ModelSerializer):
@@ -30,12 +32,23 @@ class ShowMetadataSerializer(serializers.Serializer):
 
 
 class ShowSerializer(serializers.ModelSerializer):
+    """
+    Full show serializer with rating statistics.
+
+    For optimal performance, apply these query optimizations at the VIEW level:
+        .select_related("genre")
+        .prefetch_related("trailers")
+        .annotate(avg_rating=Avg("ratings__rating"), rating_count=Count("ratings"))
+    """
+
     genre = GenreSerializer(read_only=True)
     episode_count = serializers.SerializerMethodField(read_only=True)
     reserved_count = serializers.SerializerMethodField(read_only=True)
     title = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
     trailers = serializers.SerializerMethodField()
+    average_rating = serializers.SerializerMethodField()
+    total_ratings = serializers.SerializerMethodField()
 
     class Meta:
         model = Show
@@ -67,6 +80,32 @@ class ShowSerializer(serializers.ModelSerializer):
         from .serializers import TrailerListSerializer
 
         return TrailerListSerializer(trailers, many=True, context=self.context).data
+
+    def get_average_rating(self, obj):
+        """
+        Return average rating.
+        Uses annotated 'avg_rating' from view if available, otherwise queries.
+        """
+        # Check if value was pre-computed via annotation at view level
+        if hasattr(obj, "avg_rating"):
+            avg = obj.avg_rating
+            return round(avg, 2) if avg else 0.0
+
+        # Fallback to query (not optimal - prefer annotating in view)
+        avg = Rating.objects.filter(show=obj).aggregate(Avg("rating"))["rating__avg"]
+        return round(avg, 2) if avg else 0.0
+
+    def get_total_ratings(self, obj):
+        """
+        Return total number of ratings.
+        Uses annotated 'rating_count' from view if available, otherwise queries.
+        """
+        # Check if value was pre-computed via annotation at view level
+        if hasattr(obj, "rating_count"):
+            return obj.rating_count
+
+        # Fallback to query (not optimal - prefer annotating in view)
+        return Rating.objects.filter(show=obj).count()
 
 
 class ShowListSerializer(serializers.ModelSerializer):
@@ -100,8 +139,6 @@ class ShowListSerializer(serializers.ModelSerializer):
     def to_representation(self, obj):
         representation = super().to_representation(obj)
         if obj.is_coming_soon:
-            from user_progress.models import Reservation
-
             user = self.context["request"].user
             is_reserved = Reservation.objects.filter(user=user, show=obj).exists()
             representation["is_reserved"] = is_reserved
@@ -111,8 +148,6 @@ class ShowListSerializer(serializers.ModelSerializer):
         # Use annotated value if available, otherwise fallback to query
         if hasattr(obj, "reserved_count"):
             return obj.reserved_count
-        from user_progress.models import Reservation
-
         return Reservation.objects.filter(show=obj).count()
 
     def get_episode_count(self, obj):
@@ -144,8 +179,6 @@ class ShowListSerializer(serializers.ModelSerializer):
         # Use annotated value if available, otherwise fallback to query
         if hasattr(obj, "total_episode_views"):
             return obj.total_episode_views or 0
-        from django.db.models import Sum
-
         total = obj.episodes.aggregate(total_views=Sum("total_views"))["total_views"]
         return total or 0
 
@@ -319,3 +352,13 @@ class SeasonSerializer(serializers.ModelSerializer):
 
     def get_title(self, obj):
         return get_translated_field_value(obj, "title")
+
+
+class RatingCreateUpdateSerializer(serializers.Serializer):
+    """Serializer for creating/updating ratings"""
+
+    rating = serializers.IntegerField(
+        min_value=1, max_value=5, required=False, allow_null=True
+    )
+    comment = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+    popup_shown = serializers.BooleanField(required=False, default=False)

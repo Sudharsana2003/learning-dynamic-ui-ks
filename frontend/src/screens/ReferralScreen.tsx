@@ -1,5 +1,13 @@
-import React, { useMemo, useState } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Share } from 'react-native';
+import React, { useMemo, useState, useEffect } from 'react';
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  StatusBar,
+  Share,
+  ActivityIndicator,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -18,12 +26,11 @@ import EllipseKS from '../assets/ReferralScreen/EllipseKS.svg';
 import ClockIcon from '../assets/ReferralScreen/clock.svg';
 import InfoIcon from '../assets/ReferralScreen/info.svg';
 import GiftIcon from '../assets/ReferralScreen/Gift.svg';
+import { getReferralStats } from '@/api/rewards';
+import { ReferralStats } from '@/types/checkin';
+import { buildSmartShareUrl } from '@/utils/deeplink';
 
 type ReferralScreenNavigationProp = NativeStackNavigationProp<RootStackParamList, 'ReferralScreen'>;
-
-const MAX_COINS_PER_MONTH = 500;
-const TOTAL_REFERRALS = 5;
-const CURRENT_REFERRALS = 0;
 
 // Brand colors specific to this referral feature (not in the theme palette)
 const BRAND = {
@@ -49,7 +56,35 @@ const ReferralScreen: React.FC = () => {
   const isDark = colors.background.primary !== '#FFFFFF';
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const [isCompleted] = useState(false);
+  const [referralStats, setReferralStats] = useState<ReferralStats | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      setIsLoading(true);
+      try {
+        const response = await getReferralStats();
+        setReferralStats(response.data);
+      } catch (err) {
+        console.error('Failed to fetch referral stats:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchStats();
+  }, []);
+
+  const totalReferrals = referralStats?.max_referrals_per_month ?? 0;
+  const currentReferrals = referralStats?.monthly_successful_referrals ?? 0;
+  const rewardPerReferral = referralStats?.reward_per_referral ?? 0;
+  const maxCoinsPerMonth = totalReferrals * rewardPerReferral;
+  const isCompleted = referralStats ? referralStats.monthly_remaining_slots === 0 : false;
+
+  const daysUntilReset = useMemo(() => {
+    const now = new Date();
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    return endOfMonth.getDate() - now.getDate();
+  }, []);
 
   const steps = [
     { id: '1', title: t('referral_screen.step_1_title'), desc: t('referral_screen.step_1_desc') },
@@ -59,8 +94,12 @@ const ReferralScreen: React.FC = () => {
 
   const handleInvite = async () => {
     try {
+      const code = referralStats?.referral_code ?? '';
+      const inviteUrl = code ? buildSmartShareUrl('referral', { code }) : null;
       await Share.share({
-        message: t('referral_screen.invite_button'),
+        message: inviteUrl
+          ? `Join me on Kadhai Shorts! ${inviteUrl}`
+          : 'Join me on Kadhai Shorts! Download the app now.',
       });
     } catch (_) {
       // user dismissed the share sheet
@@ -78,223 +117,231 @@ const ReferralScreen: React.FC = () => {
         <View style={styles.headerSpacer} />
       </View>
 
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* ── Hero ── */}
-        <View style={styles.heroRow}>
-          <View style={styles.heroTextContainer}>
-            <GlobalText style={styles.heroText}>
-              {t('referral_screen.hero_text')}{' '}
-              <GlobalText style={styles.heroHighlight}>
-                {`${MAX_COINS_PER_MONTH} ${t('profile_screen.coins')}`}
-              </GlobalText>{' '}
-              {t('referral_screen.hero_suffix')}
-            </GlobalText>
-          </View>
-          <GiftBoxCoin width={scaleSize(120)} height={scaleSize(94)} />
+      {isLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={colors.text.primary} />
         </View>
-
-        {/* ── Rewards Reset Banner (completed state only) ── */}
-        {isCompleted && (
-          <View style={styles.resetBannerWrapper}>
-            <LinearGradient
-              colors={
-                isDark
-                  ? ['rgba(0,0,0,0.5)', 'rgba(255,158,60,0.07)']
-                  : ['rgba(255,200,100,0.18)', 'rgba(255,158,60,0.12)']
-              }
-              start={{ x: 0, y: 0.4 }}
-              end={{ x: 1, y: 0.6 }}
-              style={styles.resetBanner}
-            >
-              <ClockIcon width={scaleSize(20)} height={scaleSize(20)} />
-              <GlobalText style={styles.resetBannerText}>
-                {t('referral_screen.rewards_reset', { days: 12 })}
+      ) : (
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* ── Hero ── */}
+          <View style={styles.heroRow}>
+            <View style={styles.heroTextContainer}>
+              <GlobalText style={styles.heroText}>
+                {t('referral_screen.hero_text')}{' '}
+                <GlobalText style={styles.heroHighlight}>
+                  {`${maxCoinsPerMonth} ${t('profile_screen.coins')}`}
+                </GlobalText>{' '}
+                {t('referral_screen.hero_suffix')}
               </GlobalText>
-            </LinearGradient>
+            </View>
+            <GiftBoxCoin width={scaleSize(120)} height={scaleSize(94)} />
           </View>
-        )}
 
-        {/* ── Main Referral Card ── */}
-        <View style={styles.card}>
-          {/* Gold subtitle bar — only in empty state */}
-          {!isCompleted && (
+          {/* ── Rewards Reset Banner (completed state only) ── */}
+          {isCompleted && (
+            <View style={styles.resetBannerWrapper}>
+              <LinearGradient
+                colors={
+                  isDark
+                    ? ['rgba(0,0,0,0.5)', 'rgba(255,158,60,0.07)']
+                    : ['rgba(255,200,100,0.18)', 'rgba(255,158,60,0.12)']
+                }
+                start={{ x: 0, y: 0.4 }}
+                end={{ x: 1, y: 0.6 }}
+                style={styles.resetBanner}
+              >
+                <ClockIcon width={scaleSize(20)} height={scaleSize(20)} />
+                <GlobalText style={styles.resetBannerText}>
+                  {t('referral_screen.rewards_reset', { days: daysUntilReset })}
+                </GlobalText>
+              </LinearGradient>
+            </View>
+          )}
+
+          {/* ── Main Referral Card ── */}
+          <View style={styles.card}>
+            {/* Gold subtitle bar — only in empty state */}
+            {!isCompleted && (
+              <LinearGradient
+                colors={BRAND.goldGradient}
+                start={GRADIENT_START}
+                end={GRADIENT_END}
+                style={styles.cardGoldBar}
+              >
+                <GlobalText style={styles.cardTopText}>
+                  {t('referral_screen.card_subtitle')}
+                </GlobalText>
+              </LinearGradient>
+            )}
+
+            {/* Card body */}
+            <View style={styles.cardBody}>
+              {isCompleted ? (
+                /* ── Completed state ── */
+                <>
+                  {/* Monthly referrals subtitle */}
+                  <GlobalText style={styles.referralStatus}>
+                    {t('referral_screen.completed_subtitle')}
+                  </GlobalText>
+                  {/* N/N heading */}
+                  <GlobalText style={styles.completedTitle}>
+                    {t('referral_screen.completed_title', {
+                      current: totalReferrals,
+                      total: totalReferrals,
+                    })}
+                  </GlobalText>
+
+                  {/* All slots filled */}
+                  <View style={styles.friendsRow}>
+                    {Array.from({ length: totalReferrals }).map((_, i) => (
+                      <View key={i} style={styles.friendSlot}>
+                        <EllipseKS width={scaleSize(44)} height={scaleSize(44)} />
+                        <View style={styles.coinBadge}>
+                          <CoinIcon width={scaleSize(12)} height={scaleSize(12)} />
+                          <GlobalText style={styles.coinBadgeText}>+{rewardPerReferral}</GlobalText>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+
+                  {/* Unlocked message */}
+                  <GlobalText style={styles.unlockedText}>
+                    {t('referral_screen.unlocked_message')}
+                  </GlobalText>
+
+                  {/* Invite Button */}
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    style={styles.inviteButtonWrapper}
+                    onPress={handleInvite}
+                  >
+                    <LinearGradient
+                      colors={[BRAND.inviteGradientStart, BRAND.inviteGradientEnd]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.inviteButton}
+                    >
+                      <GlobalText
+                        style={styles.inviteButtonText}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                      >
+                        {t('referral_screen.invite_button')}
+                      </GlobalText>
+                    </LinearGradient>
+                  </TouchableOpacity>
+
+                  {/* Can still invite row */}
+                  <View style={styles.canInviteRow}>
+                    <InfoIcon width={scaleSize(20)} height={scaleSize(20)} />
+                    <GlobalText style={styles.canInviteText}>
+                      {t('referral_screen.can_invite')}
+                    </GlobalText>
+                  </View>
+
+                  {/* New rewards hint */}
+                  <View style={styles.newRewardsRow}>
+                    <GiftIcon width={scaleSize(20)} height={scaleSize(20)} />
+                    <GlobalText style={styles.newRewardsText}>
+                      {t('referral_screen.new_rewards_hint')}
+                    </GlobalText>
+                  </View>
+                </>
+              ) : (
+                /* ── In-progress / Empty state ── */
+                <>
+                  <GlobalText style={styles.referralStatus}>
+                    {t('referral_screen.no_referrals', {
+                      current: currentReferrals,
+                      total: totalReferrals,
+                    })}
+                  </GlobalText>
+
+                  {/* Friend Slots */}
+                  <View style={styles.friendsRow}>
+                    {Array.from({ length: totalReferrals }).map((_, i) => (
+                      <View key={i} style={styles.friendSlot}>
+                        {i < currentReferrals ? (
+                          <>
+                            <EllipseKS width={scaleSize(44)} height={scaleSize(44)} />
+                            <View style={styles.coinBadge}>
+                              <CoinIcon width={scaleSize(12)} height={scaleSize(12)} />
+                              <GlobalText style={styles.coinBadgeText}>
+                                +{rewardPerReferral}
+                              </GlobalText>
+                            </View>
+                          </>
+                        ) : (
+                          <FriendsIcon width={scaleSize(44)} height={scaleSize(44)} />
+                        )}
+                      </View>
+                    ))}
+                  </View>
+
+                  {/* Coin share hint */}
+                  <View style={styles.shareHint}>
+                    <CoinIcon width={scaleSize(20)} height={scaleSize(20)} />
+                    <GlobalText style={styles.shareHintText}>
+                      {t('referral_screen.share_hint')}
+                    </GlobalText>
+                  </View>
+
+                  {/* Invite Button */}
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    style={styles.inviteButtonWrapper}
+                    onPress={handleInvite}
+                  >
+                    <LinearGradient
+                      colors={[BRAND.inviteGradientStart, BRAND.inviteGradientEnd]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.inviteButton}
+                    >
+                      <GlobalText
+                        style={styles.inviteButtonText}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                      >
+                        {t('referral_screen.invite_button')}
+                      </GlobalText>
+                    </LinearGradient>
+                  </TouchableOpacity>
+                </>
+              )}
+            </View>
+          </View>
+
+          {/* ── How to Earn Coins — one unified container ── */}
+          <View style={styles.howToContainer}>
+            {/* Gold header at the top of the container */}
             <LinearGradient
               colors={BRAND.goldGradient}
               start={GRADIENT_START}
               end={GRADIENT_END}
-              style={styles.cardGoldBar}
+              style={styles.howToHeader}
             >
-              <GlobalText style={styles.cardTopText}>
-                {t('referral_screen.card_subtitle')}
+              <GlobalText style={styles.howToHeaderText}>
+                {t('referral_screen.how_to_title')}
               </GlobalText>
             </LinearGradient>
-          )}
 
-          {/* Card body */}
-          <View style={styles.cardBody}>
-            {isCompleted ? (
-              /* ── Completed state ── */
-              <>
-                {/* Monthly referrals subtitle */}
-                <GlobalText style={styles.referralStatus}>
-                  {t('referral_screen.completed_subtitle')}
-                </GlobalText>
-                {/* 5/5 heading */}
-                <GlobalText style={styles.completedTitle}>
-                  {t('referral_screen.completed_title', {
-                    current: TOTAL_REFERRALS,
-                    total: TOTAL_REFERRALS,
-                  })}
-                </GlobalText>
-
-                {/* All 5 slots filled */}
-                <View style={styles.friendsRow}>
-                  {Array.from({ length: TOTAL_REFERRALS }).map((_, i) => (
-                    <View key={i} style={styles.friendSlot}>
-                      <EllipseKS width={scaleSize(44)} height={scaleSize(44)} />
-                      <View style={styles.coinBadge}>
-                        <CoinIcon width={scaleSize(12)} height={scaleSize(12)} />
-                        <GlobalText style={styles.coinBadgeText}>+50</GlobalText>
-                      </View>
-                    </View>
-                  ))}
+            {/* All steps in one dark body — each step in its own rounded box */}
+            <View style={styles.stepsBody}>
+              {steps.map(({ id, title, desc }) => (
+                <View key={id} style={styles.stepItem}>
+                  <GlobalText style={styles.stepTitle}>{title}</GlobalText>
+                  <GlobalText style={styles.stepDesc}>{desc}</GlobalText>
                 </View>
-
-                {/* Unlocked message */}
-                <GlobalText style={styles.unlockedText}>
-                  {t('referral_screen.unlocked_message')}
-                </GlobalText>
-
-                {/* Invite Button */}
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  style={styles.inviteButtonWrapper}
-                  onPress={handleInvite}
-                >
-                  <LinearGradient
-                    colors={[BRAND.inviteGradientStart, BRAND.inviteGradientEnd]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.inviteButton}
-                  >
-                    <GlobalText
-                      style={styles.inviteButtonText}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                    >
-                      {t('referral_screen.invite_button')}
-                    </GlobalText>
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                {/* Can still invite row */}
-                <View style={styles.canInviteRow}>
-                  <InfoIcon width={scaleSize(20)} height={scaleSize(20)} />
-                  <GlobalText style={styles.canInviteText}>
-                    {t('referral_screen.can_invite')}
-                  </GlobalText>
-                </View>
-
-                {/* New rewards hint */}
-                <View style={styles.newRewardsRow}>
-                  <GiftIcon width={scaleSize(20)} height={scaleSize(20)} />
-                  <GlobalText style={styles.newRewardsText}>
-                    {t('referral_screen.new_rewards_hint')}
-                  </GlobalText>
-                </View>
-              </>
-            ) : (
-              /* ── Empty state ── */
-              <>
-                <GlobalText style={styles.referralStatus}>
-                  {t('referral_screen.no_referrals', {
-                    current: CURRENT_REFERRALS,
-                    total: TOTAL_REFERRALS,
-                  })}
-                </GlobalText>
-
-                {/* Friend Slots */}
-                <View style={styles.friendsRow}>
-                  {Array.from({ length: TOTAL_REFERRALS }).map((_, i) => (
-                    <View key={i} style={styles.friendSlot}>
-                      {i === 0 ? (
-                        <>
-                          <EllipseKS width={scaleSize(44)} height={scaleSize(44)} />
-                          <View style={styles.coinBadge}>
-                            <CoinIcon width={scaleSize(12)} height={scaleSize(12)} />
-                            <GlobalText style={styles.coinBadgeText}>+50</GlobalText>
-                          </View>
-                        </>
-                      ) : (
-                        <FriendsIcon width={scaleSize(44)} height={scaleSize(44)} />
-                      )}
-                    </View>
-                  ))}
-                </View>
-
-                {/* Coin share hint */}
-                <View style={styles.shareHint}>
-                  <CoinIcon width={scaleSize(20)} height={scaleSize(20)} />
-                  <GlobalText style={styles.shareHintText}>
-                    {t('referral_screen.share_hint')}
-                  </GlobalText>
-                </View>
-
-                {/* Invite Button */}
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  style={styles.inviteButtonWrapper}
-                  onPress={handleInvite}
-                >
-                  <LinearGradient
-                    colors={[BRAND.inviteGradientStart, BRAND.inviteGradientEnd]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.inviteButton}
-                  >
-                    <GlobalText
-                      style={styles.inviteButtonText}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                    >
-                      {t('referral_screen.invite_button')}
-                    </GlobalText>
-                  </LinearGradient>
-                </TouchableOpacity>
-              </>
-            )}
+              ))}
+            </View>
           </View>
-        </View>
-
-        {/* ── How to Earn Coins — one unified container ── */}
-        <View style={styles.howToContainer}>
-          {/* Gold header at the top of the container */}
-          <LinearGradient
-            colors={BRAND.goldGradient}
-            start={GRADIENT_START}
-            end={GRADIENT_END}
-            style={styles.howToHeader}
-          >
-            <GlobalText style={styles.howToHeaderText}>
-              {t('referral_screen.how_to_title')}
-            </GlobalText>
-          </LinearGradient>
-
-          {/* All steps in one dark body — each step in its own rounded box */}
-          <View style={styles.stepsBody}>
-            {steps.map(({ id, title, desc }) => (
-              <View key={id} style={styles.stepItem}>
-                <GlobalText style={styles.stepTitle}>{title}</GlobalText>
-                <GlobalText style={styles.stepDesc}>{desc}</GlobalText>
-              </View>
-            ))}
-          </View>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 };
@@ -305,6 +352,11 @@ const createStyles = (colors: ThemeColors) => {
     container: {
       flex: 1,
       backgroundColor: colors.background.primary,
+    },
+    loadingContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
 
     /* header */
@@ -424,6 +476,24 @@ const createStyles = (colors: ThemeColors) => {
       letterSpacing: 0,
       color: colors.text.muted,
       textAlign: 'center',
+    },
+    referralCodeContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    referralCodeLabel: {
+      fontFamily: 'Roboto',
+      fontSize: scaleFontSize(14),
+      fontWeight: '400',
+      color: colors.text.secondary,
+    },
+    referralCodeText: {
+      fontFamily: 'Roboto',
+      fontSize: scaleFontSize(18),
+      fontWeight: '700',
+      color: colors.text.primary,
+      letterSpacing: 2,
     },
 
     /* completed state */

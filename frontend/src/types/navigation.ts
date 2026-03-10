@@ -66,8 +66,15 @@ export type RootStackParamList = {
     };
   };
 
+  // Genre Screen
+  GenreScreen: { genreId: number; genreName: string };
+
+  // Festival Offer Screen
+  FestivalOfferScreen: undefined;
+
   // Referral Screen
   ReferralScreen: undefined;
+  WeekendPassScreen: undefined;
 
   // Help & Support Screens
   HelpAndFeedback: undefined;

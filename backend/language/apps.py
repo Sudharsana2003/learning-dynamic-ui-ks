@@ -23,6 +23,8 @@ class AppConfig(AppConfig):
                 ("te", "Telugu"),
                 ("kn", "Kannada"),
                 ("ml", "Malayalam"),
+                ("hi", "Hindi"),
+                ("bn", "Bengali"),
             ]
             for code, name in rows:
                 Language.objects.update_or_create(code=code, defaults={"name": name})
