@@ -344,8 +344,8 @@
                                 {% endif %}
                             </td>
                             <td>
-                                {% if user.audio_language %}
-                                <span class="badge bg-secondary">{{ user.audio_language.name }}</span>
+                                {% if user.preference.audio_language %}
+                                <span class="badge bg-secondary">{{ user.preference.audio_language.name }}</span>
                                 {% else %}
                                 <span class="text-muted">Not set</span>
                                 {% endif %}

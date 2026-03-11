@@ -1,3 +1,5 @@
+from simple_history.models import HistoricalRecords
+
 from django.db import models
 
 
@@ -18,6 +20,7 @@ class Language(models.Model):
         default=True,
         help_text="Whether this language is currently available for use",
     )
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name = "Language"

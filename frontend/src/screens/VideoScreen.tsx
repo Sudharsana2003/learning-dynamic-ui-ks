@@ -47,10 +47,12 @@ import UnlockSuccessModal from '@components/video/UnlockSuccessModal';
 import VideoErrorModal from '@components/video/VideoErrorModal';
 import UnlockErrorModal from '@components/video/UnlockErrorModal';
 import BuyCoinsModal from '@components/video/BuyCoinsModal';
+import ShowRatingModal from '@components/video/ShowRatingModal';
 import VideoProgressTracker from '../components/video/VideoProgressTracker';
 import { typography } from 'theme/typography';
 import { getVideoStream, switchVideoLanguage, sendQualityAnalytics } from 'api/video';
 import { bookmarkShow, unbookmarkShow } from 'api/mylist';
+import { getShowRatingStats, rateShow } from '../api/rating';
 import { PLAYBACK_SPEEDS, DEFAULT_QUALITY } from 'manualData/VideoPlayer';
 import FeatureFlagService from '../services/FeatureFlagService';
 import {
@@ -99,6 +101,12 @@ if (__DEV__) {
   require('../utils/videoDebugDev');
 }
 
+// Track episodes viewed per show in the current session (module-level, survives unmount)
+// Used to ensure auto rating popup only fires when user scrolls through the feed
+const viewedEpisodesPerShow = new Map<number, Set<number>>();
+// Prevents duplicate API calls within the same session for rating popup
+const ratingPopupCheckedThisSession = new Set<number>();
+
 // Module-level lock: only one pre-warm replaceAsync can be in-flight across ALL
 // VideoScreen instances. Prevents concurrent native HLS decoder allocations that
 // cause OOM crashes on Android (200MB heap limit) during rapid scrolling.
@@ -114,13 +122,14 @@ type VideoScreenProps = {
   episodePosition: string;
   episodes: Array<any>;
   onSelectEpisode?: (episodeId: number) => void;
+  currentEpisodeIndex?: number;
+  currentEpisodeNumber?: number;
 
   // refresh episodes data after unlock
   onRefreshEpisodes?: () => void;
 
   // optimistically mark a single episode as unlocked in parent state
   markEpisodeUnlocked?: (episodeId: number) => void;
-
   // refresh playback data for a specific episode
   refreshPlaybackData?: (episodeId: number) => Promise<void>;
 
@@ -136,7 +145,7 @@ type VideoScreenProps = {
 
   // flag to indicate playback data is being fetched
   isLoadingPlayback?: boolean;
-
+  onModalStateChange?: (hasOpenModal: boolean) => void;
   // Seconds to rewind when arriving from notification tap (context refresh)
   rewindSeconds?: number;
 
@@ -161,6 +170,7 @@ type VideoScreenProps = {
   setShowBookmarkState: React.Dispatch<
     React.SetStateAction<{ showId: number; isBookmarked: boolean } | null>
   >;
+  onVideoComplete?: (nextEpisodeId: number) => void;
 };
 
 import { LANGUAGE_NAMES } from '../manualData/VideoPlayer';
@@ -169,6 +179,7 @@ const VideoScreen = ({
   episodeId,
   episodePlayback,
   isActive,
+  currentEpisodeNumber,
   isNextVideo = false,
   seasonPrefix,
   episodePosition,
@@ -177,6 +188,7 @@ const VideoScreen = ({
   onRefreshEpisodes,
   markEpisodeUnlocked,
   refreshPlaybackData,
+  onModalStateChange,
   isPinchingShared,
   pinchAllowedShared,
   onVideoLoaded,
@@ -192,6 +204,7 @@ const VideoScreen = ({
   prefetchStreamForNextEpisode,
   showBookmarkState,
   setShowBookmarkState,
+  onVideoComplete,
 }: VideoScreenProps) => {
   const navigation = useNavigation(); // Get navigation object
   const { showPopupWithAutoClose } = usePopup();
@@ -302,6 +315,9 @@ const VideoScreen = ({
     errorMessage?: string;
   } | null>(null);
   const navigatedToMembershipRef = useRef(false);
+
+  // --- Rating modal state ---
+  const [ratingModalVisible, setRatingModalVisible] = useState(false);
   const [videoErrorVisible, setVideoErrorVisible] = useState(false);
   const [videoErrorRetrying, setVideoErrorRetrying] = useState(false);
 
@@ -334,7 +350,11 @@ const VideoScreen = ({
   const [showZoomPopup, setShowZoomPopup] = useState(false);
   const popupOpacity = useRef(new Animated.Value(0)).current;
 
+  const [autoBookmarkToastVisible, setAutoBookmarkToastVisible] = useState(false);
+  const autoBookmarkToastOpacity = useRef(new Animated.Value(0)).current;
+
   const autoPlayTriggeredRef = useRef(false);
+  const autoUnlockInProgressRef = useRef(false);
 
   // Quality change state management
   const [pendingPositionRestore, setPendingPositionRestore] = useState<number | null>(null);
@@ -595,20 +615,56 @@ const VideoScreen = ({
     autoUnlockEnabled,
     zoomToFill,
     setZoomToFill,
+    autoScrollEnabled,
   } = useUserPreferences();
+
   const { languages: activeLanguages } = useLanguages();
   const isZoomed = zoomToFill;
 
-  // When a video finishes, replay it from the beginning.
-  // No auto-scroll or auto-unlock — scrolling is always user-triggered.
+  // When a video finishes:
+  // - If autoScrollEnabled: scroll to next unlocked episode, or to a locked one if autoUnlockEnabled
+  //   (lock detection effect handles the actual unlock when the next episode becomes active)
+  // - Otherwise: pause + seek to start + show existing overlay so user can tap play to replay
   const triggerAutoPlay = useCallback(() => {
     if (autoPlayTriggeredRef.current) return;
     autoPlayTriggeredRef.current = true;
-    try {
-      safeSeek(0);
-      safeReplay();
-    } catch {}
-  }, [safeSeek, safeReplay]);
+
+    const currentIndex = episodes.findIndex((ep) => ep.id === episodeId);
+    const nextIndex = currentIndex + 1;
+    const nextEpisode = nextIndex < episodes.length ? episodes[nextIndex] : null;
+    const hasValidNext = nextEpisode && !nextEpisode.locked;
+    const canScrollToLocked = autoUnlockEnabled && nextEpisode?.locked;
+
+    if (
+      autoScrollEnabled &&
+      (hasValidNext || canScrollToLocked) &&
+      onVideoComplete &&
+      nextEpisode
+    ) {
+      onVideoComplete(nextEpisode.id);
+    } else {
+      try {
+        safePause();
+        safeSeek(0);
+      } catch {}
+      setUserPaused(true);
+      // overlayOpacity may be 0 (faded out) — animate it back to fully visible
+      Animated.timing(overlayOpacity, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [
+    autoScrollEnabled,
+    autoUnlockEnabled,
+    onVideoComplete,
+    episodes,
+    episodeId,
+    safePause,
+    safeSeek,
+    setUserPaused,
+  ]);
 
   // Initialize selectedLanguage state from context when loaded
   useEffect(() => {
@@ -623,6 +679,7 @@ const VideoScreen = ({
     setVideoStarted(false); // Reset video started state for new episode
     setPlayPauseAllowed(false); // Suppress play/pause button for first overlay cycle
     autoPlayTriggeredRef.current = false;
+    autoUnlockInProgressRef.current = false;
     preLoadedUrlRef.current = null;
   }, [episodeId]);
 
@@ -815,6 +872,66 @@ const VideoScreen = ({
     setShowBookmarkState,
   ]);
 
+  // Notify parent component about modal state changes to control FlatList scrolling
+  useEffect(() => {
+    onModalStateChange?.(modalStateMachine.isModalOpen || ratingModalVisible);
+  }, [modalStateMachine.isModalOpen, ratingModalVisible, onModalStateChange]);
+
+  // Track viewed episodes per show when episode becomes active
+  // This ensures auto popup only fires when user scrolls through the feed
+  const currentSeasonNumber = episodePlayback?.season_number;
+  useEffect(() => {
+    if (!isActive || !showId || currentEpisodeNumber === undefined) return;
+    if (!viewedEpisodesPerShow.has(showId)) {
+      viewedEpisodesPerShow.set(showId, new Set());
+    }
+    viewedEpisodesPerShow.get(showId)!.add(currentEpisodeNumber);
+  }, [isActive, showId, currentEpisodeNumber]);
+
+  // Show rating popup on episode 5 (once per show — uses backend popup_shown flag)
+  // Only fires if user scrolled through the feed (viewed 5+ episodes), not if they jumped directly
+  // Checks backend: if popup already shown → skip. Otherwise → show popup + mark as shown.
+  // ShowRatingModal fetches existing rating from API and pre-populates if user already rated.
+  useEffect(() => {
+    if (!isActive || !showId || currentEpisodeNumber !== 5 || !currentSeasonNumber) return;
+
+    // Check if user has scrolled through the feed (viewed at least 5 episodes)
+    const viewedCount = viewedEpisodesPerShow.get(showId)?.size ?? 0;
+    if (viewedCount < 5) return;
+
+    // Prevent duplicate API calls if user scrolls away and back to episode 5
+    if (ratingPopupCheckedThisSession.has(showId)) return;
+    ratingPopupCheckedThisSession.add(showId);
+
+    let cancelled = false;
+
+    const checkAndShowPopup = async () => {
+      try {
+        const response = await getShowRatingStats(showId);
+        if (cancelled) return;
+        // If popup was already shown for this show, don't show again
+        if (response.data.popup_shown) return;
+      } catch {
+        // API failed — still show popup as fallback
+      }
+
+      if (cancelled) return;
+
+      // Mark popup as shown on backend (cross-device, survives uninstall)
+      rateShow(showId, { popup_shown: true }).catch(() => {});
+
+      setTimeout(() => {
+        if (!cancelled) setRatingModalVisible(true);
+      }, 2000);
+    };
+
+    checkAndShowPopup();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isActive, currentEpisodeNumber, showId, currentSeasonNumber]);
+
   // Handle Android back button to close modals instead of navigating back
   useEffect(() => {
     const backAction = () => {
@@ -922,6 +1039,32 @@ const VideoScreen = ({
     if (isInList) removeFromList();
     else addToList();
   };
+
+  const handleAutoBookmark = useCallback(
+    (bookmarkedShowId: number) => {
+      setLocalIsInList(true);
+      addBookmarkedShow(bookmarkedShowId);
+      if (setShowBookmarkState) {
+        setShowBookmarkState({ showId: bookmarkedShowId, isBookmarked: true });
+      }
+      setAutoBookmarkToastVisible(true);
+      autoBookmarkToastOpacity.setValue(0);
+      Animated.sequence([
+        Animated.timing(autoBookmarkToastOpacity, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.delay(2500),
+        Animated.timing(autoBookmarkToastOpacity, {
+          toValue: 0,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+      ]).start(() => setAutoBookmarkToastVisible(false));
+    },
+    [addBookmarkedShow, setShowBookmarkState, autoBookmarkToastOpacity]
+  );
 
   // Fetches and caches video stream data for active episodes using new cache system
   useEffect(() => {
@@ -1247,16 +1390,59 @@ const VideoScreen = ({
     };
   }, [player, pendingPositionRestore, pendingPlaybackRestore, safePlay, safeSeek]);
 
-  // Check if episode is locked and show unlock modal
+  // Auto-unlock the current episode (used by lock detection when autoUnlockEnabled is true).
+  // Uses a ref guard (not isUnlocking state) to prevent the loop:
+  // deductCoins → userBalance change → effect re-fires → would unlock again.
+  const handleAutoUnlock = useCallback(
+    async (episode: any) => {
+      if (autoUnlockInProgressRef.current) return;
+      autoUnlockInProgressRef.current = true; // synchronous guard — prevents re-entry before any await
+      const coinCost = episode.coin_cost || 0;
+      setIsUnlocking(true);
+      try {
+        deductCoins(coinCost);
+        const response = await spendCoins(episode.id, coinCost, selectedLanguage);
+        const unlockStreamData = response.data?.stream_data;
+        if (unlockStreamData) {
+          setCachedStream(episode.id, unlockStreamData, selectedLanguage);
+          setStreamData(unlockStreamData);
+        }
+        markEpisodeUnlocked?.(episode.id);
+        refreshPlaybackData?.(episode.id);
+        AnalyticsService.logEvent('auto_unlock_triggered', {
+          episode_id: episode.id,
+          coin_cost: coinCost,
+        });
+      } catch (error: any) {
+        autoUnlockInProgressRef.current = false; // allow retry on error
+        refreshBalance(true);
+        handleError(error, 'VideoScreen.handleAutoUnlock', {
+          showAlert: true,
+          fallbackMessage:
+            'Failed to auto-unlock episode. Your coins have not been deducted. Please try again.',
+        });
+      } finally {
+        setIsUnlocking(false);
+      }
+    },
+    [
+      deductCoins,
+      selectedLanguage,
+      refreshPlaybackData,
+      markEpisodeUnlocked,
+      refreshBalance,
+      handleError,
+      setCachedStream,
+    ]
+  );
+
+  // Check if episode is locked — auto-unlock if preference enabled, else show unlock modal
   useEffect(() => {
     if (!isActive) return;
 
     const currentEp = episodes.find((ep) => ep.id === episodeId);
     if (!currentEp) return;
 
-    // Check if episode is locked based on either:
-    // 1. Episode data has locked: true
-    // 2. Playback data shows has_access: false
     const isLocked = currentEp.locked === true;
 
     if (isLocked) {
@@ -1265,12 +1451,26 @@ const VideoScreen = ({
       const hasInsufficientCoins = (userBalance || 0) < episodeCost;
       setShowInsufficientCoinsMessage(hasInsufficientCoins);
 
-      modalStateMachine.showModal('unlock', currentEp);
-      refreshBalance(true);
+      if (autoUnlockEnabled && !hasInsufficientCoins) {
+        handleAutoUnlock(currentEp);
+      } else {
+        modalStateMachine.showModal('unlock', currentEp);
+        refreshBalance(true);
+      }
     } else {
       modalStateMachine.closeModal();
     }
-  }, [isActive, episodeId, episodes, refreshBalance, coinSystemEnabled, userBalance, navigation]);
+  }, [
+    isActive,
+    episodeId,
+    episodes,
+    refreshBalance,
+    coinSystemEnabled,
+    userBalance,
+    navigation,
+    autoUnlockEnabled,
+    handleAutoUnlock,
+  ]);
 
   useFocusEffect(
     useCallback(() => {
@@ -2261,9 +2461,7 @@ const VideoScreen = ({
         ) : (
           <StatusBar style="light" translucent={true} hidden={false} />
         ))}
-      <View
-        style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden', maxHeight: screenHeight }}
-      >
+      <View style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden' }}>
         {/* Back Button */}
         <Animated.View
           style={{
@@ -2345,6 +2543,7 @@ const VideoScreen = ({
           duration={duration}
           isActive={isActive}
           onCurrentTimeUpdate={handleCurrentTimeUpdate}
+          onAutoBookmark={handleAutoBookmark}
         />
 
         {/* Video Player — render underneath loader so it initializes early */}
@@ -2625,6 +2824,15 @@ const VideoScreen = ({
           </>
         )}
 
+        {/* Show Rating Modal */}
+        {showId && (
+          <ShowRatingModal
+            visible={ratingModalVisible}
+            showId={showId}
+            onClose={() => setRatingModalVisible(false)}
+          />
+        )}
+
         {showZoomPopup && (
           <Animated.View
             style={{
@@ -2760,6 +2968,28 @@ const VideoScreen = ({
           visible={screenRecordingModalVisible}
           onClose={handleScreenRecordingModalClose}
         />
+        {/* Auto-bookmark toast — rendered last so it appears above everything */}
+        {autoBookmarkToastVisible && (
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: '45%',
+              alignSelf: 'center',
+              backgroundColor: 'rgba(20,20,20,0.75)',
+              paddingHorizontal: 20,
+              paddingVertical: 10,
+              minWidth: 220,
+              borderRadius: 8,
+              opacity: autoBookmarkToastOpacity,
+              zIndex: 9999,
+            }}
+          >
+            <GlobalText style={{ color: '#fff', fontSize: 13, textAlign: 'center' }}>
+              {t('video_screen.auto_bookmarked_toast')}
+            </GlobalText>
+          </Animated.View>
+        )}
       </View>
     </ErrorBoundary>
   );

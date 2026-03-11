@@ -1,0 +1,872 @@
+{
+  "common": {
+    "ok": "ठीक है",
+    "close": "बंद करें",
+    "retry": "पुनः प्रयास करें",
+    "coming_soon_popup": {
+      "title": "जल्द आ रहा है",
+      "message": "रिवॉर्ड कॉइन फीचर जल्द आ रहा है।"
+    }
+  },
+  "forced_update_screen": {
+    "title": "अपडेट आवश्यक",
+    "message": "जारी रखने के लिए ऐप का नया संस्करण आवश्यक है। कृपया स्टोर से नवीनतम संस्करण में अपडेट करें।",
+    "update_button": "अभी अपडेट करें"
+  },
+  "styled_calendar": {
+    "select_year": "वर्ष चुनें",
+    "close": "बंद करें",
+    "select_month": "महीना चुनें",
+    "months": {
+      "january": "जनवरी",
+      "february": "फरवरी",
+      "march": "मार्च",
+      "april": "अप्रैल",
+      "may": "मई",
+      "june": "जून",
+      "july": "जुलाई",
+      "august": "अगस्त",
+      "september": "सितंबर",
+      "october": "अक्टूबर",
+      "november": "नवंबर",
+      "december": "दिसंबर"
+    },
+    "date_range_info": "{{minYear}} और {{maxYear}} के बीच तारीख चुनें (आयु ≥ {{maxYearsAgo}})"
+  },
+  "coin_purchase_modal": {
+    "accessibility_label": "कॉइन खरीद मॉडल",
+    "title": "कॉइन खरीदें",
+    "balance": "शेष:",
+    "message": "अपनी पसंदीदा सीरीज़ देखने के लिए कॉइन खरीदें",
+    "profile_message": "INR में खरीदने के लिए कॉइन पैकेज चुनें"
+  },
+  "coming_soon_carousel": {
+    "coming_soon": "जल्द आ रहा है"
+  },
+  "home_screen": {
+    "new_genre": "नया",
+    "continue_watching": "देखना जारी रखें",
+    "next_episode": "अगला: एपिसोड {{episode}}",
+    "episode_count": "{{count}} एपिसोड",
+    "episode_count_plural": "{{count}} एपिसोड",
+    "continue_watching_error": "देखना जारी रखने का डेटा लोड नहीं हो सका",
+    "watch_again": "फिर से देखें",
+    "completed": "पूरा हुआ",
+    "restart_episode": "फिर से शुरू करें: एपिसोड {{episode}}",
+    "watch_again_error": "फिर से देखने का डेटा लोड नहीं हो सका",
+    "latest_releases": "नवीनतम रिलीज़",
+    "coming_soon": "जल्द आ रहा है",
+    "you_might_like": "आपको पसंद आ सकता है",
+    "reserved_alert_title": "आरक्षित",
+    "reserved_alert_message": "शो सफलतापूर्वक आरक्षित किया गया!",
+    "reserve_failed_alert_title": "आरक्षण विफल",
+    "reserve_failed_alert_message": "इस शो को आरक्षित करने में विफल।",
+    "unreserve_failed_alert_title": "अनारक्षण विफल",
+    "unreserve_failed_alert_message": "इस शो का आरक्षण रद्द करने में विफल।",
+    "watch_trailer_alert_title": "ट्रेलर देखें",
+    "watch_trailer_alert_message": "ट्रेलर फीचर जल्द आ रहा है!",
+    "purchase_successful_toast_message": "खरीदारी सफल!",
+    "purchase_successful_toast_sub_message": "आपने सफलतापूर्वक {{coinAmount}} कॉइन {{currencySymbol}}{{price}} में खरीदे"
+  },
+  "reserve_drawer": {
+    "accessibility_label": "आरक्षण ड्रॉअर मॉडल",
+    "episodes": "{{count}} एपिसोड",
+    "coming_soon": "जल्द आ रहा है",
+    "reserved": "{{count}} आरक्षित",
+    "watch_trailer_button": "ट्रेलर देखें",
+    "reserve_button": "आरक्षित करें",
+    "unreserve_button": "आरक्षण रद्द करें"
+  },
+  "buy_coins_modal": {
+    "accessibility_label": "कॉइन खरीद मॉडल",
+    "title": "कॉइन खरीदें",
+    "this_episode": "यह एपिसोड:",
+    "balance": "शेष:",
+    "loading": "लोड हो रहा है...",
+    "failed_to_load_packages": "पैकेज लोड नहीं हो सके",
+    "verification_failed": "सत्यापन विफल: {{error}}",
+    "purchase_failed": "खरीदारी विफल",
+    "order_creation_failed": "खरीद ऑर्डर नहीं बन सका। कृपया पुनः प्रयास करें।",
+    "dev_mode_error": "डेवलपमेंट मोड में खरीदारी उपलब्ध नहीं है। कृपया प्रोडक्शन बिल्ड पर परीक्षण करें।",
+    "package_not_available": "चुना गया कॉइन पैकेज खरीद के लिए उपलब्ध नहीं है।",
+    "invalid_transaction": "वैध लेन-देन ID प्राप्त नहीं हो सकी। कृपया सहायता से संपर्क करें।",
+    "coin_grant_failed": "कॉइन प्रदान करने में विफल। कृपया सहायता से संपर्क करें।",
+    "network_error": "नेटवर्क त्रुटि। अपना कनेक्शन जांचें और पुनः प्रयास करें।",
+    "purchase_cancelled": "खरीदारी रद्द कर दी गई।",
+    "billing_error": "बिलिंग त्रुटि। अपना भुगतान तरीका जांचें।",
+    "welcome_title": "स्वागत ऑफर! पहली खरीदारी पर बोनस कॉइन पाएं",
+    "welcome_hint": "केवल नए उपयोगकर्ताओं के लिए विशेष डील",
+    "first_time_offers": "पहली बार के ऑफर",
+    "coins_count": "{{count}} कॉइन",
+    "limited_time": "सीमित समय",
+    "bonus_coins": "+{{count}} बोनस कॉइन",
+    "first_7_days": "केवल पहले 7 दिनों के लिए",
+    "get_package": "{{name}} पाएं",
+    "try_premium_hint": "केवल {{currency}}{{price}} में प्रीमियम कंटेंट आज़माएं!",
+    "active_plan": "सक्रिय: {{name}}",
+    "days_remaining": "{{count}} दिन शेष"
+  },
+  "episodes_modal": {
+    "accessibility_label": "एपिसोड मॉडल",
+    "all_episodes": "सभी {{count}} एपिसोड",
+    "open_episode_accessibility_label": "एपिसोड {{name}} खोलें",
+    "unlock_now_message": "अभी अनलॉक करने के लिए {{cost}} कॉइन"
+  },
+  "language_selection_modal": {
+    "accessibility_label": "भाषा चयन मॉडल",
+    "title": "ऑडियो भाषा",
+    "select_language_accessibility_label": "ऑडियो भाषा {{language}} चुनें"
+  },
+  "quality_selection_modal": {
+    "accessibility_label": "गुणवत्ता चयन मॉडल",
+    "title": "वीडियो गुणवत्ता",
+    "select_quality_accessibility_label": "वीडियो गुणवत्ता {{quality}} चुनें"
+  },
+  "add_user_info_screen": {
+    "title": "हमें अपने बारे में बताएं",
+    "subtitle": "ताकि हम आपका अनुभव अनुकूलित कर सकें",
+    "full_name_label": "पूरा नाम",
+    "full_name_placeholder": "अपना नाम दर्ज करें",
+    "dob_label": "जन्म तिथि",
+    "dob_placeholder": "DD/MM/YYYY",
+    "dob_info": "आपका अनुभव उचित रूप से अनुकूलित करने के लिए (13+ होना चाहिए)",
+    "continue_button": "जारी रखें",
+    "something_went_wrong": "कुछ गलत हो गया"
+  },
+  "phone_number_verify_screen": {
+    "title": "अपना मोबाइल नंबर दर्ज करें",
+    "subtitle": "महत्वपूर्ण अपडेट भेजने और आपकी पहचान सत्यापित करने के लिए",
+    "mobile_number_placeholder": "मोबाइल नंबर",
+    "continue_button": "जारी रखें",
+    "unable_to_verify_phone": "फोन नंबर सत्यापित नहीं हो सका",
+    "account_deactivated": "आपका खाता निष्क्रिय कर दिया गया है। सहायता के लिए संपर्क करें।"
+  },
+  "otp_verification_screen": {
+    "title": "OTP सत्यापन",
+    "subtitle": "आपके मोबाइल नंबर पर OTP भेजा गया है",
+    "verification_code_label": "सत्यापन कोड *",
+    "info_text": "अपने मोबाइल नंबर पर भेजा गया 6 अंकों का कोड दर्ज करें",
+    "didnt_receive_otp": "OTP नहीं मिला?",
+    "resend_otp": "OTP पुनः भेजें",
+    "resend_in": "में पुनः भेजें",
+    "sending": "पुनः भेज रहे हैं...",
+    "verify_button": "सत्यापित करें",
+    "invalid_otp": "अमान्य OTP",
+    "otp_verification_failed": "OTP सत्यापन विफल",
+    "failed_to_resend_otp": "OTP पुनः नहीं भेजा जा सका",
+    "timer": "0:{{timer}}",
+    "verify_otp_button": "OTP सत्यापित करें",
+    "sending_otp": "भेज रहे हैं...",
+    "paste": "पेस्ट करें",
+    "clipboard_empty_title": "पेस्ट करने के लिए कुछ नहीं",
+    "clipboard_empty_message": "क्लिपबोर्ड में OTP नहीं मिला। कृपया अपना OTP कॉपी करें और पुनः प्रयास करें।",
+    "otp_expired": "OTP समाप्त हो गया। कृपया पुनः भेजें।"
+  },
+  "coin_purchase_screen": {
+    "title": "कॉइन खरीदें",
+    "subtitle": "INR में खरीदने के लिए कॉइन पैकेज चुनें"
+  },
+  "bottom_tabs": {
+    "home": "होम",
+    "explore": "एक्सप्लोर",
+    "my_list": "मेरी सूची",
+    "profile": "प्रोफ़ाइल"
+  },
+  "my_list_screen": {
+    "my_list_alert_title": "मेरी सूची",
+    "failed_to_load_saved_episodes": "आपके सहेजे गए एपिसोड लोड नहीं हो सके।",
+    "reserved_alert_title": "आरक्षित",
+    "failed_to_load_reservations": "आपके आरक्षण लोड नहीं हो सके।",
+    "history_alert_title": "इतिहास",
+    "failed_to_load_history": "आपका इतिहास लोड नहीं हो सका।",
+    "remove_alert_title": "हटाएं",
+    "failed_to_remove_items": "आइटम हटाने में विफल।",
+    "following_tab": "फ़ॉलो कर रहे हैं",
+    "watch_history_tab": "देखने का इतिहास",
+    "reserved_tab": "आरक्षित",
+    "choose_header": "चुनें",
+    "cancel_button": "रद्द करें",
+    "untitled_show": "अनामांकित शो",
+    "coming_soon": "जल्द आ रहा है",
+    "online_watch_now": "ऑनलाइन • अभी देखें",
+    "loading": "लोड हो रहा है...",
+    "no_more_content": "कोई और कंटेंट नहीं",
+    "remove_button": "हटाएं",
+    "remove_videos_modal_title": "वीडियो हटाएं",
+    "remove_videos_modal_body": "क्या आप सूची से चुने गए कंटेंट को हटाना चाहते हैं?",
+    "ep_prefix": "एप.",
+    "empty_state_title": "आपने अभी तक कोई वीडियो सहेजा नहीं है",
+    "explore_more_button": "और एक्सप्लोर करें",
+    "discover_more_button": "और खोजें",
+    "most_trending_title": "सबसे ट्रेंडिंग",
+    "coming_soon_title": "जल्द आ रहा है",
+    "no_upcoming_videos_reserved": "कोई आगामी वीडियो आरक्षित नहीं",
+    "no_following_shows": "अभी तक कोई शो फ़ॉलो नहीं किया",
+    "no_watch_history": "कोई देखने का इतिहास नहीं मिला",
+    "no_items_to_select": "चुनने के लिए कोई आइटम नहीं",
+    "failed_to_load_coming_soon": "जल्द आने वाले शो लोड नहीं हो सके",
+    "unreserve_failed_alert_title": "अनारक्षण विफल",
+    "unreserve_failed_alert_message": "इस शो का आरक्षण रद्द करने में विफल।"
+  },
+  "chat_screen": {
+    "error": "त्रुटि",
+    "success": "सफलता",
+    "cancel": "रद्द करें",
+    "resolve": "हल करें",
+    "ticket_details_title": "टिकट विवरण",
+    "track_support_request": "अपनी सहायता अनुरोध ट्रैक करें",
+    "unresolved_status": "अनसुलझा",
+    "resolved_status": "हल हो गया",
+    "status_resolved": "हल हो गया",
+    "status_closed": "बंद",
+    "ticket_closed_message": "यह टिकट {{status}} है। चैट अक्षम है।",
+    "create_new_ticket_message": "आगे की सहायता के लिए कृपया नया टिकट बनाएं।",
+    "failed_to_load_messages": "संदेश लोड नहीं हो सके",
+    "system_message": "एक ग्राहक सेवा प्रतिनिधि 24 घंटों के भीतर जवाब देगा।",
+    "permission_required": "अनुमति आवश्यक",
+    "photo_library_permission": "कृपया अपनी फोटो लाइब्रेरी तक पहुंच की अनुमति दें",
+    "failed_to_pick_image": "छवि चुनने में विफल",
+    "failed_to_send_message": "संदेश भेजने में विफल। कृपया पुनः प्रयास करें।",
+    "resolve_ticket": "टिकट हल करें",
+    "resolve_ticket_confirm": "क्या आप इस टिकट को हल के रूप में चिह्नित करना चाहते हैं?",
+    "ticket_marked_resolved": "टिकट हल के रूप में चिह्नित किया गया",
+    "failed_to_resolve_ticket": "टिकट हल करने में विफल",
+    "loading_messages": "संदेश लोड हो रहे हैं...",
+    "add_comment_placeholder": "टिप्पणी जोड़ें..."
+  },
+  "profile_screen": {
+    "default_user_name": "उपयोगकर्ता",
+    "id_label": "ID",
+    "my_coins": "मेरे कॉइन",
+    "coins": "कॉइन",
+    "get_more_coins": "अधिक कॉइन पाएं",
+    "current_coin_balance": "वर्तमान कॉइन शेष",
+    "my_wallet": "मेरा वॉलेट",
+    "earn_rewards": "रिवॉर्ड कमाएं",
+    "settings": "सेटिंग्स",
+    "help_feedback": "मदद और फ़ीडबैक",
+    "logout": "लॉग आउट",
+    "purchase_successful": "खरीदारी सफल!",
+    "purchase_successful_message": "आपने सफलतापूर्वक {{coinAmount}} कॉइन {{currencySymbol}}{{price}} में खरीदे",
+    "logout_title": "लॉग आउट",
+    "logout_message": "क्या आप लॉग आउट करना चाहते हैं?",
+    "cancel": "रद्द करें",
+    "error": "त्रुटि",
+    "logout_error": "लॉग आउट नहीं हो सका। कृपया पुनः प्रयास करें।",
+    "copied": "कॉपी हो गया",
+    "id_copied": "ID क्लिपबोर्ड पर कॉपी हो गई",
+    "copy_error": "ID कॉपी नहीं हो सकी",
+    "profile_error": "प्रोफ़ाइल त्रुटि",
+    "profile_error_message": "प्रोफ़ाइल लोड नहीं हो सकी। कृपया लॉग आउट करके पुनः लॉग इन करें।",
+    "transaction_history": "लेन-देन इतिहास",
+    "no_transactions": "अभी तक कोई लेन-देन नहीं"
+  },
+  "profile_picture": {
+    "title": "प्रोफ़ाइल फोटो",
+    "edit_photo": "प्रोफ़ाइल फोटो",
+    "camera": "कैमरा",
+    "gallery": "गैलरी",
+    "delete": "हटाएं",
+    "permission_required": "अनुमति आवश्यक",
+    "camera_permission_message": "फोटो लेने के लिए कैमरा अनुमति आवश्यक है।",
+    "gallery_permission_message": "फोटो चुनने के लिए फोटो लाइब्रेरी अनुमति आवश्यक है।",
+    "error": "त्रुटि",
+    "camera_error": "कैमरा नहीं खुल सका। कृपया पुनः प्रयास करें।",
+    "gallery_error": "गैलरी नहीं खुल सकी। कृपया पुनः प्रयास करें।",
+    "update_error": "प्रोफ़ाइल फोटो अपडेट नहीं हो सकी। कृपया पुनः प्रयास करें।",
+    "delete_title": "फोटो हटाएं",
+    "delete_message": "क्या आप अपनी प्रोफ़ाइल फोटो हटाना चाहते हैं?",
+    "delete_error": "प्रोफ़ाइल फोटो हटाने में विफल। कृपया पुनः प्रयास करें।"
+  },
+  "settings_modal": {
+    "title": "सेटिंग्स",
+    "audio_language": "ऑडियो भाषा",
+    "video_quality": "वीडियो गुणवत्ता",
+    "playback_speed": "प्लेबैक गति",
+    "audio_language_accessibility": "ऑडियो भाषा {{language}}",
+    "video_quality_accessibility": "वीडियो गुणवत्ता {{quality}}",
+    "playback_speed_accessibility": "प्लेबैक गति {{speed}}x",
+    "modal_accessibility": "सेटिंग्स मॉडल"
+  },
+  "settings_screen": {
+    "title": "सेटिंग्स",
+    "notification": "सूचना",
+    "language": "भाषा",
+    "app_language": "ऐप भाषा",
+    "theme": "थीम",
+    "clear_cache": "कैश साफ करें",
+    "terms_conditions": "नियम और शर्तें",
+    "privacy_policy": "गोपनीयता नीति",
+    "delete_account": "खाता हटाएं",
+    "theme_system": "सिस्टम डिफ़ॉल्ट",
+    "theme_light": "लाइट",
+    "theme_dark": "डार्क",
+    "auto_scroll": "स्वतः स्क्रॉल"
+  },
+  "theme_modal": {
+    "title": "थीम चुनें"
+  },
+  "clear_cache_modal": {
+    "confirmation": "क्या आप सभी कैश साफ करना चाहते हैं?",
+    "cancel": "रद्द करें",
+    "clear": "साफ करें"
+  },
+  "delete_account_modal": {
+    "confirmation": "क्या आप अपना खाता हटाना चाहते हैं?",
+    "warning": "इससे आपकी प्रोफ़ाइल और सभी डेटा स्थायी रूप से हट जाएंगे",
+    "cancel": "रद्द करें",
+    "delete": "हटाएं",
+    "error_title": "त्रुटि",
+    "error_message": "खाता हटाने में विफल। कृपया बाद में पुनः प्रयास करें।"
+  },
+  "select_language_screen": {
+    "loading": "भाषाएं लोड हो रही हैं...",
+    "title": "भाषा चुनें",
+    "description": "यह कहानियों और शो में ऑडियो प्लेबैक के लिए उपयोग की जाने वाली भाषा होगी",
+    "save": "सहेजें",
+    "continue": "जारी रखें",
+    "info_note": "ऑडियो भाषा सेटिंग्स में कभी भी बदली जा सकती है।",
+    "error_title": "त्रुटि",
+    "load_error": "भाषाएं लोड नहीं हो सकीं। कृपया पुनः प्रयास करें।",
+    "selection_required": "चयन आवश्यक",
+    "selection_message": "कृपया एक भाषा चुनें।",
+    "update_error": "भाषा अपडेट नहीं हो सकी। कृपया पुनः प्रयास करें।"
+  },
+  "app_language_bottom_sheet": {
+    "title": "ऐप भाषा चुनें"
+  },
+  "app_language_screen": {
+    "title": "ऐप भाषा",
+    "description": "अपनी इंटरफ़ेस भाषा चुनें (सबटाइटल और ऑडियो अलग रहते हैं)।",
+    "apply": "लागू करें",
+    "info_note": "यह ऐप मेनू और लेबल बदलता है। ऑडियो भाषा अलग से प्रबंधित की जाती है।",
+    "loading": "ऐप भाषाएं लोड हो रही हैं..."
+  },
+  "verification_success_screen": {
+    "title": "सत्यापित!!",
+    "message": "आपका खाता सफलतापूर्वक सत्यापित हो गया",
+    "button": "एक्सप्लोर करना शुरू करें"
+  },
+  "topbar": {
+    "search": "खोजें"
+  },
+  "membership": {
+    "header_title": "कहानी शॉर्ट्स",
+    "restore": "पुनर्स्थापित करें",
+    "membership_title": "सदस्यता",
+    "tips_title": "सुझाव",
+    "active_badge": "सक्रिय",
+    "unlock_all_episodes": "सभी एपिसोड अनलॉक करें",
+    "join_now": "अभी जुड़ें",
+    "auto_renew": "स्वतः नवीनीकरण - कभी भी रद्द करें",
+    "one_time_purchase": "एकमुश्त खरीद",
+    "weekly": {
+      "title": "साप्ताहिक सदस्यता",
+      "description": "7 दिनों के लिए सभी सीरीज़ अनलॉक करें"
+    },
+    "monthly": {
+      "title": "मासिक सदस्यता",
+      "description": "30 दिनों के लिए सभी सीरीज़ अनलॉक करें"
+    },
+    "quarterly": {
+      "title": "त्रैमासिक सदस्यता",
+      "description": "3 महीनों के लिए सभी सीरीज़ अनलॉक करें"
+    },
+    "yearly": {
+      "title": "वार्षिक सदस्यता",
+      "description": "1 वर्ष के लिए सभी सीरीज़ अनलॉक करें"
+    },
+    "lifetime": {
+      "title": "आजीवन सदस्यता",
+      "description": "सभी सीरीज़ हमेशा के लिए अनलॉक करें"
+    },
+    "duration_label": {
+      "weekly": "सप्ताह",
+      "monthly": "महीना",
+      "quarterly": "तिमाही",
+      "yearly": "वर्ष"
+    }
+  },
+  "coin_purchase_component": {
+    "loading": "पैकेज लोड हो रहे हैं...",
+    "load_error": "कॉइन पैकेज लोड नहीं हो सके",
+    "coins": "कॉइन",
+    "bonus_coins": "बोनस कॉइन",
+    "per_coin": "कॉइन",
+    "secure_payment": "सुरक्षित भुगतान",
+    "secure_payment_description": "आपका भुगतान सुरक्षित रूप से संसाधित होता है। सफल भुगतान के तुरंत बाद कॉइन आपके वॉलेट में जुड़ जाएंगे।"
+  },
+  "overlay_controls": {
+    "settings": "सेटिंग्स",
+    "my_list": "मेरी सूची",
+    "added": "जोड़ा गया",
+    "episodes": "एपिसोड",
+    "share": "शेयर",
+    "like": "पसंद",
+    "liked": "पसंद किया",
+    "watch_show": "शो देखें",
+    "reserve_now": "अभी आरक्षित करें",
+    "unreserve": "आरक्षण रद्द करें",
+    "speed": "गति"
+  },
+  "unlock_episode_modal": {
+    "title": "एपिसोड अनलॉक करें",
+    "this_episode": "यह एपिसोड:",
+    "your_balance": "आपका शेष:",
+    "unlock_now": "अभी अनलॉक करें",
+    "buy_more_coins": "अधिक कॉइन खरीदें",
+    "need_more_coins": "इस एपिसोड को अनलॉक करने के लिए आपको अधिक कॉइन चाहिए",
+    "unlock_previous_first": "पहले पिछले एपिसोड अनलॉक करें",
+    "sequential_unlock_message": "कहानी की निरंतरता बनाए रखने के लिए पहले एपिसोड {{episodeNumber}} अनलॉक करें",
+    "subscribe": "सदस्यता लें",
+    "subscribe_to_watch": "देखने के लिए सदस्यता लें",
+    "subscription_required": "इस कंटेंट को देखने के लिए सक्रिय सदस्यता आवश्यक है।"
+  },
+  "unlock_success_modal": {
+    "title": "एपिसोड अनलॉक हो गया!",
+    "your_balance": "आपका शेष: "
+  },
+  "search_screen": {
+    "search_placeholder": "शो खोजें",
+    "results_title": "परिणाम",
+    "trending_searches_title": "ट्रेंडिंग खोज",
+    "views_suffix": "व्यू",
+    "no_results_title": "कोई परिणाम नहीं मिले",
+    "you_might_like_title": "आपको पसंद आ सकता है"
+  },
+  "empty_state": {
+    "empty_state_title": "आपने अभी तक कोई वीडियो सहेजा नहीं है",
+    "explore_more_button": "और एक्सप्लोर करें"
+  },
+  "trending": {
+    "most_trending_title": "सबसे ट्रेंडिंग"
+  },
+  "help_feedback": {
+    "title": "मदद और फ़ीडबैक",
+    "subtitle": "हम आपकी सहायता के लिए यहाँ हैं।",
+    "faqs_title": "अक्सर पूछे जाने वाले प्रश्न",
+    "faqs_subtitle": "सामान्य प्रश्नों के त्वरित उत्तर",
+    "create_ticket_title": "सहायता टिकट बनाएं",
+    "create_ticket_subtitle": "हमारी टीम से व्यक्तिगत सहायता पाएं",
+    "my_tickets_title": "मेरे टिकट",
+    "my_tickets_subtitle": "अपना सहायता इतिहास देखें"
+  },
+  "support_ticket": {
+    "title": "सहायता टिकट बनाएं",
+    "subtitle": "हमारी टीम से व्यक्तिगत सहायता पाएं",
+    "email_label": "ईमेल पता",
+    "email_placeholder": "अपना ईमेल दर्ज करें",
+    "category_label": "समस्या श्रेणी चुनें",
+    "category_placeholder": "समस्या प्रकार चुनें...",
+    "description_label": "विवरण",
+    "description_placeholder": "अपनी समस्या विस्तार से बताएं..",
+    "screenshot_label": "स्क्रीनशॉट अपलोड करें (वैकल्पिक)",
+    "submit_button": "टिकट सबमिट करें",
+    "submitting_button": "सबमिट हो रहा है...",
+    "error_email_required": "ईमेल पता आवश्यक है",
+    "error_email_invalid": "कृपया वैध ईमेल पता दर्ज करें",
+    "error_category_required": "समस्या श्रेणी आवश्यक है",
+    "error_description_required": "विवरण आवश्यक है",
+    "error_submit_failed": "टिकट सबमिट नहीं हो सका। कृपया पुनः प्रयास करें।",
+    "success_title": "धन्यवाद",
+    "success_message": "आपके फ़ीडबैक के लिए और हम जल्द से जल्द आपसे संपर्क करेंगे",
+    "success_button": "पुष्टि करें",
+    "discard_title": "बदलाव छोड़ें?",
+    "discard_message": "आपके पास सहेजे न गए बदलाव हैं। क्या आप वापस जाना चाहते हैं?",
+    "discard_stay": "रुकें",
+    "discard_leave": "छोड़ें"
+  },
+  "tickets": {
+    "title": "मेरे टिकट",
+    "subtitle": "अपना सहायता इतिहास देखें",
+    "submitted": "सबमिट किया",
+    "resolved": "हल हो गया",
+    "empty": "कोई टिकट नहीं मिला",
+    "empty_subtitle": "हमारी टीम से मदद पाने के लिए सहायता टिकट बनाएं",
+    "error_loading": "टिकट लोड नहीं हो सके",
+    "status": {
+      "open": "खुला",
+      "in_progress": "प्रगति में",
+      "resolved": "हल हो गया",
+      "closed": "बंद"
+    }
+  },
+  "image_uploader": {
+    "tap_to_upload": "अपलोड करने के लिए टैप करें",
+    "file_format": "PNG, JPG {{maxSizeMB}}MB तक",
+    "add_image": "छवि जोड़ें",
+    "permission_required": "अनुमति आवश्यक",
+    "permission_message": "छवियां अपलोड करने के लिए कैमरा रोल अनुमति दें।",
+    "max_images_title": "अधिकतम छवियां",
+    "max_images_message": "आप केवल {{maxImages}} छवियां अपलोड कर सकते हैं।",
+    "error_title": "त्रुटि",
+    "error_message": "छवि चुनने में विफल। कृपया पुनः प्रयास करें।"
+  },
+  "faq": {
+    "title": "अक्सर पूछे जाने वाले प्रश्न",
+    "subtitle": "सामान्य प्रश्नों के त्वरित उत्तर",
+    "search_placeholder": "अपना प्रश्न खोजें...",
+    "no_results": "आपकी खोज से मेल खाते कोई FAQ नहीं मिले",
+    "try_different_search": "कोई अलग खोज शब्द आज़माएं या श्रेणियां ब्राउज़ करें"
+  },
+  "membership_card": {
+    "title": "सदस्यता में शामिल हों",
+    "subtitle": "इन विशेष लाभों का आनंद लें",
+    "join_button": "जुड़ें",
+    "benefit_unlimited": "असीमित देखना",
+    "benefit_hd": "1080p गुणवत्ता",
+    "benefit_download": "ऑफलाइन डाउनलोड",
+    "benefit_points": "दैनिक अंक रिवॉर्ड",
+    "discount_off": "{{percent}}% छूट"
+  },
+  "consumption_records": {
+    "title": "उपभोग रिकॉर्ड",
+    "empty_message": "अभी तक कोई उपभोग रिकॉर्ड नहीं",
+    "error_title": "कुछ गलत हो गया",
+    "error_message": "उपभोग रिकॉर्ड लोड नहीं हो सके"
+  },
+  "coins": {
+    "header": {
+      "title": "कहानी शॉर्ट्स",
+      "restore": "पुनर्स्थापित करें"
+    },
+    "benefits": {
+      "title": "लाभ",
+      "unlimited_viewing": "असीमित देखना",
+      "hd_quality": "1080p HD",
+      "ad_free": "विज्ञापन-मुक्त",
+      "priority_support": "प्राथमिकता सहायता",
+      "download": "डाउनलोड"
+    },
+    "tips": {
+      "title": "सुझाव",
+      "items": [
+        "सफल सदस्यता के बाद, सदस्यता अवधि के दौरान सभी एपिसोड मुफ्त में देख सकते हैं।",
+        "प्रत्येक सदस्यता अवधि की शुरुआत में चुने गए भुगतान चैनल से सदस्यता शुल्क स्वतः कटेगा। जब तक आप Google Play में रद्द नहीं करते, आपकी सदस्यता उसी योजना और उसी कीमत पर स्वतः नवीनीकृत होगी।",
+        "सदस्यता रद्द करने के लिए, वर्तमान सदस्यता अवधि समाप्त होने से कम से कम 24 घंटे पहले Google Play → खाता → भुगतान और सदस्यता → सदस्यता पर जाएं।",
+        "अन्य प्रश्नों के लिए, [प्रोफ़ाइल] > [हमसे संपर्क करें] पर जाएं।"
+      ]
+    },
+    "my_tickets": {
+      "title": "मेरे टिकट",
+      "subtitle": "अपना सहायता इतिहास देखें",
+      "submitted": "सबमिट किया",
+      "status": {
+        "OPEN": "खुला",
+        "IN_PROGRESS": "प्रगति में",
+        "RESOLVED": "हल हो गया",
+        "CLOSED": "बंद"
+      }
+    },
+    "plan_not_available": "सदस्यता योजना उपलब्ध नहीं है",
+    "subscription_success": "आप अब {{plan}} के सदस्य हैं!",
+    "purchase_failed": "खरीदारी विफल। कृपया पुनः प्रयास करें।"
+  },
+  "ticket_details": {
+    "title": "टिकट विवरण",
+    "subtitle": "अपनी सहायता अनुरोध ट्रैक करें",
+    "loading": "टिकट विवरण लोड हो रहा है...",
+    "error_loading": "टिकट विवरण लोड नहीं हो सका",
+    "timeline_title": "स्थिति टाइमलाइन",
+    "footer_note": "एक ग्राहक सेवा प्रतिनिधि 24 घंटों के भीतर जवाब देगा।",
+    "add_comment_placeholder": "टिप्पणी जोड़ें...",
+    "labels": {
+      "feedback_id": "फ़ीडबैक ID",
+      "issue_type": "समस्या प्रकार",
+      "description": "विवरण",
+      "uploaded_images": "अपलोड की गई छवियां",
+      "email": "ईमेल"
+    }
+  },
+  "onboarding": {
+    "slide_1": {
+      "title": "आकर्षक\nनाटक देखें",
+      "subtitle": "कभी भी, कहीं भी छोटी, भावनात्मक नाटक कहानियां खोजें"
+    },
+    "slide_2": {
+      "title": "देखते हुए\nकॉइन कमाएं",
+      "subtitle": "नाटक देखें और आनंद के हर मिनट के लिए कॉइन कमाएं"
+    },
+    "slide_3": {
+      "title": "सदस्यता के साथ\nHD गुणवत्ता का आनंद लें",
+      "subtitle": "प्रीमियम में अपग्रेड करें और अपनी पसंदीदा कहानियां HD गुणवत्ता में देखें"
+    },
+    "skip": "छोड़ें",
+    "next": "अगला",
+    "get_started": "शुरू करें"
+  },
+  "my_wallet_screen": {
+    "title": "मेरा वॉलेट",
+    "reward_coins": "रिवॉर्ड कॉइन इतिहास",
+    "top_up": "टॉप अप",
+    "transaction_history": "लेन-देन इतिहास",
+    "consumption_records": "उपभोग रिकॉर्ड",
+    "autoplay_next_video": "अगला वीडियो स्वतः चलाएं"
+  },
+  "rewards_screen": {
+    "header": {
+      "title": "रिवॉर्ड कॉइन",
+      "balance": "शेष"
+    },
+    "check_in": {
+      "checked_in_text": "आपने {{count}} दिनों के लिए चेक इन किया!",
+      "today": "आज",
+      "day": "दिन",
+      "cta_prefix": "कमाने के लिए चेक इन करें"
+    },
+    "earn_rewards": {
+      "title": "रिवॉर्ड कमाएं",
+      "tasks": {
+        "login_google": "Google से लॉगिन करें",
+        "notifications": "सूचनाएं चालू करें",
+        "youtube": "YouTube पर फ़ॉलो करें",
+        "instagram": "Instagram पर फ़ॉलो करें",
+        "facebook": "Facebook पर फ़ॉलो करें",
+        "twitter": "Twitter पर फ़ॉलो करें"
+      },
+      "buttons": {
+        "login": "लॉगिन",
+        "turn_on": "चालू करें",
+        "follow": "फ़ॉलो करें"
+      }
+    },
+    "rewards_popup": {
+      "rewards_claimed": "रिवॉर्ड प्राप्त हुए",
+      "daily_check_in": "अधिक पाने के लिए रोज़ चेक इन करें!"
+    }
+  },
+  "reward_history": {
+    "title": "रिवॉर्ड कॉइन इतिहास",
+    "total_reward_coins": "कुल रिवॉर्ड कॉइन",
+    "section_title": "रिवॉर्ड इतिहास",
+    "no_rewards": "कोई इतिहास नहीं"
+  },
+  "update_available": {
+    "title": "अपडेट उपलब्ध",
+    "message": "नया संस्करण ({{version}}) उपलब्ध है। बेहतर अनुभव के लिए अभी अपडेट करें।",
+    "update_button": "अपडेट करें",
+    "later_button": "बाद में"
+  },
+  "app_update_popup": {
+    "title": "ऐप अपडेट उपलब्ध",
+    "description": "बेहतर अनुभव के लिए अभी अपडेट करें।",
+    "update_now": "अभी अपडेट करें",
+    "remind_later": "बाद में याद दिलाएं"
+  },
+  "explore_screen": {
+    "loading_trailers": "ट्रेलर लोड हो रहे हैं...",
+    "no_trailers_available": "कोई ट्रेलर उपलब्ध नहीं"
+  },
+  "video_screen": {
+    "share": {
+      "fallback_episode_name": "यह KadhaiShorts एपिसोड",
+      "check_out_prefix": "देखें",
+      "episode_label": "एपिसोड",
+      "fallback_title": "KadhaiShorts एपिसोड",
+      "error_title": "शेयर",
+      "error_message": "एपिसोड शेयर नहीं हो सका।"
+    },
+    "zoom": {
+      "zoomed_to_cover": "कवर में ज़ूम किया",
+      "original": "मूल"
+    },
+    "episode_counter": "एप.",
+    "loading": "एपिसोड लोड हो रहा है..."
+  },
+  "show_rating_modal": {
+    "title": "क्या आप अब तक नाटक पसंद कर रहे हैं?",
+    "subtitle": "रेटिंग दें और हमें बताएं आप क्या सोचते हैं!",
+    "comment_placeholder": "कहानी, सबटाइटल, आवाज़ अभिनय या किसी और चीज़ के बारे में अपने विचार साझा करें",
+    "submit": "सबमिट करें",
+    "submitting": "सबमिट हो रहा है...",
+    "submit_success": "आपके फ़ीडबैक के लिए धन्यवाद!"
+  },
+  "bottom_sheet_rating": {
+    "title": "इस नाटक को रेट करने के लिए सितारे टैप करें",
+    "comment_placeholder": "कहानी, सबटाइटल, आवाज़ अभिनय या किसी और चीज़ के बारे में अपने विचार साझा करें",
+    "submit": "सबमिट करें",
+    "star_1": "बहुत खराब",
+    "star_2": "ठीक-ठाक",
+    "star_3": "अच्छा",
+    "star_4": "अनुशंसित",
+    "star_5": "अवश्य देखें"
+  },
+  "video_player": {
+    "speed_playing": ">> 2.0x गति से चल रहा है",
+    "new_badge": "नया"
+  },
+  "unlock_tooltip": {
+    "title": "पहले पिछले एपिसोड अनलॉक करें",
+    "description": "बीच की कहानियां भी बहुत रोचक हैं, मिस मत करें!"
+  },
+  "error_boundary": {
+    "title": "कुछ गलत हो गया",
+    "message": "एक अप्रत्याशित त्रुटि हुई। चिंता न करें, हमें सूचित कर दिया गया है और हम इसे ठीक कर रहे हैं।",
+    "debug_info": "डीबग जानकारी:",
+    "try_again": "पुनः प्रयास करें",
+    "help_text": "यदि समस्या बनी रहे, तो कृपया ऐप को पुनः आरंभ करें।"
+  },
+  "initialization_error": {
+    "connection_issue": "कनेक्शन समस्या",
+    "session_error": "सत्र त्रुटि",
+    "storage_error": "स्टोरेज त्रुटि",
+    "loading_error": "लोडिंग त्रुटि",
+    "service_error": "सेवा त्रुटि",
+    "something_went_wrong": "कुछ गलत हो गया",
+    "debug_info": "डीबग जानकारी:",
+    "retrying": "पुनः प्रयास हो रहा है...",
+    "try_again": "पुनः प्रयास करें",
+    "restart_app": "जारी रखने के लिए कृपया ऐप पुनः आरंभ करें"
+  },
+  "network_error_fallback": {
+    "message": "नेटवर्क कनेक्शन त्रुटि। कृपया अपनी नेटवर्क सेटिंग्स जांचें और पुनः प्रयास करें",
+    "retrying": "पुनः प्रयास हो रहा है...",
+    "try_again": "पुनः प्रयास करें"
+  },
+  "network_connectivity_popup": {
+    "title": "कोई इंटरनेट कनेक्शन नहीं",
+    "message": "कृपया अपना इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।",
+    "try_again": "पुनः प्रयास करें"
+  },
+  "daily_check_in_popup": {
+    "title": "दैनिक चेक इन",
+    "subtitle": "आपने {{count}} दिन के लिए चेक इन किया!",
+    "subtitle_plural": "आपने {{count}} दिनों के लिए चेक इन किया!",
+    "today": "आज",
+    "day_2": "दिन 2",
+    "day_3": "दिन 3",
+    "day_4": "दिन 4",
+    "day_5": "दिन 5",
+    "day_6": "दिन 6",
+    "day_7": "दिन 7",
+    "check_in_button": "चेक इन करें"
+  },
+  "season_picker_view": {
+    "title": "सीज़न",
+    "season_number": "सीज़न {{number}}"
+  },
+  "episodes_tab": {
+    "season_fallback": "सीज़न {{number}}",
+    "no_image": "कोई छवि नहीं",
+    "episode_title": "एप. {{number}} - \"{{name}}\"",
+    "coins_to_unlock": "अभी अनलॉक करने के लिए {{cost}} कॉइन",
+    "loading": "एपिसोड लोड हो रहे हैं...",
+    "please_wait": "कृपया प्रतीक्षा करें",
+    "failed_to_load": "एपिसोड लोड नहीं हो सके",
+    "retry": "पुनः प्रयास करें",
+    "no_episodes": "कोई एपिसोड उपलब्ध नहीं",
+    "no_episodes_description": "इस सीज़न में अभी तक कोई एपिसोड नहीं है"
+  },
+  "episode_modal": {
+    "synopsis": "सारांश",
+    "episodes": "एपिसोड",
+    "episodes_count": "{{count}} एपिसोड",
+    "no_image": "कोई छवि नहीं",
+    "rated": "{{rating}} ({{total}}) रेटेड",
+    "rating_gate_message": "रेटिंग देने से पहले कम से कम 3 एपिसोड देखें।"
+  },
+  "synopsis_tab": {
+    "more_like_this": "इस जैसा और",
+    "no_image": "कोई छवि नहीं",
+    "unknown": "अज्ञात"
+  },
+  "entry_screen": {
+    "redirecting": "रीडायरेक्ट हो रहा है…",
+    "show_unavailable_title": "शो उपलब्ध नहीं",
+    "show_unavailable_message": "यह शो अब उपलब्ध नहीं है। आपको होम स्क्रीन पर ले जाया जाएगा।",
+    "go_home": "होम पर जाएं"
+  },
+  "video_loading_screen": {
+    "loading_video": "वीडियो लोड हो रहा है...",
+    "episode_number": "एपिसोड {{number}}"
+  },
+  "membership_list": {
+    "active": "सक्रिय",
+    "no_tips_available": "कोई सुझाव उपलब्ध नहीं"
+  },
+  "season": {
+    "default_title": "सीज़न {{number}}"
+  },
+  "referral_screen": {
+    "title": "दोस्त को रेफर करें",
+    "hero_text": "दोस्त को आमंत्रित करें और पाएं",
+    "hero_suffix": "प्रति माह!",
+    "card_subtitle": "दोस्तों को आमंत्रित करें और कॉइन कमाएं — प्रति माह अधिकतम 5 रेफरल!",
+    "no_referrals": "आपने इस महीने अभी तक कोई दोस्त आमंत्रित नहीं किया ({{current}}/{{total}})",
+    "share_hint": "10 कॉइन कमाने के लिए पहले दोस्त के साथ शेयर करें",
+    "invite_button": "आमंत्रित करें और कॉइन कमाएं",
+    "how_to_title": "कॉइन कैसे कमाएं?",
+    "step_1_title": "चरण 1",
+    "step_1_desc": "दोस्तों को अपना आमंत्रण लिंक भेजें",
+    "step_2_title": "चरण 2",
+    "step_2_desc": "दोस्त ऐप खोलें और इंस्टॉल करें",
+    "step_3_title": "चरण 3",
+    "step_3_desc": "गतिविधि पृष्ठ पर अपने रिवॉर्ड दावा करें",
+    "rewards_reset": "रिवॉर्ड {{days}} दिनों में रीसेट होंगे",
+    "completed_subtitle": "आपके मासिक रेफरल",
+    "completed_title": "{{current}}/{{total}} आमंत्रण पूर्ण",
+    "unlocked_message": "आपने इस महीने के अधिकतम रिवॉर्ड अनलॉक कर लिए",
+    "can_invite": "आप अभी भी अपने दोस्तों को आमंत्रित कर सकते हैं",
+    "new_rewards_hint": "रीसेट के बाद नए रिवॉर्ड उपलब्ध होंगे"
+  },
+  "referral_success_popup": {
+    "title": "बधाई हो!",
+    "description": "आपने सफलतापूर्वक दोस्तों को आमंत्रित किया और {{coins}} कॉइन कमाए!",
+    "claim_button": "रिवॉर्ड दावा करें"
+  },
+  "genre_screen": {
+    "tab_trending": "ट्रेंडिंग",
+    "tab_latest": "नवीनतम"
+  },
+  "festival_offer_screen": {
+    "back": "वापस",
+    "hero_title": "क्रिसमस स्पेशल",
+    "hero_subtitle": "सर्वोत्तम कीमत पर कॉइन पाएं!",
+    "auto_refill": "स्वतः रीफिल उपलब्ध",
+    "cancel_anytime": "कभी भी रद्द करें",
+    "choose_plan": "अपनी योजना चुनें",
+    "plan_subtitle": "इस क्रिसमस खुद को असीमित मनोरंजन का उपहार दें",
+    "feature_unlimited": "असीमित देखना",
+    "feature_download": "ऑफलाइन डाउनलोड",
+    "feature_hd": "1080p गुणवत्ता",
+    "feature_daily_points": "दैनिक अंक रिवॉर्ड",
+    "percent_off": "{{percentage}}% छूट",
+    "coins": "{{count}} कॉइन",
+    "bonus": "+{{count}} बोनस",
+    "processing": "संसाधित हो रहा है…",
+    "select_package": "पैकेज चुनें",
+    "terms_title": "नियम और शर्तें",
+    "term_1": "सदस्यता अवधि समाप्त होने से 24 घंटे पहले रद्द न करने पर स्वतः नवीनीकृत होती है।",
+    "term_2": "खरीद की पुष्टि पर आपके खाते में शुल्क लिया जाएगा।",
+    "term_3": "सदस्यताएं खाता सेटिंग्स में प्रबंधित की जा सकती हैं और स्वतः नवीनीकरण बंद किया जा सकता है।",
+    "term_4": "अप्रयुक्त सदस्यता भागों के लिए कोई धनवापसी नहीं दी जाएगी।",
+    "term_5": "कंटेंट उपलब्धता क्षेत्र के अनुसार भिन्न हो सकती है और परिवर्तन के अधीन है।",
+    "term_6": "कहानी शॉर्ट्स किसी भी समय मूल्य निर्धारण और योजनाएं संशोधित करने का अधिकार सुरक्षित रखता है।"
+  },
+  "weekend_pass": {
+    "back": "वापस",
+    "title_line1": "अपना अल्टीमेट",
+    "title_line2": "वीकेंड बिंज अनलॉक करें!",
+    "subtitle_prefix": "शामिल है ",
+    "subtitle_bonus": "500 बोनस कॉइन",
+    "subtitle_suffix": ", अपनी पसंदीदा सीरीज़ पर खर्च करने के लिए।",
+    "offer_expires": "ऑफर समाप्त होता है",
+    "hrs": "घंटे",
+    "min": "मिनट",
+    "sec": "सेकंड",
+    "card_title": "वीकेंड पास",
+    "card_desc": "इस वीकेंड स्वतंत्र रूप से देखें — आपके कॉइन अछूते रहेंगे",
+    "validity_label": "वैध",
+    "validity_days": "शुक्रवार - रविवार",
+    "discount": "60% छूट",
+    "feature_series": "असीमित सीरीज़ एक्सेस",
+    "feature_coins_prefix": "शामिल है ",
+    "feature_coins_bonus": "50 बोनस",
+    "feature_coins_suffix": " कॉइन",
+    "feature_adfree": "विज्ञापन-मुक्त अनुभव",
+    "popular_dramas": "लोकप्रिय नाटक",
+    "popular_suffix": " इस वीकेंड देखने के लिए",
+    "cta": "वीकेंड पास सक्रिय करें",
+    "disclaimer": "रविवार के बाद स्वतः रद्द। कोई प्रतिबद्धता नहीं"
+  }
+}

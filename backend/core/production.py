@@ -26,8 +26,12 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = [
     os.environ.get("WEBSITE_DEFAULT_HOSTNAME"),  # Azure App Service hostname
     "*.azurewebsites.net",  # Azure subdomain
+    "*.southindia-01.azurewebsites.net",
+    "*.azurefd.net",  # Azure Front Door
     "localhost",  # For local testing
     "testkadhaishorts.azurewebsites.net",
+    "kadhaishortsprod-cud9h6chgcbzfkbz.southindia-01.azurewebsites.net",
+    "kadhaishortsprod-endpoint-dghvbqcse5fgcfdh.z03.azurefd.net",
 ]
 # Filter out None values (in case env var is not set)
 ALLOWED_HOSTS = [h for h in ALLOWED_HOSTS if h]
@@ -37,7 +41,9 @@ CSRF_TRUSTED_ORIGINS = [
         f"https://{os.environ.get('WEBSITE_DEFAULT_HOSTNAME')}"
         if os.environ.get("WEBSITE_DEFAULT_HOSTNAME")
         else "https://kadhaishortstest.azurewebsites.net"
-    )
+    ),
+    "https://kadhaishortsprod-cud9h6chgcbzfkbz.southindia-01.azurewebsites.net",
+    "https://kadhaishortsprod-endpoint-dghvbqcse5fgcfdh.z03.azurefd.net",
 ]
 CSRF_TRUSTED_ORIGINS = [o for o in CSRF_TRUSTED_ORIGINS if o]
 

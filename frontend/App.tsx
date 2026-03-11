@@ -70,8 +70,10 @@ import DetailedMembershipScreen from "./src/screens/DetailedMembershipScreen";
 import RewardsScreen from './src/screens/RewardsScreen';
 import RewardCoinsHistoryScreen from './src/screens/RewardCoinsHistoryScreen';
 import ReferralScreen from './src/screens/ReferralScreen';
+import FestivalOfferScreen from './src/screens/FestivalOfferScreen';
 import TransactionHistoryScreen from "./src/screens/TransactionHistoryScreen";
 import ConsumptionRecordsScreen from "./src/screens/ConsumptionRecordsScreen";
+import GenreScreen from "./src/screens/GenreScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
 import { LanguagesProvider } from "./src/contexts/LanguagesContext";
@@ -91,8 +93,14 @@ import { syncNotificationPreferenceFromServer } from "./src/utils/notificationPr
 import * as Notifications from "expo-notifications";
 import { useEpisodePushDeeplink } from "./src/hooks/useEpisodePushDeeplink";
 import { performCacheCleanup } from "./src/utils/cacheManager";
+import { extractReferralCodeFromUrl, storePendingReferralCode } from "./src/utils/pendingReferral";
 import { useVersionCheck } from "./src/hooks/useVersionCheck";
 import { openAppStore } from './src/components/AppUpdatePopUp';
+import WeekendPassScreen  from "./src/components/video/WeekendPassScreen";
+
+import LoginPage from "./src/screens/LoginFlow/LoginPage";
+import OTPPage from "./src/screens/LoginFlow/OTPPage";
+import VerificationPage from "./src/screens/LoginFlow/VerificationPage";
 
 const Stack = createNativeStackNavigator();
 
@@ -190,6 +198,11 @@ export default function App() {
           if (url) {
             console.log('[App] Initial deep link detected:', url);
             setInitialDeepLink(url);
+            const referralCode = extractReferralCodeFromUrl(url);
+            if (referralCode) {
+              console.log('[App] Referral code detected from deep link:', referralCode);
+              await storePendingReferralCode(referralCode);
+            }
           }
         } catch (error) {
           console.error('[App] Failed to get initial URL:', error);
@@ -389,9 +402,9 @@ export default function App() {
   useEffect(() => {
     if (!isAuthenticated && navigationRef.isReady() && hasSeenOnboarding !== null) {
       const current = navigationRef.getCurrentRoute()?.name;
-      const validGuestScreens = ["PhoneNumber", "Onboarding", "AddUserInfoScreen", "OtpVerificationScreen", "VerificationSuccessScreen"];
+      const validGuestScreens = ["LoginPage", "Onboarding", "AddUserInfoScreen", "OtpVerificationScreen", "VerificationSuccessScreen"];
       if (current && !validGuestScreens.includes(current)) {
-        navigationRef.reset({ index: 0, routes: [{ name: "PhoneNumber" }] });
+        navigationRef.reset({ index: 0, routes: [{ name: "LoginPage" }] });
       }
     }
   }, [isAuthenticated, navigationRef, hasSeenOnboarding]);
@@ -546,6 +559,10 @@ export default function App() {
                                 if (__DEV__) {
                                   console.log('[DeepLink] Received URL:', url);
                                 }
+                                const referralCode = extractReferralCodeFromUrl(url);
+                                if (referralCode) {
+                                  storePendingReferralCode(referralCode).catch(() => {});
+                                }
                                 listener(url);
                               };
 
@@ -594,7 +611,7 @@ export default function App() {
                               ? "Root"
                               : hasSeenOnboarding === false
                                 ? "Onboarding"
-                                : "PhoneNumber"
+                                : "LoginPage"
                           }
                         >
                           {isAuthenticated ? (
@@ -688,6 +705,10 @@ export default function App() {
                                   component={FAQScreen}
                                 />
                                 <Stack.Screen
+                                  name="WeekendPassScreen"
+                                  component={WeekendPassScreen}
+                                />
+                                <Stack.Screen
                                   name="MyTicketsScreen"
                                   component={MyTicketsScreen}
                                 />
@@ -704,6 +725,11 @@ export default function App() {
                                   component={RewardsScreen}
                                 />
                                 <Stack.Screen
+                                  name="FestivalOfferScreen"
+                                  component={FestivalOfferScreen}
+                                  options={{ headerShown: false }}
+                                />
+                                <Stack.Screen
                                 name="ReferralScreen"
                                 component={ReferralScreen}
                                 options={{ headerShown: false }}
@@ -715,6 +741,10 @@ export default function App() {
                               <Stack.Screen
                                   name="ConsumptionRecordsScreen"
                                   component={ConsumptionRecordsScreen}
+                                />
+                                <Stack.Screen
+                                  name="GenreScreen"
+                                  component={GenreScreen}
                                 />
                                 <Stack.Screen
                                   name="OtpVerificationScreen"
@@ -731,20 +761,20 @@ export default function App() {
                                 component={OnboardingScreen}
                               />
                               <Stack.Screen
-                                name="PhoneNumber"
-                                component={PhoneNumberVerifyScreen}
+                                name="LoginPage"
+                                component={LoginPage}
                               />
                               <Stack.Screen
                                 name="AddUserInfoScreen"
                                 component={AddUserInfoScreen}
                               />
                               <Stack.Screen
-                                name="OtpVerificationScreen"
-                                component={OtpVerificationScreen}
+                                name="OTPPage"
+                                component={OTPPage}
                               />
                               <Stack.Screen
-                                name="VerificationSuccessScreen"
-                                component={VerificationSuccessScreen}
+                                name="VerificationPage"
+                                component={VerificationPage}
                               />
                             </Stack.Group>
                           )}

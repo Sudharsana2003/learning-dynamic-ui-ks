@@ -27,3 +27,33 @@ export interface CheckInResponse {
 export interface RewardConfig {
   [day: string]: number;
 }
+
+export interface AvailableRewardItem {
+  task: {
+    id: number;
+    task_type: string;
+    title: string;
+    coin_reward: number;
+    frequency: string;
+    is_active: boolean;
+    external_url: string | null;
+  };
+  can_claim: boolean;
+  reason: string;
+  last_claimed: string | null;
+}
+
+export interface ReferralStats {
+  referral_code: string;
+  monthly_successful_referrals: number;
+  monthly_pending_referrals: number;
+  monthly_coins_earned: number;
+  monthly_remaining_slots: number;
+  total_successful_referrals: number;
+  total_pending_referrals: number;
+  total_failed_referrals: number;
+  total_coins_earned: number;
+  max_referrals_per_month: number;
+  reward_per_referral: number;
+  system_active: boolean;
+}

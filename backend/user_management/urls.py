@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 from django.urls import include, path
 
 from user_management.views.auth_viewset import (
+    apple_auth_view,
     check_user_exists_view,
     delete_account_view,
     get_user_profile,
@@ -23,6 +24,7 @@ router.register(r"version", AppVersionViewSet, basename="version")
 urlpatterns = [
     path("send_otp/", send_otp_view, name="send-otp"),
     path("verify_otp/", verify_otp_view, name="verify-otp"),
+    path("apple_auth/", apple_auth_view, name="apple-auth"),
     # Standard endpoints
     path("check_user_exists/", check_user_exists_view, name="check-user-exists"),
     path("update_language/", update_language, name="update-language"),

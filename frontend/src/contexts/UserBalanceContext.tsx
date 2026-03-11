@@ -327,6 +327,11 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     },
     [balance, trackBalanceStatus, buildCacheScope]
   );
+  useEffect(() => {
+    if (coinSystemEnabled && balanceRef.current === null) {
+      refreshBalance(true);
+    }
+  }, [coinSystemEnabled]);
 
   /**
    * Load cached balance on mount, then refresh if stale

@@ -93,7 +93,18 @@
     "coin_grant_failed": "కాయిన్లు మంజూరు చేయడంలో విఫలమైంది. దయచేసి సపోర్టును సంప్రదించండి.",
     "network_error": "నెట్వర్క్ లోపం. దయచేసి మీ కనెక్షన్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
     "purchase_cancelled": "కొనుగోలు రద్దు చేయబడింది.",
-    "billing_error": "బిల్లింగ్ లోపం. దయచేసి మీ చెల్లింపు పద్ధతి తనిఖీ చేయండి."
+    "billing_error": "బిల్లింగ్ లోపం. దయచేసి మీ చెల్లింపు పద్ధతి తనిఖీ చేయండి.",
+    "welcome_title": "Welcome Offer! Get bonus coins on your first purchase",
+    "welcome_hint": "Special deals for new users only",
+    "first_time_offers": "First-Time Offers",
+    "coins_count": "{{count}} Coins",
+    "limited_time": "Limited Time",
+    "bonus_coins": "+{{count}} Bonus Coins",
+    "first_7_days": "Only for first 7 days",
+    "get_package": "Get {{name}}",
+    "try_premium_hint": "Try Premium content for just {{currency}}{{price}}!",
+    "active_plan": "Active: {{name}}",
+    "days_remaining": "{{count}} days remaining"
   },
   "episodes_modal": {
     "accessibility_label": "ఎపిసోడ్లు మోడల్",
@@ -289,7 +300,8 @@
     "delete_account": "ఖాతాను తొలగించండి",
     "theme_system": "సిస్టమ్ డిఫాల్ట్",
     "theme_light": "లైట్",
-    "theme_dark": "డార్క్"
+    "theme_dark": "డార్క్",
+    "auto_scroll": "ఆటో స్క్రోల్"
   },
   "theme_modal": {
     "title": "థీమ్ ఎంచుకోండి"
@@ -589,7 +601,7 @@
     "top_up": "టాప్ అప్",
     "transaction_history": "లావాదేవీల చరిత్ర",
     "consumption_records": "వినియోగ రికార్డులు",
-    "autoplay_next_video": "తదుపరి వీడియోను స్వయంచాలకంగా ప్లే చేయి"
+    "autoplay_next_video": "తదుపరి వీడియోను స్వయంచాలకంగా అన్‌లాక్ చేయి"
   },
   "rewards_screen": {
     "header": {
@@ -615,7 +627,8 @@
       "buttons": {
         "login": "లాగిన్",
         "turn_on": "ఆన్ చేయండి",
-        "follow": "ఫాలో చేయండి"
+        "follow": "ఫాలో చేయండి",
+        "claimed": "పొందారు"
       }
     },
     "rewards_popup": {
@@ -659,7 +672,26 @@
       "original": "అసలు"
     },
     "episode_counter": "ఎపి.",
-    "loading": "ఎపిసోడ్ లోడ్ చేయబడుతోంది..."
+    "loading": "ఎపిసోడ్ లోడ్ చేయబడుతోంది...",
+    "auto_bookmarked_toast": "మై ఫాలోయింగ్‌కి జోడించబడింది"
+  },
+  "show_rating_modal": {
+    "title": "ఇప్పటివరకు నాటకం నచ్చిందా?",
+    "subtitle": "మీ అభిప్రాయాన్ని రేటింగ్ ద్వారా తెలియజేయండి!",
+    "comment_placeholder": "కథ, సబ్‌టైటిల్స్, వాయిస్ యాక్టింగ్ లేదా మరేదైనా గురించి మీ ఆలోచనలను పంచుకోండి",
+    "submit": "సమర్పించండి",
+    "submitting": "సమర్పిస్తోంది...",
+    "submit_success": "మీ అభిప్రాయానికి ధన్యవాదాలు!"
+  },
+  "bottom_sheet_rating": {
+    "title": "ఈ నాటకానికి రేటింగ్ ఇవ్వడానికి స్టార్‌లను నొక్కండి",
+    "comment_placeholder": "కథ, సబ్‌టైటిల్స్, వాయిస్ యాక్టింగ్ లేదా మరేదైనా గురించి మీ ఆలోచనలను పంచుకోండి",
+    "submit": "సమర్పించండి",
+    "star_1": "చాలా చెడ్డది",
+    "star_2": "ఫర్వాలేదు",
+    "star_3": "మంచిది",
+    "star_4": "సిఫార్సు చేయబడింది",
+    "star_5": "తప్పక చూడండి"
   },
   "video_player": {
     "speed_playing": ">> 2.0x వేగంతో ప్లే అవుతోంది",
@@ -732,7 +764,8 @@
     "episodes": "ఎపిసోడ్లు",
     "episodes_count": "{{count}} ఎపిసోడ్లు",
     "no_image": "ఫోటో లేదు",
-    "rated": "{{rating}} ({{total}}) రేట్ చేయబడింది"
+    "rated": "{{rating}} ({{total}}) రేట్ చేయబడింది",
+    "rating_gate_message": "రేటింగ్ ఇవ్వడానికి ముందు కనీసం 3 ఎపిసోడ్‌లు చూడండి."
   },
   "synopsis_tab": {
     "more_like_this": "ఇలాంటివి మరిన్ని",
@@ -760,7 +793,7 @@
     "card_subtitle": "స్నేహితులను ఆహ్వానించి నాణేలు సంపాదించండి — నెలకు గరిష్టంగా 5 సూచనలు!",
     "no_referrals": "ఈ నెల మీరు ఇంకా ఎవరినీ ఆహ్వానించలేదు ({{current}}/{{total}})",
     "share_hint": "మొదటి స్నేహితుడితో పంచుకుని 10 నాణేలు సంపాదించండి",
-    "invite_button": "ఆహ్వానించి నాణేలు సంపాదించండి",
+    "invite_button": "ఆహ్వానించు",
     "how_to_title": "నాణేలు ఎలా సంపాదించాలి?",
     "step_1_title": "దశ 1",
     "step_1_desc": "మీ ఆహ్వాన లింక్‌ను స్నేహితులకు పంపండి",
@@ -779,5 +812,60 @@
     "title": "అభినందనలు!",
     "description": "మీరు విజయవంతంగా స్నేహితులను ఆహ్వానించి {{coins}} నాణేలు సంపాదించారు!",
     "claim_button": "బహుమతులు క్లెయిమ్ చేయండి"
+  },
+  "genre_screen": {
+    "tab_trending": "ట్రెండింగ్",
+    "tab_latest": "తాజా"
+  },
+  "festival_offer_screen": {
+    "back": "వెనుకకు",
+    "hero_title": "క్రిస్మస్ స్పెషల్",
+    "hero_subtitle": "అత్యుత్తమ ధరకు నాణేలు పొందండి!",
+    "auto_refill": "ఆటో రీఫిల్ అందుబాటులో ఉంది",
+    "cancel_anytime": "ఎప్పుడైనా రద్దు చేయవచ్చు",
+    "choose_plan": "మీ ప్లాన్ ఎంచుకోండి",
+    "plan_subtitle": "ఈ క్రిస్మస్ మీకు అపరిమిత వినోదాన్ని బహుమానంగా ఇవ్వండి",
+    "feature_unlimited": "అపరిమిత వీక్షణ",
+    "feature_download": "ఆఫ్‌లైన్ డౌన్‌లోడ్",
+    "feature_hd": "1080p నాణ్యత",
+    "feature_daily_points": "రోజువారీ పాయింట్ల బహుమతి",
+    "percent_off": "{{percentage}}% తగ్గింపు",
+    "coins": "{{count}} నాణేలు",
+    "bonus": "+{{count}} బోనస్",
+    "processing": "ప్రాసెస్ అవుతోంది…",
+    "select_package": "ప్యాకేజీ ఎంచుకోండి",
+    "terms_title": "నిబంధనలు & షరతులు",
+    "term_1": "కాలవ్యవధి ముగియడానికి 24 గంటల ముందు రద్దు చేయకపోతే సభ్యత్వం స్వయంచాలకంగా పునరుద్ధరించబడుతుంది.",
+    "term_2": "కొనుగోలు నిర్ధారణ సమయంలో మీ ఖాతాకు చెల్లింపు విధించబడుతుంది.",
+    "term_3": "ఖాతా సెట్టింగ్‌లలో సభ్యత్వాలను నిర్వహించవచ్చు మరియు స్వయంచాలక పునరుద్ధరణ ఆపివేయవచ్చు.",
+    "term_4": "ఉపయోగించని సభ్యత్వ భాగాలకు రీఫండ్‌లు అందించబడవు.",
+    "term_5": "కంటెంట్ లభ్యత ప్రాంతాన్ని బట్టి మారవచ్చు మరియు మార్పుకు లోబడి ఉంటుంది.",
+    "term_6": "కథై షార్ట్స్ ఎప్పుడైనా ధరలు మరియు ప్లాన్‌లను సవరించే హక్కును కలిగి ఉంది."
+  },
+  "weekend_pass": {
+    "back": "వెనుకకు",
+    "title_line1": "మీ అల్టిమేట్",
+    "title_line2": "వీకెండ్ బింజ్!",
+    "subtitle_prefix": "సహా ",
+    "subtitle_bonus": "500 బోనస్ నాణేలు",
+    "subtitle_suffix": ", మీకు ఇష్టమైన సిరీస్‌లో ఖర్చు చేయడానికి.",
+    "offer_expires": "ఆఫర్ ముగియడానికి",
+    "hrs": "గంటలు",
+    "min": "నిమి",
+    "sec": "సెకా",
+    "card_title": "వీకెండ్ పాస్",
+    "card_desc": "ఈ వారాంతంలో స్వేచ్ఛగా చూడండి — మీ నాణేలు అలాగే ఉంటాయి",
+    "validity_label": "చెల్లుబాటు",
+    "validity_days": "శుక్రవారం - ఆదివారం",
+    "discount": "60% తగ్గింపు",
+    "feature_series": "అపరిమిత సిరీస్ యాక్సెస్",
+    "feature_coins_prefix": "సహా ",
+    "feature_coins_bonus": "50 బోనస్",
+    "feature_coins_suffix": " నాణేలు",
+    "feature_adfree": "యాడ్ లేని అనుభవం",
+    "popular_dramas": "జనప్రియ నాటకాలు",
+    "popular_suffix": " ఈ వారాంతంలో చూడటానికి",
+    "cta": "వీకెండ్ పాస్ యాక్టివేట్ చేయండి",
+    "disclaimer": "ఆదివారం తర్వాత స్వయంచాలకంగా రద్దు అవుతుంది. కట్టుబాటు లేదు"
   }
 }

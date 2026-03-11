@@ -2,6 +2,8 @@
 Core models for application-wide configuration.
 """
 
+from simple_history.models import HistoricalRecords
+
 from django.db import models
 
 
@@ -60,6 +62,7 @@ class FeatureFlag(ScopeMixin, models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name = "Feature Flag"

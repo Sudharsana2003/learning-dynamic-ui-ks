@@ -21,13 +21,11 @@ class ShowReleaseNotificationTest(TestCase):
             username="testuser1",
             email="test1@example.com",
             password="testpass123",
-            notifications_enabled=True,
         )
         self.user2 = CustomUser.objects.create_user(
             username="testuser2",
             email="test2@example.com",
             password="testpass123",
-            notifications_enabled=True,
         )
 
         # Create a "coming soon" show
@@ -136,13 +134,11 @@ class NotificationServiceTest(TestCase):
             username="testuser1",
             email="test1@example.com",
             password="testpass123",
-            notifications_enabled=True,
         )
         self.user2 = CustomUser.objects.create_user(
             username="testuser2",
             email="test2@example.com",
             password="testpass123",
-            notifications_enabled=True,
         )
 
         # Create a show

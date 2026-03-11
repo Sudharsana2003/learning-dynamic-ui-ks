@@ -146,7 +146,7 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
   // Calculate item height for scroll restriction
   const { height } = Dimensions.get('window');
   const itemHeight = height;
-  const headerHeight = itemHeight;
+  const headerHeight = 0;
 
   // Use scroll restriction hook:
   // 1. Locked episode snap-back after momentum settles
@@ -177,20 +177,7 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
 
       const scrollY = event.nativeEvent.contentOffset.y;
 
-      // Clamp scroll so user only sees the text half of boundary pages.
-      // Header: text is in bottom half → allow scrolling down to headerHeight/2
-      // Footer: text is in top half → allow scrolling up to last episode + half page
-      const minScroll = headerHeight / 4;
-      const maxScroll = headerHeight + (episodes.length - 1) * itemHeight + headerHeight / 4;
-      if (scrollY < minScroll || scrollY > maxScroll) {
-        flatListRef.current?.scrollToOffset({
-          offset: Math.max(minScroll, Math.min(scrollY, maxScroll)),
-          animated: false,
-        });
-        return;
-      }
-
-      const midpointIndex = Math.round((scrollY - headerHeight) / itemHeight);
+      const midpointIndex = Math.round(scrollY / itemHeight);
       const clampedIndex = Math.max(0, Math.min(midpointIndex, episodes.length - 1));
 
       if (clampedIndex === scrollActiveIndexRef.current) return;
@@ -209,31 +196,15 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
         setActiveIndex(clampedIndex);
       }, 80);
     },
-    [onScrollRestriction, episodes.length, itemHeight, headerHeight]
+    [onScrollRestriction, episodes.length, itemHeight]
   );
 
   const onMomentumScrollEnd = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       // Run locked-episode restriction first
       onMomentumScrollEndRestriction(event);
-
-      const scrollY = event.nativeEvent.contentOffset.y;
-
-      // Snap back immediately if paging landed on a boundary page
-      if (scrollY < headerHeight) {
-        flatListRef.current?.scrollToIndex({ index: 0, animated: true });
-        return;
-      }
-
-      const lastEpisodeOffset = headerHeight + (episodes.length - 1) * itemHeight;
-      if (scrollY > lastEpisodeOffset) {
-        flatListRef.current?.scrollToIndex({
-          index: Math.max(0, episodes.length - 1),
-          animated: true,
-        });
-      }
     },
-    [onMomentumScrollEndRestriction, headerHeight, episodes.length, itemHeight]
+    [onMomentumScrollEndRestriction]
   );
 
   return {

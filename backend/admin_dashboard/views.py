@@ -815,15 +815,26 @@ def episode_edit(request, episode_id):
                     )
                     raise ValueError("Duplicate title")
 
-                # Check for duplicate episode number within the same show
+                # Check for duplicate episode number within the same season
+                # (mirrors the unique_together constraint: season + episode_number)
+                new_season_id = request.POST.get("season") or None
                 number_duplicates = Episode.objects.filter(
-                    show=show, episode_number=new_episode_number
+                    season_id=new_season_id, episode_number=new_episode_number
                 ).exclude(id=episode.id)
 
                 if number_duplicates.exists():
+                    if new_season_id:
+                        from contents.models import Season as SeasonModel
+
+                        season_obj = SeasonModel.objects.filter(
+                            id=new_season_id
+                        ).first()
+                        location_name = season_obj.title if season_obj else show.title
+                    else:
+                        location_name = show.title
                     messages.error(
                         request,
-                        f'Episode number {new_episode_number} already exists in "{show.title}". '
+                        f'Episode number {new_episode_number} already exists in "{location_name}". '
                         f"Please choose a different episode number.",
                     )
                     raise ValueError("Duplicate episode number")
@@ -2736,7 +2747,7 @@ def user_list(request):
     # Base queryset - only app users (not CMS users)
     users = (
         CustomUser.objects.filter(user_type="app_user")
-        .select_related("audio_language")
+        .select_related("preference", "preference__audio_language")
         .prefetch_related("coin_account", "userepisodeunlock_set", "coin_transactions")
     )
 
@@ -2760,7 +2771,7 @@ def user_list(request):
         users = CustomUser.all_objects.filter(is_deleted=True, user_type="app_user")
 
     if language_filter != "all":
-        users = users.filter(audio_language_id=language_filter)
+        users = users.filter(preference__audio_language_id=language_filter)
 
     # Coin balance filters
     if coin_filter == "high":
@@ -2864,7 +2875,12 @@ def user_detail(request, user_id):
     """Detailed user profile view with analytics and management options - User Reader+ access"""
     from .permissions import user_permissions as get_user_permissions
 
-    user = get_object_or_404(CustomUser.all_objects, id=user_id)
+    user = get_object_or_404(
+        CustomUser.all_objects.select_related(
+            "preference", "preference__audio_language", "preference__app_language"
+        ),
+        id=user_id,
+    )
 
     # Get permissions context for access control in template
     permissions_context = get_user_permissions(request)
@@ -3042,7 +3058,12 @@ def user_detail(request, user_id):
 @requires_user_manager
 def user_edit(request, user_id):
     """Edit user profile and account settings - User Manager+ access"""
-    user = get_object_or_404(CustomUser.all_objects, id=user_id)
+    user = get_object_or_404(
+        CustomUser.all_objects.select_related(
+            "preference", "preference__audio_language"
+        ),
+        id=user_id,
+    )
 
     if request.method == "POST":
         # Handle form submission
@@ -3052,28 +3073,23 @@ def user_edit(request, user_id):
             user.full_name = request.POST.get("full_name", user.full_name)
             user.email = request.POST.get("email", user.email)
             user.phone_number = request.POST.get("phone_number", user.phone_number)
+            user.save(update_fields=["full_name", "email", "phone_number"])
 
+            # Update preferences on UserPreference model
+            pref = user.pref
             language_id = request.POST.get("audio_language")
             if language_id:
                 from language.models import Language
 
                 try:
-                    user.audio_language = Language.objects.get(id=language_id)
+                    pref.audio_language = Language.objects.get(id=language_id)
                 except Language.DoesNotExist:
                     pass
 
-            user.notifications_enabled = (
+            pref.notifications_enabled = (
                 request.POST.get("notifications_enabled") == "on"
             )
-            # Build update_fields list for PATCH-style update
-            update_fields = [
-                "full_name",
-                "email",
-                "phone_number",
-                "audio_language",
-                "notifications_enabled",
-            ]
-            user.save(update_fields=update_fields)
+            pref.save(update_fields=["audio_language", "notifications_enabled"])
             messages.success(request, "User profile updated successfully.")
 
         elif action == "toggle_status":
@@ -3722,10 +3738,11 @@ def get_user_analytics(request):
 
         # Language distribution
         from language.models import Language
+        from user_management.models import UserPreference as UP
 
         language_stats = []
         for lang in Language.objects.all():
-            user_count = CustomUser.objects.filter(audio_language=lang).count()
+            user_count = UP.objects.filter(audio_language=lang).count()
             if user_count > 0:
                 language_stats.append({"language": lang.name, "users": user_count})
 
@@ -4473,6 +4490,22 @@ def user_subscription_delete(request, subscription_id):
 
     return redirect(
         "admin_dashboard:user_subscription_detail", subscription_id=subscription_id
+    )
+
+
+@login_required
+@requires_revenue_reader
+def subscription_management_guidelines(request):
+    """
+    Subscription package setup guidelines page.
+    Displays comprehensive instructions for configuring subscription plans across
+    Google Play Console, RevenueCat, and CMS.
+    """
+    context = {
+        "page_title": "Subscription Package Setup Guidelines",
+    }
+    return render(
+        request, "admin_dashboard/subscription_management_guidelines.html", context
     )
 
 
@@ -6527,7 +6560,9 @@ def notification_center(request):
     Push notification management interface.
     Provides UI for sending bulk, targeted, and episode-specific notifications.
     """
-    users_with_notifications = CustomUser.objects.filter(
+    from user_management.models import UserPreference
+
+    users_with_notifications = UserPreference.objects.filter(
         notifications_enabled=True
     ).count()
 

@@ -61,7 +61,8 @@ logger = logging.getLogger("video_access")
 
 def _get_user_language_code(user):
     """Get the user's audio language code, defaulting to 'en'."""
-    return user.audio_language.code if user.audio_language else "en"
+    pref_lang = user.pref.audio_language
+    return pref_lang.code if pref_lang else "en"
 
 
 def _exclude_disabled_language(queryset, user, show_field_prefix=""):
@@ -605,8 +606,9 @@ class EpisodeVideoStreamView(APIView):
                 )
 
         # Priority 2: User's audio language preference
-        if user.audio_language:
-            user_preferred_code = user.audio_language.code
+        user_audio_lang = user.pref.audio_language
+        if user_audio_lang:
+            user_preferred_code = user_audio_lang.code
             available_track = episode.audio_tracks.filter(
                 language__code=user_preferred_code, is_active=True
             ).first()
@@ -927,7 +929,8 @@ class EpisodeLanguageSwitchView(APIView):
             from language.models import Language
 
             # Get current preference
-            old_preference = user.audio_language.code if user.audio_language else None
+            pref_lang = user.pref.audio_language
+            old_preference = pref_lang.code if pref_lang else None
 
             # Don't update if it's already the same
             if old_preference == language_code:
@@ -944,8 +947,9 @@ class EpisodeLanguageSwitchView(APIView):
                 return False, old_preference
 
             # Update user's preference
-            user.audio_language = new_language
-            user.save(update_fields=["audio_language"])
+            pref = user.pref
+            pref.audio_language = new_language
+            pref.save(update_fields=["audio_language"])
 
             logger.info(
                 f"Updated user {user.id} language preference: {old_preference} → {language_code}"
@@ -955,7 +959,8 @@ class EpisodeLanguageSwitchView(APIView):
 
         except Exception as e:
             logger.error(f"Error updating user language preference: {str(e)}")
-            return False, user.audio_language.code if user.audio_language else None
+            pref_lang = user.pref.audio_language
+            return False, pref_lang.code if pref_lang else None
 
 
 class EpisodePlaybackView(APIView):
@@ -1349,6 +1354,44 @@ class VideoProgressBatchTrackingView(APIView):
                 f"created_new={created}"
             )
 
+            # Auto-bookmark: if >=3 distinct episodes of this show are >=50% watched,
+            # add the show to the user's Following (idempotent — skips if already saved).
+            auto_bookmarked = False
+            auto_bookmarked_show_id = None
+            if final_percentage >= 50.0:
+                completed_episode_count = (
+                    EpisodeResumeState.objects.filter(
+                        user=request.user,
+                        episode__show=episode.show,
+                        watch_percentage__gte=50.0,
+                    )
+                    .values("episode")
+                    .distinct()
+                    .count()
+                )
+                if completed_episode_count >= 3:
+                    saved_show, bookmark_created = SavedShow.objects.get_or_create(
+                        user=request.user, show=episode.show
+                    )
+                    if bookmark_created:
+                        auto_bookmarked = True
+                        auto_bookmarked_show_id = episode.show.id
+                        capture_event(
+                            "show_auto_bookmarked",
+                            request.user.id,
+                            {
+                                "show_id": episode.show.id,
+                                "show_title": episode.show.title,
+                                "completed_episodes": completed_episode_count,
+                                "trigger_episode_id": episode_id,
+                            },
+                        )
+                        invalidate_user_api_cache(request.user.id)
+                        logger.info(
+                            f"Auto-bookmarked show {episode.show.id} for user {request.user.id} "
+                            f"after {completed_episode_count} episodes completed at >=50%"
+                        )
+
             return Response(
                 {
                     "message": f"Batch progress tracked successfully ({len(progress_data)} data points)",
@@ -1357,6 +1400,8 @@ class VideoProgressBatchTrackingView(APIView):
                     "final_time": final_time,
                     "final_percentage": final_percentage,
                     "completed": watch_history.completion_percentage >= 90.0,
+                    "auto_bookmarked": auto_bookmarked,
+                    "show_id": auto_bookmarked_show_id,
                 }
             )
 
@@ -2233,6 +2278,27 @@ class HomeScreenView(APIView):
             )
             paginated = self._paginate_queryset(queryset, offset, limit)
 
+        elif section_name == "trending":
+            queryset = (
+                _exclude_disabled_language(
+                    Show.objects.filter(
+                        is_active=True, is_coming_soon=False, **genre_filter
+                    ),
+                    user,
+                )
+                .select_related("genre")
+                .annotate(
+                    total_show_views=Sum("episodes__total_views"),
+                    episode_count=Count(
+                        "episodes", filter=Q(episodes__is_active=True), distinct=True
+                    ),
+                    reserved_count=Count("reservations"),
+                    total_episode_views=Sum("episodes__total_views"),
+                )
+                .order_by("-total_show_views")
+            )
+            paginated = self._paginate_queryset(queryset, offset, limit)
+
         else:
             return Response(
                 {"error": f"Unknown section: {section_name}"},
@@ -2588,11 +2654,12 @@ def get_episodes_with_seasons(request, show_id):
     from contents.models import Season, TrailerLike
     from contents.serializers import ShowSerializer
 
-    # Simple prefetch - no complex conditional logic
+    # Optimize show query with proper select_related and prefetch_related at view level
     show = get_object_or_404(
-        Show.objects.prefetch_related("trailers").select_related("genre"),
-        id=show_id,
-        is_active=True,
+        Show.objects.filter(id=show_id, is_active=True)
+        .select_related("genre")
+        .prefetch_related("trailers")
+        .annotate(avg_rating=Avg("ratings__rating"), rating_count=Count("ratings"))
     )
 
     # Prefetch which trailers the current user has liked (single query to avoid N+1)
@@ -2670,9 +2737,7 @@ def get_trailers_list(request, show_id):
     from contents.serializers import TrailerListSerializer
 
     # Get user's preferred language
-    user_language = (
-        request.user.audio_language.code if request.user.audio_language else "en"
-    )
+    user_language = _get_user_language_code(request.user)
 
     # Filter for active trailers
     all_trailers = Trailer.objects.filter(
@@ -3548,11 +3613,7 @@ class TrailerVideoStreamView(APIView):
                 )
 
             # Use user's preferred language
-            language_code = (
-                request.user.audio_language.code
-                if request.user.audio_language
-                else "en"
-            )
+            language_code = _get_user_language_code(request.user)
 
             trailer = get_object_or_404(Trailer, id=trailer_id, is_active=True)
 

@@ -39,6 +39,7 @@ TEST_CATEGORIES = {
     "notification": "tests.unit.notification",
     "user_progress": "tests.unit.user_progress",
     "wrappers": "tests.unit.wrappers",
+    "otp": "tests.unit.otp",
     "api": "tests.integration.api",
     "cloudflare": "tests.integration.cloudflare",
     "security": "tests.integration.security",

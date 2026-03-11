@@ -67,8 +67,8 @@ const AddUserInfoScreen: React.FC = () => {
 
       // Backend request
       const SendOTPRes = await sendOtp(countryCode.replace('+', ''), phoneNumber, fullName, dob);
-      navigation.navigate('OtpVerificationScreen', {
-        verificationId: String(SendOTPRes?.data?.data?.verificationId),
+      navigation.navigate('OTPPage', {
+        verificationId: String(SendOTPRes?.data?.verificationId),
         phoneNumber,
         countryCode,
       });

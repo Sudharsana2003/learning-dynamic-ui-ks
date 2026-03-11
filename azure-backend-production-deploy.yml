@@ -4,7 +4,13 @@
 # https://docs.microsoft.com/azure/devops/pipelines/languages/python
 
 trigger:
-  - production
+  branches:
+    include:
+      - production
+  paths:
+    include:
+      - backend/**
+      - azurefunctions/**
 
 variables:
   # Azure Resource Manager connection created during pipeline creation

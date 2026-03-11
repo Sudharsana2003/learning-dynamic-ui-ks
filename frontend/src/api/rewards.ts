@@ -27,3 +27,12 @@ export const claimReward = async (taskType: string) => {
     throw error;
   }
 };
+
+export const getReferralStats = async (config?: AxiosRequestConfig) => {
+  try {
+    return await apiClient.get('/rewards/referrals/stats/', config);
+  } catch (error: any) {
+    console.error('Error fetching referral stats:', error);
+    throw error;
+  }
+};

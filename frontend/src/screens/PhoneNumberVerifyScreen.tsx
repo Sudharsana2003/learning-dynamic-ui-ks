@@ -117,8 +117,8 @@ const PhoneNumberVerifyScreen: React.FC = () => {
         logLoginAttempt('phone', true);
 
         const SendOTPRes = await sendOtp(callingCode.replace('+', ''), phone);
-        navigation.navigate('OtpVerificationScreen', {
-          verificationId: String(SendOTPRes?.data?.data?.verificationId),
+        navigation.navigate('OTPPage', {
+          verificationId: String(SendOTPRes?.data?.verificationId),
           phoneNumber: phone,
           countryCode: callingCode,
         });

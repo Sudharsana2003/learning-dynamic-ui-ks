@@ -1,16 +1,25 @@
 from django.contrib import admin
 from django.utils.html import format_html
 
+from core.history_admin import RestrictedHistoryAdmin
+
 from .models import CMSRole, UserCMSRole
 
 
 @admin.register(CMSRole)
-class CMSRoleAdmin(admin.ModelAdmin):
+class CMSRoleAdmin(RestrictedHistoryAdmin):
     """
     Django Admin interface for CMS Roles
     Manage role definitions and their permissions
     """
 
+    history_list_display = [
+        "name",
+        "can_create",
+        "can_read",
+        "can_update",
+        "can_delete",
+    ]
     list_display = [
         "name_badge",
         "description_short",

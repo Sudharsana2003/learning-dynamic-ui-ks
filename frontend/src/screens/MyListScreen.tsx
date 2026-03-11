@@ -1046,7 +1046,7 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: '400',
       fontSize: 16,
       lineHeight: 16,
-      color: '#FFFFFF',
+      color: colors.text.primary,
     },
     descriptionText: {
       fontFamily: 'Roboto',

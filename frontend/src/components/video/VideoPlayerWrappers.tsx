@@ -24,6 +24,7 @@ import PauseIcon from '@assets/videoPlayer/Pause.svg';
 import { VideoView } from 'expo-video';
 import { typography } from 'theme/typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFeedHeight } from '../../contexts/FeedHeightContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -73,9 +74,10 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
 }) => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const feedHeight = useFeedHeight();
 
   const videoAspect = videoWidth / videoHeight;
-  const containerAspect = width / height;
+  const containerAspect = width / feedHeight;
   const scaleForCover =
     videoAspect > containerAspect ? videoAspect / containerAspect : containerAspect / videoAspect;
 
@@ -250,7 +252,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
             <VideoView
               style={{
                 width: width,
-                height: height,
+                height: '100%',
                 backgroundColor: 'black',
                 alignSelf: 'center',
               }}

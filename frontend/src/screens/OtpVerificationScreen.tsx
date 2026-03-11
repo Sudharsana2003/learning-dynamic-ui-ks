@@ -18,6 +18,7 @@ import { identifyUser, trackEvent } from '../services/posthog';
 import { Platform } from 'react-native';
 import { scaleSize } from '../utils/responsiveUtils';
 import { prepareAuthWithIntegrity, validateAuthIntegrity } from '@/utils/authIntegrity';
+import { getPendingReferralCode, clearPendingReferralCode } from '@/utils/pendingReferral';
 import * as Device from 'expo-device';
 import { useTheme } from '../contexts/ThemeContext';
 import { usePopup } from '../contexts/PopupContext';
@@ -146,6 +147,7 @@ const OtpVerificationScreen: React.FC = () => {
     try {
       const code = otp.join('');
       const fullPhoneNumber = `${countryCode.replace('+', '')}${phoneNumber}`;
+      const pendingReferralCode = await getPendingReferralCode();
 
       // Try enhanced authentication with App Integrity first
       try {
@@ -183,7 +185,8 @@ const OtpVerificationScreen: React.FC = () => {
           currentVerificationId,
           fullPhoneNumber,
           code,
-          device_id
+          device_id,
+          pendingReferralCode
         );
 
         if (res?.data?.verified && res?.data?.access) {
@@ -215,6 +218,8 @@ const OtpVerificationScreen: React.FC = () => {
           // Reset auth error handling flag on successful login
           resetAuthErrorHandling();
 
+          if (pendingReferralCode) await clearPendingReferralCode();
+
           // Flip authenticated flag
           await signIn(res.data.access);
 
@@ -231,7 +236,12 @@ const OtpVerificationScreen: React.FC = () => {
         );
 
         // Fallback to standard OTP verification
-        const res = await verifyOtp(currentVerificationId, fullPhoneNumber, code);
+        const res = await verifyOtp(
+          currentVerificationId,
+          fullPhoneNumber,
+          code,
+          pendingReferralCode
+        );
 
         if (res?.data?.verified && res?.data?.access) {
           await SecureStore.setItemAsync('accessToken', res.data.access);
@@ -259,6 +269,7 @@ const OtpVerificationScreen: React.FC = () => {
 
           // Reset auth error handling flag on successful login
           resetAuthErrorHandling();
+          if (pendingReferralCode) await clearPendingReferralCode();
 
           // Flip authenticated flag
           await signIn(res.data.access);

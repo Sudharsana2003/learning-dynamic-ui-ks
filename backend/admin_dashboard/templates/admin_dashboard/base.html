@@ -294,11 +294,19 @@
                         <div id="supportSection" class="collapse show">
                             <ul class="nav flex-column sidebar-section-items">
                                 <li class="nav-item">
-                                    <a class="nav-link {% if 'ticket' in request.resolver_match.url_name or 'support' in request.resolver_match.url_name %}active{% endif %}"
+                                    <a class="nav-link {% if 'ticket' in request.resolver_match.url_name %}active{% endif %}"
                                        href="{% url 'admin_dashboard:ticket_list' %}">
                                         <i class="fas fa-ticket-alt me-2"></i>Support Tickets
                                     </a>
                                 </li>
+                                {% if user_permissions.support.can_delete %}
+                                <li class="nav-item">
+                                    <a class="nav-link {% if 'faq' in request.resolver_match.url_name %}active{% endif %}"
+                                       href="{% url 'admin_dashboard:faq_management' %}">
+                                        <i class="fas fa-question-circle me-2"></i>FAQ's
+                                    </a>
+                                </li>
+                                {% endif %}
                             </ul>
                         </div>
                     </div>

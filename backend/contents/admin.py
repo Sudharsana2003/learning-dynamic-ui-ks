@@ -6,6 +6,8 @@ from django.shortcuts import get_object_or_404
 from django.urls import path
 from django.utils.html import format_html
 
+from core.history_admin import RestrictedHistoryAdmin
+
 # Import translation module first to register models
 try:
     from . import translation  # noqa: F401
@@ -15,13 +17,23 @@ except ImportError:
 from modeltranslation.admin import TranslationAdmin
 
 from .cloudflare_utils import CloudflareStreamClient, update_episode_from_cloudflare
-from .models import Episode, EpisodeMetadata, Genre, Season, Show, Trailer, TrailerLike
+from .models import (
+    Episode,
+    EpisodeMetadata,
+    Genre,
+    Rating,
+    Season,
+    Show,
+    Trailer,
+    TrailerLike,
+)
 
 
-class ShowAdmin(TranslationAdmin):
+class ShowAdmin(RestrictedHistoryAdmin, TranslationAdmin):
     list_display = ("title", "genre", "is_coming_soon", "created_at")
     list_filter = ("genre", "is_coming_soon")
     search_fields = ("title", "description")
+    history_list_display = ["title", "genre", "is_coming_soon", "is_active"]
 
     class Media:
         js = (
@@ -34,8 +46,16 @@ class ShowAdmin(TranslationAdmin):
         }
 
 
-class EpisodeAdmin(TranslationAdmin):
+class EpisodeAdmin(RestrictedHistoryAdmin, TranslationAdmin):
     inlines = []
+    history_list_display = [
+        "title",
+        "show",
+        "episode_number",
+        "coin_cost",
+        "is_active",
+        "preferred_provider",
+    ]
     list_display = (
         "title",
         "show",
@@ -809,10 +829,11 @@ class EpisodeMetadataAdmin(admin.ModelAdmin):
     readonly_fields = ("created_at", "updated_at")
 
 
-class GenreAdmin(TranslationAdmin):
+class GenreAdmin(RestrictedHistoryAdmin, TranslationAdmin):
     list_display = ("name", "is_active", "display_order")
     list_filter = ("is_active",)
     search_fields = ("name",)
+    history_list_display = ["name", "is_active", "display_order"]
 
     class Media:
         js = (
@@ -829,9 +850,10 @@ from .models import VideoStreamingSettings  # noqa: E402
 
 
 @admin.register(VideoStreamingSettings)
-class VideoStreamingSettingsAdmin(admin.ModelAdmin):
+class VideoStreamingSettingsAdmin(RestrictedHistoryAdmin):
     """Admin for global video streaming settings"""
 
+    history_list_display = ["default_provider"]
     list_display = ("__str__", "default_provider", "updated_at", "updated_by")
     readonly_fields = ("updated_at", "updated_by")
 
@@ -857,7 +879,8 @@ class EpisodeInline(admin.TabularInline):
     show_change_link = True
 
 
-class SeasonAdmin(admin.ModelAdmin):
+class SeasonAdmin(RestrictedHistoryAdmin):
+    history_list_display = ["show", "number", "title", "is_active"]
     inlines = [EpisodeInline]
 
     def save_formset(self, request, form, formset, change):
@@ -880,9 +903,10 @@ class SeasonAdmin(admin.ModelAdmin):
         formset.save_m2m()
 
 
-class TrailerAdmin(TranslationAdmin):
+class TrailerAdmin(RestrictedHistoryAdmin, TranslationAdmin):
     """Admin interface for Trailer model with dual CDN support"""
 
+    history_list_display = ["show", "order", "preferred_provider", "is_active"]
     list_display = (
         "show",
         "order",
@@ -1009,6 +1033,36 @@ class TrailerAdmin(TranslationAdmin):
         """Deactivate selected trailers"""
         count = queryset.update(is_active=False)
         self.message_user(request, f"Deactivated {count} trailer(s)", messages.SUCCESS)
+
+
+@admin.register(Rating)
+class RatingAdmin(RestrictedHistoryAdmin):
+    list_display = (
+        "user",
+        "show",
+        "rating",
+        "comment",
+        "popup_shown",
+        "created_at",
+        "updated_at",
+    )
+    list_filter = ("rating", "popup_shown", "created_at", "updated_at")
+    search_fields = ("user__email", "show__title", "comment")
+    ordering = ("-updated_at",)
+    actions = ["reset_popup_shown"]
+
+    @admin.action(description="Reset popup_shown to False (re-trigger rating popup)")
+    def reset_popup_shown(self, request, queryset):
+        updated = queryset.update(popup_shown=False)
+        self.message_user(
+            request, f"{updated} rating(s) reset — popup will show again."
+        )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(TrailerLike)

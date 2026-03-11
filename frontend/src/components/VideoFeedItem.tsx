@@ -1,10 +1,9 @@
 import React, { useMemo } from 'react';
-import { View, Dimensions } from 'react-native';
+import { View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import VideoScreen from '../screens/VideoScreen';
 import type { Episode } from '../hooks/useEpisodeData';
-
-const { height } = Dimensions.get('window');
+import { useFeedHeight } from '../contexts/FeedHeightContext';
 
 /** Compute season-aware episode label.
  *  Multi-season: { season: "S1", position: "1/3" } → displayed as "S1 E. 1/3"
@@ -71,6 +70,7 @@ interface VideoFeedItemProps {
   setShowBookmarkState: React.Dispatch<
     React.SetStateAction<{ showId: number; isBookmarked: boolean } | null>
   >;
+  onVideoComplete?: (nextEpisodeId: number) => void;
 }
 
 const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
@@ -100,8 +100,9 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
     prefetchStreamForNextEpisode,
     showBookmarkState,
     setShowBookmarkState,
+    onVideoComplete,
   }) => {
-    const safeHeight = height;
+    const safeHeight = useFeedHeight();
     // Don't mark as active during initialization to prevent showing loading state for wrong episode
     const isActive = !isInitializing && index === activeIndex;
     // Only the immediately next video should pre-warm its player (avoids OOM from multiple players)
@@ -125,6 +126,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
           episodePlayback={episodePlayback}
           isActive={isActive}
           isNextVideo={isNextVideo}
+          currentEpisodeNumber={episode.episode_number}
           seasonPrefix={seasonPrefix}
           episodePosition={episodePosition}
           episodes={episodes}
@@ -147,6 +149,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
           prefetchStreamForNextEpisode={prefetchStreamForNextEpisode}
           showBookmarkState={showBookmarkState}
           setShowBookmarkState={setShowBookmarkState}
+          onVideoComplete={onVideoComplete}
         />
       </View>
     );
@@ -155,6 +158,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
     // Custom comparison for optimal re-render prevention
     return (
       prevProps.episode.id === nextProps.episode.id &&
+      prevProps.episode.locked === nextProps.episode.locked &&
       prevProps.index === nextProps.index &&
       prevProps.activeIndex === nextProps.activeIndex &&
       prevProps.episodePlayback === nextProps.episodePlayback &&

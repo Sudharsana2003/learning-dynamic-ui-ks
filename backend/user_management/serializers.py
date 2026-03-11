@@ -65,8 +65,19 @@ class LanguageUpdateSerializer(serializers.Serializer):
 class UserProfileSerializer(serializers.ModelSerializer):
     coin_balance = serializers.SerializerMethodField()
     image = serializers.ImageField(allow_null=True, required=False)
-    audio_language = LanguageSerializer(read_only=True)
-    app_language = LanguageSerializer(read_only=True)
+    audio_language = LanguageSerializer(
+        source="preference.audio_language", read_only=True
+    )
+    app_language = LanguageSerializer(source="preference.app_language", read_only=True)
+    theme_preference = serializers.CharField(
+        source="preference.theme_preference", required=False
+    )
+    auto_unlock_enabled = serializers.BooleanField(
+        source="preference.auto_unlock_enabled", required=False
+    )
+    auto_scroll_enabled = serializers.BooleanField(
+        source="preference.auto_scroll_enabled", required=False
+    )
 
     class Meta:
         model = CustomUser
@@ -80,6 +91,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "app_language",
             "theme_preference",
             "auto_unlock_enabled",
+            "auto_scroll_enabled",
         ]
         read_only_fields = ["id", "phone_number", "coin_balance"]
 
@@ -89,3 +101,18 @@ class UserProfileSerializer(serializers.ModelSerializer):
             return obj.coin_account.balance
         except Exception:
             return 0
+
+    def update(self, instance, validated_data):
+        preference_data = validated_data.pop("preference", {})
+
+        # Update CustomUser fields (full_name, image)
+        instance = super().update(instance, validated_data)
+
+        # Update UserPreference fields
+        if preference_data:
+            pref = instance.pref
+            for attr, value in preference_data.items():
+                setattr(pref, attr, value)
+            pref.save()
+
+        return instance
