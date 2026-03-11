@@ -104,7 +104,9 @@
     "get_package": "{{name}} পান",
     "try_premium_hint": "মাত্র {{currency}}{{price}}-এ প্রিমিয়াম কন্টেন্ট চেষ্টা করুন!",
     "active_plan": "সক্রিয়: {{name}}",
-    "days_remaining": "{{count}} দিন বাকি"
+    "days_remaining": "{{count}} দিন বাকি",
+    "unlock_rest": "বাকি এপিসোডগুলো আনলক করুন",
+    "bonus_coins_label": "বোনাস কয়েন"
   },
   "episodes_modal": {
     "accessibility_label": "এপিসোড মডাল",

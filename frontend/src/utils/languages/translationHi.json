@@ -104,7 +104,9 @@
     "get_package": "{{name}} पाएं",
     "try_premium_hint": "केवल {{currency}}{{price}} में प्रीमियम कंटेंट आज़माएं!",
     "active_plan": "सक्रिय: {{name}}",
-    "days_remaining": "{{count}} दिन शेष"
+    "days_remaining": "{{count}} दिन शेष",
+    "unlock_rest": "बाकी एपिसोड अनलॉक करें",
+    "bonus_coins_label": "बोनस कॉइन"
   },
   "episodes_modal": {
     "accessibility_label": "एपिसोड मॉडल",

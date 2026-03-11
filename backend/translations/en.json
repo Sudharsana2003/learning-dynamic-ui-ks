@@ -88,7 +88,20 @@
     "coin_grant_failed": "Failed to grant coins. Please contact support.",
     "network_error": "Network error. Please check your connection and try again.",
     "purchase_cancelled": "Purchase was cancelled.",
-    "billing_error": "Billing error. Please check your payment method."
+    "billing_error": "Billing error. Please check your payment method.",
+    "welcome_title": "Welcome Offer! Get bonus coins on your first purchase",
+    "welcome_hint": "Special deals for new users only",
+    "first_time_offers": "First-Time Offers",
+    "coins_count": "{{count}} Coins",
+    "limited_time": "Limited Time",
+    "bonus_coins": "+{{count}} Bonus Coins",
+    "first_7_days": "Only for first 7 days",
+    "get_package": "Get {{name}}",
+    "try_premium_hint": "Try Premium content for just {{currency}}{{price}}!",
+    "active_plan": "Active: {{name}}",
+    "days_remaining": "{{count}} days remaining",
+    "unlock_rest": "Unlock Rest of the Episodes",
+    "bonus_coins_label": "Bonus Coins"
   },
   "episodes_modal": {
     "accessibility_label": "Episodes modal",

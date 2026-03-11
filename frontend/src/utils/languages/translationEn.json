@@ -104,7 +104,9 @@
     "get_package": "Get {{name}}",
     "try_premium_hint": "Try Premium content for just {{currency}}{{price}}!",
     "active_plan": "Active: {{name}}",
-    "days_remaining": "{{count}} days remaining"
+    "days_remaining": "{{count}} days remaining",
+    "unlock_rest": "Unlock Rest of the Episodes",
+    "bonus_coins_label": "Bonus Coins"
   },
   "episodes_modal": {
     "accessibility_label": "Episodes modal",
