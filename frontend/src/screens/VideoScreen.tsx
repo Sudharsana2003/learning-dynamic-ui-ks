@@ -52,6 +52,7 @@ import VideoProgressTracker from '../components/video/VideoProgressTracker';
 import { typography } from 'theme/typography';
 import { getVideoStream, switchVideoLanguage, sendQualityAnalytics } from 'api/video';
 import { bookmarkShow, unbookmarkShow } from 'api/mylist';
+import { updateWatchProgress } from '../api/continueWatching';
 import { getShowRatingStats, rateShow } from '../api/rating';
 import { PLAYBACK_SPEEDS, DEFAULT_QUALITY } from 'manualData/VideoPlayer';
 import FeatureFlagService from '../services/FeatureFlagService';
@@ -1993,6 +1994,12 @@ const VideoScreen = ({
     // Clear any pending seek when episode changes
     setPendingSeekValue(null);
   }, [episodeId, isActive]);
+
+  // Mark episode as opened immediately when it becomes active (for rating gate)
+  useEffect(() => {
+    if (!isActive || !episodeId) return;
+    updateWatchProgress({ episode_id: episodeId, position_seconds: 0 }).catch(() => {});
+  }, [isActive, episodeId]);
 
   useEffect(() => {
     setIsInitialLoadComplete(false);

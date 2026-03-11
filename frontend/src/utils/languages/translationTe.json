@@ -765,7 +765,7 @@
     "episodes_count": "{{count}} ఎపిసోడ్లు",
     "no_image": "ఫోటో లేదు",
     "rated": "{{rating}} ({{total}}) రేట్ చేయబడింది",
-    "rating_gate_message": "రేటింగ్ ఇవ్వడానికి ముందు కనీసం 3 ఎపిసోడ్‌లు చూడండి."
+    "rating_gate_message": "రేటింగ్ ఇవ్వడానికి ముందు 3 ఎపిసోడ్‌లు అన్వేషించండి."
   },
   "synopsis_tab": {
     "more_like_this": "ఇలాంటివి మరిన్ని",

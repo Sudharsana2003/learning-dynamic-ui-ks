@@ -709,7 +709,7 @@
     "episodes_count": "{{count}} ಎಪಿಸೋಡ್‌ಗಳು",
     "no_image": "ಚಿತ್ರವಿಲ್ಲ",
     "rated": "{{rating}} ({{total}}) ರೇಟ್ ಮಾಡಲಾಗಿದೆ",
-    "rating_gate_message": "ರೇಟ್ ಮಾಡುವ ಮೊದಲು ಕನಿಷ್ಠ 3 ಎಪಿಸೋಡ್‌ಗಳನ್ನು ನೋಡಿ."
+    "rating_gate_message": "ರೇಟ್ ಮಾಡುವ ಮೊದಲು 3 ಎಪಿಸೋಡ್‌ಗಳನ್ನು ಅನ್ವೇಷಿಸಿ."
   },
   "synopsis_tab": {
     "more_like_this": "ಈ ರೀತಿಯ ಇನ್ನಷ್ಟು",

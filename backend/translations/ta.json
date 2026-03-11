@@ -662,7 +662,7 @@
     "episodes_count": "{{count}} எபிசோட்கள்",
     "no_image": "படம் இல்லை",
     "rated": "{{rating}} ({{total}}) மதிப்பிடப்பட்டது",
-    "rating_gate_message": "மதிப்பிடுவதற்கு முன் குறைந்தது 3 அத்தியாயங்களைப் பாருங்கள்."
+    "rating_gate_message": "மதிப்பிட 3 எபிசோட்களை கண்டறியுங்கள்."
   },
   "synopsis_tab": {
     "more_like_this": "இது போன்றவை",

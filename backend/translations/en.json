@@ -678,7 +678,7 @@
         "episodes_count": "{{count}} episodes",
         "no_image": "No Image",
         "rated": "{{rating}} ({{total}}) Rated",
-        "rating_gate_message": "Please watch at least 3 episodes before rating."
+        "rating_gate_message": "Discover 3 episodes before you rate."
     },
     "synopsis_tab": {
         "more_like_this": "More Like this",
