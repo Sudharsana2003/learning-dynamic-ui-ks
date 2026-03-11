@@ -867,5 +867,10 @@
     "popular_suffix": " to Watch This Weekend",
     "cta": "Activate Weekend Pass",
     "disclaimer": "Auto-cancels after Sunday. No commitment"
+  },
+  "membership_success_modal": {
+    "heading": "Purchase Successful!",
+    "sub_heading": "Your membership is now active",
+    "start_watching": "Start Watching"
   }
 }

@@ -725,5 +725,10 @@
     "title": "Congratulations!",
     "description": "You've successfully invited friends and earned {{coins}} coins!",
     "claim_button": "Claim Rewards"
+  },
+  "membership_success_modal": {
+    "heading": "Purchase Successful!",
+    "sub_heading": "Your membership is now active",
+    "start_watching": "Start Watching"
   }
 }

@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import MembershipSuccessModal from '@/components/home/MembershipSuccessModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -39,6 +40,7 @@ const DetailedMembershipScreen = () => {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [isLoading, setIsLoading] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
 
   const BENEFITS = [
     { icon: VideoIcon, label: t('coins.benefits.unlimited_viewing') },
@@ -63,19 +65,8 @@ const DetailedMembershipScreen = () => {
     setIsLoading(true);
     try {
       await SubscriptionService.purchaseSubscription(subscriptionPlan, {
-        onSuccess: (subscription) => {
-          Alert.alert(
-            t('common.success'),
-            t('coins.subscription_success', {
-              plan: subscription.plan_name,
-            }),
-            [
-              {
-                text: t('common.ok'),
-                onPress: () => navigation.goBack(),
-              },
-            ]
-          );
+        onSuccess: () => {
+          setShowSuccessModal(true);
         },
         onError: (error) => {
           if (!error.includes('cancelled')) {
@@ -225,6 +216,13 @@ const DetailedMembershipScreen = () => {
           </LinearGradient>
         </TouchableOpacity>
       </ScrollView>
+      <MembershipSuccessModal
+        isVisible={showSuccessModal}
+        onClose={() => {
+          setShowSuccessModal(false);
+          navigation.goBack();
+        }}
+      />
     </SafeAreaView>
   );
 };
