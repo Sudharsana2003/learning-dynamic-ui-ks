@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -23,18 +24,17 @@ import { RootStackParamList } from '@/types/navigation';
 import { SubscriptionService } from '@/services/SubscriptionService';
 import { SubscriptionPlan, SubscriptionStatus } from '@/types/payment';
 import { useUserBalance } from '@/contexts/UserBalanceContext';
+import { PurchaseService, CoinPackage } from '@/services/PurchaseService';
+import { profileCacheService } from '@/services/cache';
+import { useCacheScope } from '@/hooks/useCacheScope';
+import { trackEvent } from '@/services/posthog';
+import { usePurchaseToast } from '@/hooks/usePurchaseToast';
+import StyledPurchaseSuccessfulToast from '@/components/common/StyledPurchaseSuccessfulToast';
 
 type MembershipScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
   'MembershipScreen'
 >;
-
-const COIN_PACKS = [
-  { amount: '100', bonus: '+200', price: '₹95.00' },
-  { amount: '200', price: '₹190.00' },
-  { amount: '500', price: '₹480.00' },
-  { amount: '1000', price: '₹950.00' },
-];
 
 // Duration descriptions for each billing period - now using translation keys
 const getDurationDesc = (t: any, period: string): string => {
@@ -53,12 +53,20 @@ const MembershipScreen = () => {
   const navigation = useNavigation<MembershipScreenNavigationProp>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { balance } = useUserBalance();
+  const { balance, refreshBalance } = useUserBalance();
+  const scope = useCacheScope();
+  const { toastOpacity, toastMessage, toastSubMessage, showToast } = usePurchaseToast();
 
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [subscriptionStatus, setSubscriptionStatus] = useState<SubscriptionStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRestoring, setIsRestoring] = useState(false);
+
+  // Coin packages state
+  const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
+  const [coinPackagesLoading, setCoinPackagesLoading] = useState(false);
+  const [coinPurchaseLoading, setCoinPurchaseLoading] = useState(false);
+  const [coinError, setCoinError] = useState<string | null>(null);
 
   const tips = (t('coins.tips.items', {
     returnObjects: true,
@@ -109,6 +117,87 @@ const MembershipScreen = () => {
       setIsRestoring(false);
     }
   }, [t]);
+
+  // Fetch coin packages
+  const fetchCoinPackages = useCallback(async () => {
+    try {
+      setCoinPackagesLoading(true);
+      setCoinError(null);
+      const result = await profileCacheService.fetchCoinPackages(scope);
+      setCoinPackages(result.data || []);
+    } catch (error) {
+      console.error('Failed to fetch coin packages:', error);
+      setCoinError(
+        t('coin_purchase_component.load_error', { defaultValue: 'Failed to load packages' })
+      );
+    } finally {
+      setCoinPackagesLoading(false);
+    }
+  }, [scope, t]);
+
+  useEffect(() => {
+    fetchCoinPackages();
+  }, [fetchCoinPackages]);
+
+  // Handle coin package purchase
+  const handleCoinPurchase = useCallback(
+    async (pkg: CoinPackage) => {
+      setCoinError(null);
+
+      await trackEvent('coin_purchase_initiated', {
+        package_id: pkg.id,
+        coins: pkg.coins,
+        bonus_coins: pkg.bonus_coins || 0,
+        total_coins: pkg.coins + (pkg.bonus_coins || 0),
+        price: pkg.price,
+        currency: pkg.currency,
+        source: 'membership_screen',
+        platform: Platform.OS,
+      });
+
+      await PurchaseService.purchaseCoinPackage(pkg, {
+        onLoading: (loading: boolean) => {
+          setCoinPurchaseLoading(loading);
+        },
+        onError: async (error) => {
+          setCoinError(error);
+          await trackEvent('coin_purchase_failed', {
+            package_id: pkg.id,
+            coins: pkg.coins,
+            price: pkg.price,
+            error_message: error || 'Unknown error',
+            source: 'membership_screen',
+            platform: Platform.OS,
+          });
+        },
+        onSuccess: async (totalCoins) => {
+          setCoinError(null);
+          await trackEvent('coin_purchase_completed', {
+            package_id: pkg.id,
+            coins_purchased: pkg.coins,
+            bonus_coins: pkg.bonus_coins || 0,
+            total_coins_received: pkg.coins + (pkg.bonus_coins || 0),
+            price: pkg.price,
+            currency: pkg.currency,
+            new_balance: totalCoins,
+            source: 'membership_screen',
+            platform: Platform.OS,
+          });
+          refreshBalance();
+          const currencySymbol = pkg.currency === 'INR' ? '₹' : '$';
+          showToast(
+            t('profile_screen.purchase_successful'),
+            t('profile_screen.purchase_successful_message', {
+              coinAmount: pkg.coins + (pkg.bonus_coins || 0),
+              currencySymbol,
+              price: pkg.price,
+            })
+          );
+        },
+      });
+    },
+    [t, refreshBalance]
+  );
 
   // Format plan for display
   const formatPlanForDisplay = useCallback(
@@ -200,30 +289,60 @@ const MembershipScreen = () => {
           </View>
         </View>
 
-        {/* GRID VIEW */}
+        {/* COIN PACKAGES GRID */}
+        {coinError && (
+          <GlobalText style={[styles.coinErrorText, { color: colors.status?.error || '#FF5252' }]}>
+            {coinError}
+          </GlobalText>
+        )}
+        {coinPurchaseLoading && (
+          <ActivityIndicator size="small" color={colors.text.primary} style={{ marginBottom: 8 }} />
+        )}
         <View style={styles.coinGrid}>
-          {COIN_PACKS.map((pack, index) => (
-            <LinearGradient
-              key={index}
-              colors={['rgba(72,68,69,0.8)', 'rgba(40,40,40,0.8)']}
-              style={styles.coinBox}
-            >
-              <View style={styles.coinRow}>
-                <CoinIcon width={18} height={18} />
-                <GlobalText style={[styles.coinAmount, { color: colors.text.primary }]}>
-                  {pack.amount}
-                </GlobalText>
-                {pack.bonus && (
-                  <GlobalText style={[styles.coinBonus, { color: colors.text.muted }]}>
-                    {pack.bonus}
+          {coinPackagesLoading ? (
+            <ActivityIndicator
+              size="large"
+              color={colors.text.primary}
+              style={{ flex: 1, marginVertical: 20 }}
+            />
+          ) : coinPackages.length > 0 ? (
+            coinPackages.map((pkg) => (
+              <TouchableOpacity
+                key={pkg.id}
+                activeOpacity={0.7}
+                disabled={coinPurchaseLoading}
+                onPress={() => handleCoinPurchase(pkg)}
+                style={{ width: '48%' }}
+              >
+                <LinearGradient
+                  colors={['rgba(72,68,69,0.8)', 'rgba(40,40,40,0.8)']}
+                  style={[styles.coinBox, coinPurchaseLoading && { opacity: 0.5 }]}
+                >
+                  <View style={styles.coinRow}>
+                    <CoinIcon width={18} height={18} />
+                    <GlobalText style={[styles.coinAmount, { color: colors.text.primary }]}>
+                      {pkg.coins}
+                    </GlobalText>
+                    {(pkg.bonus_coins ?? 0) > 0 && (
+                      <GlobalText style={[styles.coinBonus, { color: colors.text.muted }]}>
+                        +{pkg.bonus_coins}
+                      </GlobalText>
+                    )}
+                  </View>
+                  <GlobalText style={[styles.coinPrice, { color: colors.text.primary }]}>
+                    {pkg.currency === 'INR' ? '₹' : '$'}
+                    {pkg.price}
                   </GlobalText>
-                )}
-              </View>
-              <GlobalText style={[styles.coinPrice, { color: colors.text.primary }]}>
-                {pack.price}
-              </GlobalText>
-            </LinearGradient>
-          ))}
+                </LinearGradient>
+              </TouchableOpacity>
+            ))
+          ) : !coinError ? (
+            <GlobalText
+              style={[styles.tipText, { color: colors.text.muted, textAlign: 'center', flex: 1 }]}
+            >
+              {t('coins.no_packages', { defaultValue: 'No coin packages available' })}
+            </GlobalText>
+          ) : null}
         </View>
 
         {/* ACTIVE SUBSCRIPTION BANNER */}
@@ -292,6 +411,15 @@ const MembershipScreen = () => {
           </View>
         </View>
       </ScrollView>
+
+      {/* Purchase Success Toast */}
+      {toastMessage && (
+        <StyledPurchaseSuccessfulToast
+          opacity={toastOpacity}
+          message={toastMessage}
+          subMessage={toastSubMessage}
+        />
+      )}
     </SafeAreaView>
   );
 };
@@ -402,7 +530,6 @@ const createStyles = (colors: ThemeColors) =>
       rowGap: 12,
     },
     coinBox: {
-      width: '48%',
       height: 85,
       borderRadius: 10,
       paddingHorizontal: 16,
@@ -433,6 +560,11 @@ const createStyles = (colors: ThemeColors) =>
     price: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
     strike: { fontSize: 12, color: '#888', textDecorationLine: 'line-through' },
 
+    coinErrorText: {
+      fontSize: 13,
+      textAlign: 'center',
+      marginBottom: 8,
+    },
     tipsList: { marginTop: 4 },
     tipText: { fontSize: 14, color: '#B0B0B0', lineHeight: 20 },
     membershipBlock: {
