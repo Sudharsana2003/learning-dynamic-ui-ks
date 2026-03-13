@@ -469,12 +469,6 @@ POSTHOG_API_KEY = os.environ.get("POSTHOG_API_KEY", "")
 POSTHOG_HOST = os.environ.get("POSTHOG_HOST", "https://us.i.posthog.com")
 
 MSG_CENTRAL_AUTH_TOKEN = os.environ.get("MSG_CENTRAL_AUTH_TOKEN", "")
-MSG_CENTRAL_CUSTOMER_ID = os.environ.get(
-    "CUSTOMCONNSTR_MSG_CENTRAL_CUSTOMER_ID"
-) or os.environ.get("MSG_CENTRAL_CUSTOMER_ID", "")
-MSG_CENTRAL_PASSWORD = os.environ.get(
-    "CUSTOMCONNSTR_MSG_CENTRAL_PASSWORD"
-) or os.environ.get("MSG_CENTRAL_PASSWORD", "")
 
 # Google Service Account Configuration
 GOOGLE_SERVICE_ACCOUNT_CREDENTIALS_JSON = os.environ.get(
