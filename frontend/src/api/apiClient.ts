@@ -19,13 +19,24 @@ import { ErrorType } from '../types/tokenManager';
 
 /**
  * Classify error type for proper handling
- * Auth errors (401/403) trigger logout
+ * Auth errors (401) trigger logout
+ * 403s are content-level forbidden (show disabled, coming soon) — NOT session errors
  * Network errors trigger retry without logout
  */
 function classifyErrorType(error: AxiosError): ErrorType {
-  // Authentication/Authorization errors
-  if (error.response?.status === 401 || error.response?.status === 403) {
+  // 401 = unauthenticated → trigger token refresh / logout
+  if (error.response?.status === 401) {
     return ErrorType.AUTH_ERROR;
+  }
+
+  // 403: only account deactivation is a true auth error; everything else
+  // (disabled show, coming soon, permission denied) is a content-level error
+  if (error.response?.status === 403) {
+    const data = error.response?.data as any;
+    if (data?.code === 'account_deactivated' || data?.detail?.includes('deactivated')) {
+      return ErrorType.AUTH_ERROR;
+    }
+    return ErrorType.CLIENT_ERROR;
   }
 
   // Network errors (no response from server)

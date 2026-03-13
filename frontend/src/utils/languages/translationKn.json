@@ -719,7 +719,10 @@
     "unknown": "ತಿಳಿದಿಲ್ಲ"
   },
   "entry_screen": {
-    "redirecting": "ಮರುನಿರ್ದೇಶನಗೊಳಿಸಲಾಗುತ್ತಿದೆ…"
+    "redirecting": "ಮರುನಿರ್ದೇಶನಗೊಳಿಸಲಾಗುತ್ತಿದೆ…",
+    "show_unavailable_title": "ಶೋ ಲಭ್ಯವಿಲ್ಲ",
+    "show_unavailable_message": "ಈ ಶೋ ಇನ್ನು ಲಭ್ಯವಿಲ್ಲ. ನಿಮ್ಮನ್ನು ಮುಖ್ಯ ಪರದೆಗೆ ಕರೆದೊಯ್ಯಲಾಗುವುದು.",
+    "go_home": "ಮುಖ್ಯ ಪರದೆಗೆ ಹೋಗಿ"
   },
   "video_loading_screen": {
     "loading_video": "ವೀಡಿಯೊ ಲೋಡ್ ಆಗುತ್ತಿದೆ...",

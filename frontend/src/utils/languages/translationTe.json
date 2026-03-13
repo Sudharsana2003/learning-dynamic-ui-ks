@@ -775,7 +775,10 @@
     "unknown": "తెలియదు"
   },
   "entry_screen": {
-    "redirecting": "దారి మళ్లిస్తోంది…"
+    "redirecting": "దారి మళ్లిస్తోంది…",
+    "show_unavailable_title": "షో అందుబాటులో లేదు",
+    "show_unavailable_message": "ఈ షో ఇకపై అందుబాటులో లేదు. మీరు హోమ్ స్క్రీన్‌కు తీసుకెళ్లబడతారు.",
+    "go_home": "హోమ్‌కు వెళ్ళు"
   },
   "video_loading_screen": {
     "loading_video": "వీడియో లోడ్ అవుతోంది...",

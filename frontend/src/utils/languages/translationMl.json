@@ -750,7 +750,10 @@
     "unknown": "അറിയില്ല"
   },
   "entry_screen": {
-    "redirecting": "റീഡയറക്‌ട് ചെയ്യുന്നു…"
+    "redirecting": "റീഡയറക്‌ട് ചെയ്യുന്നു…",
+    "show_unavailable_title": "ഷോ ലഭ്യമല്ല",
+    "show_unavailable_message": "ഈ ഷോ ഇനി ലഭ്യമല്ല. നിങ്ങളെ ഹോം സ്ക്രീനിലേക്ക് കൊണ്ടുപോകും.",
+    "go_home": "ഹോം സ്ക്രീനിലേക്ക് പോകൂ"
   },
   "video_loading_screen": {
     "loading_video": "വീഡിയോ ലോഡ് ചെയ്യുന്നു...",

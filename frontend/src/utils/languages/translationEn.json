@@ -775,7 +775,10 @@
     "unknown": "Unknown"
   },
   "entry_screen": {
-    "redirecting": "Redirecting…"
+    "redirecting": "Redirecting…",
+    "show_unavailable_title": "Show Unavailable",
+    "show_unavailable_message": "This show is no longer available. You'll be taken to the home screen.",
+    "go_home": "Go to Home"
   },
   "video_loading_screen": {
     "loading_video": "Loading video...",
