@@ -873,5 +873,11 @@
     "heading": "কেনাকাটা সফল!",
     "sub_heading": "আপনার সদস্যপদ এখন সক্রিয়",
     "start_watching": "দেখা শুরু করুন"
+  },
+  "buycoins_membership": {
+    "binge_deal_title": "উইকেন্ড বিঞ্জ ডিল!",
+    "off": "ছাড়",
+    "see_details": "বিস্তারিত দেখুন",
+    "from": "থেকে"
   }
 }

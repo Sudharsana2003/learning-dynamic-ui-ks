@@ -9,6 +9,8 @@ from .models import (
     RevenueCatWebhook,
     SubscriptionPlan,
     UserSubscription,
+    UserWeekendPass,
+    WeekendPassOffer,
 )
 
 
@@ -180,3 +182,79 @@ class RevenueCatWebhookAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         # Allow changing only processing status
         return True
+
+
+@admin.register(WeekendPassOffer)
+class WeekendPassOfferAdmin(admin.ModelAdmin):
+    list_display = [
+        "name",
+        "price",
+        "original_price",
+        "currency",
+        "discount_percentage",
+        "bonus_coins",
+        "is_active",
+        "display_order",
+    ]
+    list_editable = ["is_active", "display_order"]
+    list_filter = ["is_active", "currency", "created_at"]
+    search_fields = ["name", "revenuecat_product_id", "platform_store_id"]
+    ordering = ["display_order", "price"]
+
+    fieldsets = (
+        (
+            "Offer Information",
+            {
+                "fields": (
+                    "name",
+                    "description",
+                    "title_line1",
+                    "title_line2",
+                    "icon",
+                    "price",
+                    "original_price",
+                    "currency",
+                    "discount_percentage",
+                )
+            },
+        ),
+        ("Benefits", {"fields": ("bonus_coins", "unlimited_access", "ad_free")}),
+        (
+            "Store Integration",
+            {"fields": ("revenuecat_product_id", "platform_store_id")},
+        ),
+        (
+            "Availability Window",
+            {
+                "fields": ("availability_start_day", "availability_end_day"),
+                "description": "Configure which days the pass is available for purchase and when it expires.",
+            },
+        ),
+        ("Display Settings", {"fields": ("is_active", "display_order")}),
+        (
+            "Timestamps",
+            {"fields": ("created_at", "updated_at"), "classes": ("collapse",)},
+        ),
+    )
+    readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(UserWeekendPass)
+class UserWeekendPassAdmin(admin.ModelAdmin):
+    list_display = [
+        "user",
+        "offer",
+        "status",
+        "started_at",
+        "expires_at",
+        "coins_credited",
+        "platform",
+    ]
+    list_filter = ["status", "platform", "started_at", "expires_at"]
+    search_fields = [
+        "user__email",
+        "store_transaction_id",
+        "revenuecat_transaction_id",
+    ]
+    readonly_fields = ["created_at", "updated_at"]
+    raw_id_fields = ["user", "offer"]

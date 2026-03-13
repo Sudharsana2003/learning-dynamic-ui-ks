@@ -60,4 +60,19 @@ urlpatterns = [
         views.RestorePurchasesView.as_view(),
         name="restore-purchases",
     ),
+    # ============================================================================
+    # WEEKEND PASS ENDPOINTS
+    # ============================================================================
+    # Get active offer and eligibility
+    path(
+        "weekend-pass/active/",
+        views.WeekendPassActiveView.as_view(),
+        name="weekend-pass-active",
+    ),
+    # Verify weekend pass purchase
+    path(
+        "weekend-pass/verify/",
+        views.WeekendPassVerifyView.as_view(),
+        name="weekend-pass-verify",
+    ),
 ]

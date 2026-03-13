@@ -275,6 +275,22 @@ urlpatterns = [
         views.subscription_management_guidelines,
         name="subscription_management_guidelines",
     ),
+    # Weekend Pass Management
+    path(
+        "weekend-passes/",
+        views.weekend_pass_management,
+        name="weekend_pass_management",
+    ),
+    path(
+        "weekend-passes/<int:offer_id>/toggle-active/",
+        views.weekend_pass_toggle_active,
+        name="weekend_pass_toggle_active",
+    ),
+    path(
+        "weekend-passes/purchases/",
+        views.weekend_pass_purchases,
+        name="weekend_pass_purchases",
+    ),
     path("analytics/", views.analytics_dashboard, name="analytics_dashboard"),
     # Analytics endpoints
     path(

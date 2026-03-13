@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import GiftAndCoin from '../../assets/buyCoins/Gift and Coin.svg';
-import ShiningStars from '../../assets/buyCoins/shining golden-stars.svg';
+import StarIcon from '../../assets/buyCoins/star.svg';
 import ShinningStarIcon from '../../assets/buyCoins/Shinning star.svg';
 import FirstTimeOfferIcon from '../../assets/buyCoins/First time offer icon.svg';
 import StarterPackIcon from '../../assets/buyCoins/Starter pack icon.svg';
@@ -28,6 +28,7 @@ import { ThemeColors } from '../../theme/colors';
 import { useNavigation } from '@react-navigation/native';
 import { SubscriptionService } from '@/services/SubscriptionService';
 import { scaleSize, scaleFontSize } from '../../utils/responsiveUtils';
+import { useWeekendOffer } from '@/hooks/useWeekendOffer';
 
 interface CoinPackageExtended extends CoinPackage {
   name?: string;
@@ -76,6 +77,14 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   const [plans, setPlans] = useState<any[]>([]);
   const [subscriptionStatus, setSubscriptionStatus] = useState<any>(null);
   const [plansLoading, setPlansLoading] = useState(false);
+
+  // Weekend pass
+  const {
+    offer: weekendOffer,
+    eligible: weekendEligible,
+    activePass: weekendActivePass,
+    loading: weekendLoading,
+  } = useWeekendOffer();
 
   const fetchCoinPackages = useCallback(async () => {
     if (devPackages) {
@@ -198,6 +207,111 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
               <CoinIcon width={16} height={16} />
               <Text style={styles.episodeValue}>{String(userBalance).padStart(2, '0')}</Text>
             </View>
+
+            {/* Weekend Pass Section */}
+            {!weekendLoading && (weekendEligible || weekendActivePass) && (
+              <TouchableOpacity
+                onPress={() => {
+                  onClose();
+                  navigation.navigate('WeekendPassScreen');
+                }}
+                activeOpacity={0.8}
+                style={{ marginBottom: 16 }}
+              >
+                <View style={{ position: 'relative' }}>
+                  {!weekendActivePass && weekendOffer && weekendOffer.discount_percentage > 0 && (
+                    <LinearGradient
+                      colors={['#FBDB8D', '#DE942E']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.weekendPassBadge}
+                    >
+                      <Text style={styles.weekendPassBadgeText}>
+                        {weekendOffer.discount_percentage}%{' '}
+                        {t('buycoins_membership.off', { defaultValue: 'OFF' })}
+                      </Text>
+                    </LinearGradient>
+                  )}
+                  {weekendActivePass ? (
+                    <View style={styles.weekendPassCard}>
+                      <LinearGradient
+                        colors={['rgba(46, 125, 50, 0.4)', 'rgba(27, 94, 32, 0.4)']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.weekendPassCardInner}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.weekendPassTitle}>
+                            {t('weekend_pass.active_title', {
+                              defaultValue: `${weekendOffer?.name ?? 'Weekend Pass'} Active`,
+                              name: weekendOffer?.name ?? 'Weekend Pass',
+                            })}
+                          </Text>
+                          <Text style={styles.weekendPassDesc}>
+                            {t('weekend_pass.active_desc', {
+                              defaultValue: `Unlimited access until ${weekendOffer ? t(`weekend_pass.day_${weekendOffer.availability_end_day}`) : t('weekend_pass.day_6')}`,
+                              endDay: weekendOffer
+                                ? t(`weekend_pass.day_${weekendOffer.availability_end_day}`)
+                                : t('weekend_pass.day_6'),
+                            })}
+                          </Text>
+                        </View>
+                      </LinearGradient>
+                    </View>
+                  ) : (
+                    <View style={styles.weekendPassShadowRing}>
+                      <View style={styles.weekendPassCardOfferWrapper}>
+                        <LinearGradient
+                          colors={['#1C0810', '#6E1525']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={styles.weekendPassCardInner}
+                        >
+                          <View style={{ backgroundColor: 'transparent' }}>
+                            <StarIcon width={48} height={48} />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.weekendPassTitle}>
+                              {weekendOffer?.name ||
+                                t('buycoins_membership.binge_deal_title', {
+                                  defaultValue: 'Weekend Binge Deal!',
+                                })}
+                            </Text>
+                            {weekendOffer ? (
+                              <>
+                                <View style={styles.weekendPassDayRow}>
+                                  <Text
+                                    style={[styles.weekendPassDesc, { flex: 1 }]}
+                                    numberOfLines={1}
+                                  >
+                                    {t(`weekend_pass.day_${weekendOffer.availability_start_day}`)} –{' '}
+                                    {t(`weekend_pass.day_${weekendOffer.availability_end_day}`)}
+                                  </Text>
+                                  <Text style={styles.weekendPassSeeDetails}>
+                                    {t('buycoins_membership.see_details', {
+                                      defaultValue: 'See Details',
+                                    })}
+                                  </Text>
+                                </View>
+                                <Text style={styles.weekendPassDesc}>
+                                  {`${t('buycoins_membership.from', { defaultValue: 'From' })} ${weekendOffer.currency === 'INR' ? '₹' : '$'}${weekendOffer.price}`}
+                                </Text>
+                              </>
+                            ) : (
+                              <Text style={styles.weekendPassDesc}>
+                                {t('weekend_pass.generic_desc', {
+                                  defaultValue: 'Unlimited weekend access',
+                                })}
+                              </Text>
+                            )}
+                          </View>
+                        </LinearGradient>
+                      </View>
+                    </View>
+                  )}
+                </View>
+              </TouchableOpacity>
+            )}
 
             {loading ? (
               <ActivityIndicator
@@ -407,7 +521,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
               <Text style={styles.bannerHint}>{t('buy_coins_modal.welcome_hint')}</Text>
             </View>
             <View style={styles.shiningStarsContainer}>
-              <ShiningStars width={44} height={44} />
+              <StarIcon width={44} height={44} />
             </View>
           </View>
 
@@ -624,7 +738,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       right: 0,
     },
     bannerTitle: {
-      color: '#F9C31F',
+      color: '#FBD785',
       fontWeight: '500',
       fontSize: scaleFontSize(13),
       lineHeight: scaleFontSize(18),
@@ -764,6 +878,69 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       fontWeight: '400',
       lineHeight: scaleFontSize(16),
       color: colors.text.muted,
+    },
+
+    // Weekend Pass card (active/green state — gradient is the outer card)
+    weekendPassCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderRadius: scaleSize(8),
+      paddingVertical: scaleSize(8),
+      paddingHorizontal: scaleSize(24),
+      gap: scaleSize(16),
+    },
+    weekendPassShadowRing: {},
+    // Weekend Pass offer state — border + clip wrapper
+    weekendPassCardOfferWrapper: {
+      borderRadius: scaleSize(8),
+      borderWidth: scaleSize(2),
+      borderColor: '#CF2E4E',
+      overflow: 'hidden',
+    },
+    // Inner gradient
+    weekendPassCardInner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: scaleSize(8),
+      paddingHorizontal: scaleSize(24),
+      gap: scaleSize(16),
+    },
+    weekendPassTitle: {
+      fontSize: scaleFontSize(16),
+      fontWeight: '700',
+      color: '#FBD785',
+    },
+    weekendPassDesc: {
+      fontSize: scaleFontSize(14),
+      fontWeight: '400',
+      color: '#FFFFFF',
+      marginTop: scaleSize(4),
+    },
+    weekendPassDayRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: scaleSize(4),
+    },
+    weekendPassSeeDetails: {
+      fontSize: scaleFontSize(14),
+      fontWeight: '400',
+      color: '#FBDB8D',
+      textDecorationLine: 'underline',
+    },
+    weekendPassBadge: {
+      position: 'absolute',
+      top: scaleSize(-10),
+      right: scaleSize(12),
+      borderRadius: 9999,
+      paddingVertical: scaleSize(4),
+      paddingHorizontal: scaleSize(10),
+      zIndex: 1,
+    },
+    weekendPassBadgeText: {
+      fontSize: scaleFontSize(10),
+      fontWeight: '500',
+      color: '#212121',
     },
 
     // ── Existing user view styles ─────────────────────────────────────────────

@@ -743,5 +743,11 @@
     "heading": "Purchase Successful!",
     "sub_heading": "Your membership is now active",
     "start_watching": "Start Watching"
+  },
+  "buycoins_membership": {
+    "binge_deal_title": "Weekend Binge Deal!",
+    "off": "OFF",
+    "see_details": "See Details",
+    "from": "From"
   }
 }

@@ -44,6 +44,7 @@ class FeatureFlagService {
             'enable_coin_system',
             'enable_screenshot_protection',
             'enable_screenrecord_protection',
+            'enable_weekend_pass',
           ],
         },
       });
@@ -68,6 +69,11 @@ class FeatureFlagService {
           scope: 'global',
           allow_posthog_override: true,
         },
+        enable_weekend_pass: {
+          enabled: false,
+          scope: 'global',
+          allow_posthog_override: false,
+        },
       };
     }
   }
@@ -85,6 +91,11 @@ class FeatureFlagService {
   async isScreenrecordProtectionEnabled(): Promise<boolean> {
     const flags = await this.getFlags();
     return flags.enable_screenrecord_protection?.enabled ?? true;
+  }
+
+  async isWeekendPassEnabled(): Promise<boolean> {
+    const flags = await this.getFlags();
+    return flags.enable_weekend_pass?.enabled ?? false;
   }
 
   async refreshFlags(): Promise<void> {

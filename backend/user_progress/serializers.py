@@ -76,6 +76,8 @@ class EpisodeAccessStatusSerializer(serializers.Serializer):
     already_unlocked = serializers.BooleanField()
     unlock_method = serializers.CharField(required=False)
     unlocked_at = serializers.DateTimeField(required=False)
+    has_weekend_pass = serializers.BooleanField(required=False, default=False)
+    weekend_pass_expires_at = serializers.CharField(required=False, allow_null=True)
 
 
 class ReservationSerializer(serializers.ModelSerializer):
@@ -195,6 +197,10 @@ class EpisodePlaybackSerializer(serializers.Serializer):
     # Subscription information
     has_subscription = serializers.BooleanField(required=False, default=False)
     subscription_plan = serializers.CharField(required=False, allow_null=True)
+
+    # Weekend pass information
+    has_weekend_pass = serializers.BooleanField(required=False, default=False)
+    weekend_pass_expires_at = serializers.CharField(required=False, allow_null=True)
 
 
 class VideoAccessRequestSerializer(serializers.Serializer):

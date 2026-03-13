@@ -172,6 +172,31 @@ class EpisodeUnlockViewSet(viewsets.ReadOnlyModelViewSet):
                 serializer = EpisodeAccessStatusSerializer(data)
                 return Response(serializer.data)
 
+            # Check for active weekend pass (feature-flag gated)
+            from core.feature_flags import is_feature_enabled
+
+            if is_feature_enabled("enable_weekend_pass"):
+                from payment_integration.services import WeekendPassService
+
+                active_weekend_pass = WeekendPassService().get_active_weekend_pass(
+                    request.user
+                )
+                if active_weekend_pass:
+                    data = {
+                        "episode_id": episode.id,
+                        "has_access": True,
+                        "access_reason": "Weekend pass active",
+                        "coin_cost": episode.coin_cost or 0,
+                        "user_balance": 0,
+                        "can_afford": True,
+                        "already_unlocked": False,
+                        "has_subscription": False,
+                        "has_weekend_pass": True,
+                        "weekend_pass_expires_at": active_weekend_pass.expires_at.isoformat(),
+                    }
+                    serializer = EpisodeAccessStatusSerializer(data)
+                    return Response(serializer.data)
+
             # Check if already unlocked with valid unlock
             existing_unlock = UserEpisodeUnlock.objects.filter(
                 user=request.user, episode=episode
@@ -1167,6 +1192,9 @@ class EpisodePlaybackView(APIView):
                 # Subscription information
                 "has_subscription": access_check.get("has_subscription", False),
                 "subscription_plan": access_check.get("subscription_plan"),
+                # Weekend pass information
+                "has_weekend_pass": access_check.get("has_weekend_pass", False),
+                "weekend_pass_expires_at": access_check.get("weekend_pass_expires_at"),
             }
 
             serializer = EpisodePlaybackSerializer(playback_data)

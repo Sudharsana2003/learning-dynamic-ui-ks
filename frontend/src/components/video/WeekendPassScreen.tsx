@@ -1,5 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, StatusBar } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  Image,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+  StatusBar,
+  ActivityIndicator,
+  Alert,
+  Platform,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import MaskedView from '@react-native-masked-view/masked-view';
@@ -8,6 +19,10 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { ThemeColors } from '@/theme/colors';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
+import { useWeekendOffer } from '@/hooks/useWeekendOffer';
+import { PurchaseService, CoinPackage } from '@/services/PurchaseService';
+import { verifyWeekendPassPurchase } from '@/api/payment';
+import { useUserBalance } from '@/contexts/UserBalanceContext';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const CrownIcon = require('@assets/weekendOffer/Crown Icon.svg').default;
@@ -22,30 +37,147 @@ const CoinIcon = require('@assets/weekendOffer/Outline Coin Icon.svg').default;
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const AdFreeIcon = require('@assets/weekendOffer/Ad free icon.svg').default;
 
-const INITIAL_SECONDS = 23 * 3600 + 59 * 60 + 59;
-
 const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Calculate seconds until end of the offer's availability end day (23:59:59 local time).
+ *  @param endDay 0=Mon..6=Sun (Python weekday). Defaults to 6 (Sunday). */
+const getSecondsUntilEndDay = (endDay: number = 6): number => {
+  const now = new Date();
+  // JS getDay(): 0=Sun..6=Sat → convert to Python weekday: 0=Mon..6=Sun
+  const jsDay = now.getDay();
+  const currentDay = jsDay === 0 ? 6 : jsDay - 1;
+  let daysUntilEnd = endDay - currentDay;
+  if (daysUntilEnd < 0) daysUntilEnd += 7;
+  const endDate = new Date(now);
+  endDate.setDate(now.getDate() + daysUntilEnd);
+  endDate.setHours(23, 59, 59, 0);
+  return Math.max(0, Math.floor((endDate.getTime() - now.getTime()) / 1000));
+};
+
+/** Calculate seconds from an ISO expiry string */
+const getSecondsFromExpiry = (expiresAt: string): number => {
+  const expiry = new Date(expiresAt).getTime();
+  return Math.max(0, Math.floor((expiry - Date.now()) / 1000));
+};
+
+const getCurrencySymbol = (currency: string): string => {
+  switch (currency) {
+    case 'INR':
+      return '\u20B9';
+    case 'USD':
+      return '$';
+    default:
+      return currency;
+  }
+};
 
 const WeekendPassScreen: React.FC = () => {
   const navigation = useNavigation();
-  const onBack = () => navigation.goBack();
-  const onActivate = () => navigation.goBack();
   const { colors, isDark } = useTheme();
   const { t } = useTranslation();
+  const { offer, eligible, alreadyPurchased, loading, activePass } = useWeekendOffer();
+  const { refreshBalance } = useUserBalance();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
-  const [secondsLeft, setSecondsLeft] = useState(INITIAL_SECONDS);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [purchasing, setPurchasing] = useState(false);
+  const [purchaseError, setPurchaseError] = useState<string | null>(null);
 
+  // Initialize timer from active pass expiry or calculate end from offer's availability_end_day
   useEffect(() => {
+    if (activePass?.expires_at) {
+      setSecondsLeft(getSecondsFromExpiry(activePass.expires_at));
+    } else {
+      setSecondsLeft(getSecondsUntilEndDay(offer?.availability_end_day ?? 6));
+    }
+  }, [activePass, offer]);
+
+  // Countdown tick
+  useEffect(() => {
+    if (secondsLeft <= 0) return;
     const timer = setInterval(() => {
       setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [secondsLeft > 0]);
 
   const hours = Math.floor(secondsLeft / 3600);
   const minutes = Math.floor((secondsLeft % 3600) / 60);
   const seconds = secondsLeft % 60;
+
+  const handleActivate = useCallback(async () => {
+    if (!offer || purchasing) return;
+    setPurchaseError(null);
+
+    // Build CoinPackage-compatible object for PurchaseService
+    const weekendPackage: CoinPackage = {
+      id: offer.id,
+      coins: 0,
+      bonus_coins: offer.bonus_coins,
+      price: offer.price,
+      currency: offer.currency,
+      platform_store_id: offer.platform_store_id,
+    };
+
+    const result = await PurchaseService.purchaseCoinPackage(weekendPackage, {
+      onLoading: setPurchasing,
+      onError: (error) => {
+        setPurchaseError(error);
+        // Don't show alert for cancellation
+        if (!error.includes('cancelled')) {
+          Alert.alert(t('weekend_pass.purchase_error'), error);
+        }
+      },
+      onSuccess: async () => {
+        // Refresh coin balance if bonus coins were credited
+        if (offer.bonus_coins > 0) {
+          try {
+            await refreshBalance();
+          } catch {
+            // Balance refresh is best-effort
+          }
+        }
+        Alert.alert(t('weekend_pass.success_message'));
+        navigation.goBack();
+      },
+    });
+
+    // If PurchaseService succeeded but we want to also verify as weekend pass
+    // (webhook handles the actual pass activation, verify is idempotent)
+    if (result.success) {
+      try {
+        await verifyWeekendPassPurchase({
+          platform_store_id: offer.platform_store_id,
+          store_transaction_id: '', // Already handled by PurchaseService verify
+          platform: Platform.OS,
+        });
+      } catch {
+        // Verify is best-effort — webhook will handle it
+      }
+    }
+  }, [offer, purchasing, navigation, t, refreshBalance]);
+
+  const onBack = () => navigation.goBack();
+
+  // Currency and price display from API data
+  const currencySymbol = offer ? getCurrencySymbol(offer.currency) : '\u20B9';
+  const displayPrice = offer ? `${currencySymbol}${parseFloat(offer.price).toFixed(0)}` : '';
+  const displayOriginalPrice = offer
+    ? `${currencySymbol}${parseFloat(offer.original_price).toFixed(0)}`
+    : '';
+  const displayDiscount =
+    offer && offer.discount_percentage > 0 ? `${offer.discount_percentage}% OFF` : '';
+  const displayBonusCoins = offer ? offer.bonus_coins : 0;
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#CF2E4E" />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
@@ -64,30 +196,43 @@ const WeekendPassScreen: React.FC = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Crown icon */}
+        {/* Hero icon — remote URL from backend, local SVG fallback */}
         <View style={styles.crownContainer}>
-          <CrownIcon width={75} height={75} />
+          {offer?.icon_url ? (
+            <Image source={{ uri: offer.icon_url }} style={styles.heroIcon} />
+          ) : (
+            <CrownIcon width={75} height={75} />
+          )}
         </View>
 
-        {/* Hero title */}
-        <Text style={styles.titleWhite}>{t('weekend_pass.title_line1')}</Text>
-        <MaskedView
-          maskElement={<Text style={styles.titleGold}>{t('weekend_pass.title_line2')}</Text>}
-        >
-          <LinearGradient
-            colors={['#F9D684', '#F9E6A9']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-          >
-            <Text style={[styles.titleGold, { opacity: 0 }]}>{t('weekend_pass.title_line2')}</Text>
-          </LinearGradient>
-        </MaskedView>
+        {/* Hero title — backend values with i18n fallback */}
+        <Text style={styles.titleWhite}>{offer?.title_line1 || t('weekend_pass.title_line1')}</Text>
+        {(() => {
+          const line2 = offer?.title_line2 || t('weekend_pass.title_line2');
+          return (
+            <MaskedView maskElement={<Text style={styles.titleGold}>{line2}</Text>}>
+              <LinearGradient
+                colors={['#F9D684', '#F9E6A9']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+              >
+                <Text style={[styles.titleGold, { opacity: 0 }]}>{line2}</Text>
+              </LinearGradient>
+            </MaskedView>
+          );
+        })()}
 
         {/* Subtitle */}
         <Text style={styles.subtitle}>
-          {t('weekend_pass.subtitle_prefix')}
-          <Text style={styles.subtitleBold}>{t('weekend_pass.subtitle_bonus')}</Text>
-          {t('weekend_pass.subtitle_suffix')}
+          {displayBonusCoins > 0
+            ? t('weekend_pass.subtitle_with_bonus', {
+                defaultValue: `Get ${displayBonusCoins} bonus coins with unlimited access`,
+                bonusCoins: displayBonusCoins,
+              })
+            : offer?.description ||
+              t('weekend_pass.subtitle_no_bonus', {
+                defaultValue: 'Unlimited access all weekend',
+              })}
         </Text>
 
         {/* Countdown timer card */}
@@ -125,55 +270,71 @@ const WeekendPassScreen: React.FC = () => {
             <View style={styles.passCardContent}>
               {/* Card title row */}
               <View style={styles.cardTitleRow}>
-                <Text style={styles.cardTitle}>{t('weekend_pass.card_title')}</Text>
+                <Text style={styles.cardTitle}>{offer?.name ?? t('weekend_pass.card_title')}</Text>
                 <GoldenCrown width={32} height={32} />
               </View>
 
-              {/* Price */}
-              <Text style={styles.price}>₹199</Text>
+              {/* Price — from API */}
+              <Text style={styles.price}>{displayPrice}</Text>
 
               {/* Description */}
-              <Text style={styles.cardDesc}>{t('weekend_pass.card_desc')}</Text>
+              {offer?.description || t('weekend_pass.card_desc') ? (
+                <Text style={styles.cardDesc}>
+                  {offer?.description || t('weekend_pass.card_desc')}
+                </Text>
+              ) : null}
 
               {/* Validity */}
               <Text style={styles.validity}>
                 {t('weekend_pass.validity_label')}{' '}
-                <Text style={styles.validityDays}>{t('weekend_pass.validity_days')}</Text>
+                <Text style={styles.validityDays}>
+                  {offer
+                    ? `${t(`weekend_pass.day_${offer.availability_start_day}`)} – ${t(`weekend_pass.day_${offer.availability_end_day}`)}`
+                    : t('weekend_pass.validity_days')}
+                </Text>
               </Text>
 
-              {/* Discount row */}
-              <View style={styles.discountRow}>
-                <Text style={styles.strikePrice}>₹499</Text>
-                <View style={styles.discountBadge}>
-                  <Text style={styles.discountText}>{t('weekend_pass.discount')}</Text>
+              {/* Discount row — from API */}
+              {displayDiscount ? (
+                <View style={styles.discountRow}>
+                  <Text style={styles.strikePrice}>{displayOriginalPrice}</Text>
+                  <View style={styles.discountBadge}>
+                    <Text style={styles.discountText}>{displayDiscount}</Text>
+                  </View>
                 </View>
-              </View>
+              ) : null}
 
-              {/* Feature list */}
+              {/* Feature list — driven by offer flags */}
               <View style={styles.featureList}>
-                <FeatureRow
-                  styles={styles}
-                  icon={<FilmIcon width={22} height={22} />}
-                  label={t('weekend_pass.feature_series')}
-                />
-                <FeatureRow
-                  styles={styles}
-                  icon={<CoinIcon width={22} height={22} />}
-                  label={
-                    <Text style={styles.featureLabel}>
-                      {t('weekend_pass.feature_coins_prefix')}
-                      <Text style={styles.bonusHighlight}>
-                        {t('weekend_pass.feature_coins_bonus')}
+                {offer?.unlimited_access && (
+                  <FeatureRow
+                    styles={styles}
+                    icon={<FilmIcon width={22} height={22} />}
+                    label={t('weekend_pass.feature_series')}
+                  />
+                )}
+                {displayBonusCoins > 0 && (
+                  <FeatureRow
+                    styles={styles}
+                    icon={<CoinIcon width={22} height={22} />}
+                    label={
+                      <Text style={styles.featureLabel}>
+                        {t('weekend_pass.feature_coins_prefix')}
+                        <Text style={styles.bonusHighlight}>
+                          {displayBonusCoins} {t('weekend_pass.feature_coins_bonus')}
+                        </Text>
+                        {t('weekend_pass.feature_coins_suffix')}
                       </Text>
-                      {t('weekend_pass.feature_coins_suffix')}
-                    </Text>
-                  }
-                />
-                <FeatureRow
-                  styles={styles}
-                  icon={<AdFreeIcon width={22} height={22} />}
-                  label={t('weekend_pass.feature_adfree')}
-                />
+                    }
+                  />
+                )}
+                {offer?.ad_free && (
+                  <FeatureRow
+                    styles={styles}
+                    icon={<AdFreeIcon width={22} height={22} />}
+                    label={t('weekend_pass.feature_adfree')}
+                  />
+                )}
               </View>
 
               {/* Popular dramas tag */}
@@ -191,10 +352,35 @@ const WeekendPassScreen: React.FC = () => {
 
       {/* Sticky CTA */}
       <View style={styles.bottomSection}>
-        <TouchableOpacity style={styles.ctaButton} onPress={onActivate} activeOpacity={0.85}>
-          <Text style={styles.ctaText}>{t('weekend_pass.cta')}</Text>
+        {purchaseError && <Text style={styles.errorText}>{purchaseError}</Text>}
+        <TouchableOpacity
+          style={[styles.ctaButton, (purchasing || alreadyPurchased) && styles.ctaButtonDisabled]}
+          onPress={handleActivate}
+          activeOpacity={0.85}
+          disabled={purchasing || alreadyPurchased || !eligible}
+        >
+          {purchasing ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.ctaText}>
+              {alreadyPurchased
+                ? t('weekend_pass.already_active', 'Already Active')
+                : displayPrice
+                  ? t('weekend_pass.cta_with_price', {
+                      defaultValue: `Activate for ${displayPrice}`,
+                      price: displayPrice,
+                    })
+                  : t('weekend_pass.cta')}
+            </Text>
+          )}
         </TouchableOpacity>
-        <Text style={styles.disclaimer}>{t('weekend_pass.disclaimer')}</Text>
+        <Text style={styles.disclaimer}>
+          {t('weekend_pass.disclaimer', {
+            endDay: offer
+              ? t(`weekend_pass.day_${offer.availability_end_day}`)
+              : t('weekend_pass.day_6'),
+          })}
+        </Text>
       </View>
     </SafeAreaView>
   );
@@ -220,6 +406,12 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       backgroundColor: colors.background.primary,
     },
 
+    loadingContainer: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
     // Back button
     backButton: {
       paddingHorizontal: 16,
@@ -239,6 +431,10 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     // Crown
     crownContainer: {
       marginBottom: 16,
+    },
+    heroIcon: {
+      width: 75,
+      height: 75,
     },
 
     // Hero text
@@ -479,11 +675,21 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       justifyContent: 'center',
       marginBottom: 10,
     },
+    ctaButtonDisabled: {
+      opacity: 0.6,
+    },
     ctaText: {
       color: '#FFFFFF',
       fontSize: 16,
       fontFamily: 'Roboto_700Bold',
       letterSpacing: 0.3,
+    },
+    errorText: {
+      color: '#CF2E4E',
+      fontSize: 13,
+      fontFamily: 'Roboto_400Regular',
+      textAlign: 'center',
+      marginBottom: 8,
     },
     disclaimer: {
       color: colors.text.muted,

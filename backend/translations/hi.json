@@ -873,5 +873,11 @@
     "heading": "खरीद सफल!",
     "sub_heading": "आपकी सदस्यता अब सक्रिय है",
     "start_watching": "देखना शुरू करें"
+  },
+  "buycoins_membership": {
+    "binge_deal_title": "वीकेंड बिंज डील!",
+    "off": "छूट",
+    "see_details": "विवरण देखें",
+    "from": "से"
   }
 }

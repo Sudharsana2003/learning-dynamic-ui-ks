@@ -643,5 +643,11 @@
     "heading": "ಖರೀದಿ ಯಶಸ್ವಿಯಾಗಿದೆ!",
     "sub_heading": "ನಿಮ್ಮ ಸದಸ್ಯತ್ವ ಈಗ ಸಕ್ರಿಯವಾಗಿದೆ",
     "start_watching": "ವೀಕ್ಷಿಸಲು ಪ್ರಾರಂಭಿಸಿ"
+  },
+  "buycoins_membership": {
+    "binge_deal_title": "ವೀಕೆಂಡ್ ಬಿಂಜ್ ಡೀಲ್!",
+    "off": "ರಿಯಾಯಿತಿ",
+    "see_details": "ವಿವರ ನೋಡಿ",
+    "from": "ಇಂದ"
   }
 }

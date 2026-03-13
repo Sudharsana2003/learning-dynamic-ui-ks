@@ -74,3 +74,63 @@ export interface RestorePurchasesResponse {
     purchase_date: string;
   }>;
 }
+
+// ============================================================================
+// WEEKEND PASS TYPES
+// ============================================================================
+
+/**
+ * Weekend pass offer from API.
+ * Admin-configurable, recurs every weekend.
+ */
+export interface WeekendPassOffer {
+  id: number;
+  name: string;
+  description: string;
+  title_line1: string;
+  title_line2: string;
+  icon_url: string;
+  price: string;
+  original_price: string;
+  currency: string;
+  discount_percentage: number;
+  bonus_coins: number;
+  unlimited_access: boolean;
+  ad_free: boolean;
+  platform_store_id: string;
+  is_active: boolean;
+  availability_start_day: number;
+  availability_end_day: number;
+  availability_start_day_name: string;
+  availability_end_day_name: string;
+}
+
+/**
+ * Response from GET /payments/weekend-pass/active/
+ */
+export interface WeekendPassActiveResponse {
+  feature_enabled: boolean;
+  offer: WeekendPassOffer | null;
+  eligible: boolean;
+  already_purchased: boolean;
+  has_subscription: boolean;
+  in_availability_window: boolean;
+  active_pass?: {
+    id: number;
+    expires_at: string;
+    coins_credited: number;
+    offer_name: string | null;
+  };
+}
+
+/**
+ * Response from POST /payments/weekend-pass/verify/
+ */
+export interface WeekendPassVerifyResponse {
+  success: boolean;
+  weekend_pass_id?: number;
+  expires_at?: string;
+  coins_credited?: number;
+  already_completed?: boolean;
+  error?: string;
+}

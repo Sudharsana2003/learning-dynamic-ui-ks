@@ -8092,3 +8092,221 @@ def coin_management_guidelines(request):
         "page_title": "Coin Package Setup Guidelines",
     }
     return render(request, "admin_dashboard/coin_management_guidelines.html", context)
+
+
+# ============================================================
+# WEEKEND PASS MANAGEMENT VIEWS
+# ============================================================
+
+
+@login_required
+@requires_revenue_reader
+def weekend_pass_management(request):
+    """Weekend pass offer management - Revenue Reader+ access"""
+    from django.conf import settings
+
+    from payment_integration.models import UserWeekendPass, WeekendPassOffer
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create_offer":
+            if not (
+                request.user.is_superuser
+                or check_role_permission(request.user, "revenue", "create")
+            ):
+                messages.error(
+                    request,
+                    "You do not have permission to create weekend pass offers.",
+                )
+                return redirect("admin_dashboard:weekend_pass_management")
+
+            try:
+                # Build translation kwargs
+                trans_kwargs = {}
+                for lang_code, _lang_name in settings.LANGUAGES:
+                    if lang_code == "en":
+                        continue
+                    for field in ("name", "description", "title_line1", "title_line2"):
+                        val = request.POST.get(f"{field}_{lang_code}", "").strip()
+                        trans_kwargs[f"{field}_{lang_code}"] = val or None
+
+                offer = WeekendPassOffer.objects.create(
+                    name=request.POST.get("name"),
+                    description=request.POST.get("description", ""),
+                    title_line1=request.POST.get("title_line1", ""),
+                    title_line2=request.POST.get("title_line2", ""),
+                    icon=request.FILES.get("icon"),
+                    **trans_kwargs,
+                    price=float(request.POST.get("price")),
+                    original_price=float(request.POST.get("original_price")),
+                    currency=request.POST.get("currency", "INR"),
+                    discount_percentage=int(request.POST.get("discount_percentage", 0)),
+                    bonus_coins=int(request.POST.get("bonus_coins", 0)),
+                    unlimited_access=bool(request.POST.get("unlimited_access")),
+                    ad_free=bool(request.POST.get("ad_free")),
+                    revenuecat_product_id=request.POST.get("revenuecat_product_id")
+                    or None,
+                    platform_store_id=request.POST.get("platform_store_id", ""),
+                    availability_start_day=int(
+                        request.POST.get("availability_start_day", 4)
+                    ),
+                    availability_end_day=int(
+                        request.POST.get("availability_end_day", 6)
+                    ),
+                    display_order=int(request.POST.get("display_order", 0)),
+                    is_active=bool(request.POST.get("is_active")),
+                )
+                messages.success(
+                    request,
+                    f'Weekend pass offer "{offer.name}" created successfully!',
+                )
+            except Exception as e:
+                messages.error(request, f"Error creating offer: {str(e)}")
+
+        elif action == "update_offer":
+            if not (
+                request.user.is_superuser
+                or check_role_permission(request.user, "revenue", "update")
+            ):
+                messages.error(
+                    request,
+                    "You do not have permission to update weekend pass offers.",
+                )
+                return redirect("admin_dashboard:weekend_pass_management")
+
+            try:
+                offer_id = request.POST.get("offer_id")
+                offer = WeekendPassOffer.objects.get(id=offer_id)
+
+                offer.name = request.POST.get("name")
+                offer.description = request.POST.get("description", "")
+                offer.title_line1 = request.POST.get("title_line1", "")
+                offer.title_line2 = request.POST.get("title_line2", "")
+                # Save per-language translations
+                for lang_code, _lang_name in settings.LANGUAGES:
+                    if lang_code == "en":
+                        continue
+                    for field in ("name", "description", "title_line1", "title_line2"):
+                        val = request.POST.get(f"{field}_{lang_code}", "").strip()
+                        setattr(offer, f"{field}_{lang_code}", val or None)
+                icon_file = request.FILES.get("icon")
+                if icon_file:
+                    offer.icon = icon_file
+                offer.price = float(request.POST.get("price"))
+                offer.original_price = float(request.POST.get("original_price"))
+                offer.currency = request.POST.get("currency", "INR")
+                offer.discount_percentage = int(
+                    request.POST.get("discount_percentage", 0)
+                )
+                offer.bonus_coins = int(request.POST.get("bonus_coins", 0))
+                offer.unlimited_access = bool(request.POST.get("unlimited_access"))
+                offer.ad_free = bool(request.POST.get("ad_free"))
+                offer.revenuecat_product_id = (
+                    request.POST.get("revenuecat_product_id") or None
+                )
+                offer.platform_store_id = request.POST.get("platform_store_id", "")
+                offer.availability_start_day = int(
+                    request.POST.get("availability_start_day", 4)
+                )
+                offer.availability_end_day = int(
+                    request.POST.get("availability_end_day", 6)
+                )
+                offer.display_order = int(request.POST.get("display_order", 0))
+                offer.is_active = bool(request.POST.get("is_active"))
+                offer.save()
+
+                messages.success(
+                    request,
+                    f'Weekend pass offer "{offer.name}" updated successfully!',
+                )
+            except WeekendPassOffer.DoesNotExist:
+                messages.error(request, "Offer not found.")
+            except Exception as e:
+                messages.error(request, f"Error updating offer: {str(e)}")
+
+        return redirect("admin_dashboard:weekend_pass_management")
+
+    # GET - list offers with purchase stats
+    offers = WeekendPassOffer.objects.all().order_by("display_order")
+    active_offers_count = offers.filter(is_active=True).count()
+
+    # Purchase stats
+    total_purchases = UserWeekendPass.objects.filter(status="active").count()
+    total_all_purchases = UserWeekendPass.objects.count()
+
+    for offer in offers:
+        offer.purchase_count = UserWeekendPass.objects.filter(
+            offer=offer, status="active"
+        ).count()
+        offer.total_purchases = UserWeekendPass.objects.filter(offer=offer).count()
+
+    # Check feature flag status
+    from core.feature_flags import is_feature_enabled
+
+    feature_enabled = is_feature_enabled("enable_weekend_pass")
+
+    context = {
+        "offers": offers,
+        "active_offers_count": active_offers_count,
+        "total_purchases": total_purchases,
+        "total_all_purchases": total_all_purchases,
+        "feature_enabled": feature_enabled,
+        "languages": settings.LANGUAGES,
+    }
+
+    return render(request, "admin_dashboard/weekend_pass_management.html", context)
+
+
+@login_required
+@requires_revenue_reader
+def weekend_pass_toggle_active(request, offer_id):
+    """Toggle weekend pass offer active status"""
+    if request.method == "POST":
+        from payment_integration.models import WeekendPassOffer
+
+        if not (
+            request.user.is_superuser
+            or check_role_permission(request.user, "revenue", "update")
+        ):
+            messages.error(request, "You do not have permission to update offers.")
+            return redirect("admin_dashboard:weekend_pass_management")
+
+        offer = get_object_or_404(WeekendPassOffer, id=offer_id)
+        offer.is_active = not offer.is_active
+        offer.save()
+
+        status_text = "enabled" if offer.is_active else "disabled"
+        messages.success(request, f'Offer "{offer.name}" {status_text}.')
+
+    return redirect("admin_dashboard:weekend_pass_management")
+
+
+@login_required
+@requires_revenue_reader
+def weekend_pass_purchases(request):
+    """View weekend pass purchase history"""
+    from payment_integration.models import UserWeekendPass
+
+    passes = (
+        UserWeekendPass.objects.all()
+        .select_related("user", "offer")
+        .order_by("-created_at")
+    )
+
+    # Filter by status
+    status_filter = request.GET.get("status")
+    if status_filter:
+        passes = passes.filter(status=status_filter)
+
+    paginator = Paginator(passes, 25)
+    page_number = request.GET.get("page")
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        "page_obj": page_obj,
+        "status_filter": status_filter,
+        "total_count": passes.count(),
+    }
+
+    return render(request, "admin_dashboard/weekend_pass_purchases.html", context)

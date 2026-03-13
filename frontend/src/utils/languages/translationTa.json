@@ -840,7 +840,7 @@
     "title_line1": "உங்கள் இறுதியான",
     "title_line2": "வார இறுதி பிஞ்ச்!",
     "subtitle_prefix": "உட்பட ",
-    "subtitle_bonus": "500 போனஸ் நாணயங்கள்",
+    "subtitle_bonus": "{{bonusCoins}} போனஸ் நாணயங்கள்",
     "subtitle_suffix": ", உங்கள் பிடித்த தொடரில் செலவழிக்க.",
     "offer_expires": "சலுகை காலாவதியாகிறது",
     "hrs": "மணி",
@@ -850,20 +850,40 @@
     "card_desc": "இந்த வார இறுதியில் சுதந்திரமாக பாருங்கள் — உங்கள் நாணயங்கள் தொடப்படாது",
     "validity_label": "செல்லுபடியாகும்",
     "validity_days": "வெள்ளி - ஞாயிறு",
-    "discount": "60% தள்ளுபடி",
+    "discount": "{{discount}}% தள்ளுபடி",
     "feature_series": "வரம்பற்ற தொடர் அணுகல்",
     "feature_coins_prefix": "உட்பட ",
-    "feature_coins_bonus": "50 போனஸ்",
+    "feature_coins_bonus": "போனஸ்",
     "feature_coins_suffix": " நாணயங்கள்",
     "feature_adfree": "விளம்பரமற்ற அனுபவம்",
     "popular_dramas": "பிரபல நாடகங்கள்",
     "popular_suffix": " இந்த வார இறுதியில் பார்க்க",
     "cta": "வீகெண்ட் பாஸை செயல்படுத்து",
-    "disclaimer": "ஞாயிற்றுக்கிழமைக்கு பிறகு தானாக ரத்தாகும். கடமையில்லை"
+    "subtitle_with_bonus": "{{bonusCoins}} போனஸ் நாணயங்களுடன் வரம்பற்ற அணுகல் பெறுங்கள்",
+    "subtitle_no_bonus": "வார இறுதி முழுவதும் வரம்பற்ற அணுகல்",
+    "cta_with_price": "{{price}} க்கு செயல்படுத்து",
+    "already_active": "ஏற்கனவே செயலில்",
+    "active_desc": "{{endDay}} வரை வரம்பற்ற அணுகல்",
+    "purchase_error": "கொள்முதல் தோல்வி",
+    "success_message": "வீகெண்ட் பாஸ் செயல்படுத்தப்பட்டது!",
+    "disclaimer": "{{endDay}}க்கு பிறகு தானாக ரத்தாகும். கடமையில்லை",
+    "day_0": "திங்கள்",
+    "day_1": "செவ்வாய்",
+    "day_2": "புதன்",
+    "day_3": "வியாழன்",
+    "day_4": "வெள்ளி",
+    "day_5": "சனி",
+    "day_6": "ஞாயிறு"
   },
   "membership_success_modal": {
     "heading": "கொள்முதல் வெற்றிகரமாக முடிந்தது!",
     "sub_heading": "உங்கள் உறுப்பினர் தகுதி இப்போது செயலில் உள்ளது",
     "start_watching": "பார்க்கத் தொடங்குங்கள்"
+  },
+  "buycoins_membership": {
+    "binge_deal_title": "வீக்எண்ட் பிஞ்ச் டீல்!",
+    "off": "தள்ளுபடி",
+    "see_details": "விவரங்கள் காண",
+    "from": "இருந்து"
   }
 }

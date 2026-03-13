@@ -849,7 +849,7 @@
     "title_line1": "మీ అల్టిమేట్",
     "title_line2": "వీకెండ్ బింజ్!",
     "subtitle_prefix": "సహా ",
-    "subtitle_bonus": "500 బోనస్ నాణేలు",
+    "subtitle_bonus": "{{bonusCoins}} బోనస్ నాణేలు",
     "subtitle_suffix": ", మీకు ఇష్టమైన సిరీస్‌లో ఖర్చు చేయడానికి.",
     "offer_expires": "ఆఫర్ ముగియడానికి",
     "hrs": "గంటలు",
@@ -859,20 +859,40 @@
     "card_desc": "ఈ వారాంతంలో స్వేచ్ఛగా చూడండి — మీ నాణేలు అలాగే ఉంటాయి",
     "validity_label": "చెల్లుబాటు",
     "validity_days": "శుక్రవారం - ఆదివారం",
-    "discount": "60% తగ్గింపు",
+    "discount": "{{discount}}% తగ్గింపు",
     "feature_series": "అపరిమిత సిరీస్ యాక్సెస్",
     "feature_coins_prefix": "సహా ",
-    "feature_coins_bonus": "50 బోనస్",
+    "feature_coins_bonus": "బోనస్",
     "feature_coins_suffix": " నాణేలు",
     "feature_adfree": "యాడ్ లేని అనుభవం",
     "popular_dramas": "జనప్రియ నాటకాలు",
     "popular_suffix": " ఈ వారాంతంలో చూడటానికి",
     "cta": "వీకెండ్ పాస్ యాక్టివేట్ చేయండి",
-    "disclaimer": "ఆదివారం తర్వాత స్వయంచాలకంగా రద్దు అవుతుంది. కట్టుబాటు లేదు"
+    "subtitle_with_bonus": "అపరిమిత యాక్సెస్‌తో {{bonusCoins}} బోనస్ నాణేలు పొందండి",
+    "subtitle_no_bonus": "వారాంతం అంతా అపరిమిత యాక్సెస్",
+    "cta_with_price": "{{price}} కి యాక్టివేట్ చేయండి",
+    "already_active": "ఇప్పటికే యాక్టివ్",
+    "active_desc": "{{endDay}} వరకు అపరిమిత యాక్సెస్",
+    "purchase_error": "కొనుగోలు విఫలమైంది",
+    "success_message": "వీకెండ్ పాస్ యాక్టివేట్ అయింది!",
+    "disclaimer": "{{endDay}} తర్వాత స్వయంచాలకంగా రద్దు అవుతుంది. కట్టుబాటు లేదు",
+    "day_0": "సోమవారం",
+    "day_1": "మంగళవారం",
+    "day_2": "బుధవారం",
+    "day_3": "గురువారం",
+    "day_4": "శుక్రవారం",
+    "day_5": "శనివారం",
+    "day_6": "ఆదివారం"
   },
   "membership_success_modal": {
     "heading": "కొనుగోలు విజయవంతమైంది!",
     "sub_heading": "మీ సభ్యత్వం ఇప్పుడు చురుకుగా ఉంది",
     "start_watching": "చూడడం ప్రారంభించండి"
+  },
+  "buycoins_membership": {
+    "binge_deal_title": "వీకెండ్ బింజ్ డీల్!",
+    "off": "తగ్గింపు",
+    "see_details": "వివరాలు చూడండి",
+    "from": "నుండి"
   }
 }

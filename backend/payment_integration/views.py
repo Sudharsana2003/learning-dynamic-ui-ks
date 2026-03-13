@@ -23,14 +23,16 @@ from .models import (
     PurchaseOrder,
     SubscriptionPlan,
     UserSubscription,
+    WeekendPassOffer,
 )
 from .serializers import (
     CoinPackageSerializer,
     PurchaseOrderSerializer,
     SubscriptionPlanSerializer,
     UserSubscriptionSerializer,
+    WeekendPassOfferSerializer,
 )
-from .services import PaymentService, SubscriptionService
+from .services import PaymentService, SubscriptionService, WeekendPassService
 
 logger = logging.getLogger(__name__)
 
@@ -383,6 +385,12 @@ class RevenueCatWebhookView(APIView):
 
                 if is_subscription:
                     result = self._handle_subscription_purchase(event_data)
+                elif WeekendPassOffer.objects.filter(
+                    platform_store_id=product_id
+                ).exists():
+                    # Weekend pass purchase — always process even if flag is off
+                    # (user already paid via store)
+                    result = self._handle_weekend_pass_purchase(event_data)
                 else:
                     result = self._handle_purchase_event(event_data)
 
@@ -843,6 +851,66 @@ class RevenueCatWebhookView(APIView):
             logger.error(f"❌ Error handling billing issue: {e}", exc_info=True)
             return {"success": False, "error": str(e)}
 
+    def _handle_weekend_pass_purchase(self, event_data):
+        """
+        Handle weekend pass purchase event.
+
+        Creates a UserWeekendPass record and credits bonus coins.
+        Always processes even if feature flag is off (user already paid via store).
+        """
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+
+        app_user_id = event_data.get("app_user_id", "")
+        product_id = event_data.get("product_id", "")
+        store_transaction_id = event_data.get("transaction_id", "")
+        revenuecat_transaction_id = event_data.get("original_transaction_id", "")
+
+        logger.info(
+            f"Processing weekend pass purchase webhook - User: {app_user_id}, "
+            f"Product: {product_id}, Store TX: {store_transaction_id}"
+        )
+
+        if not all([app_user_id, product_id, store_transaction_id]):
+            logger.error("Missing required fields in weekend pass webhook")
+            return {
+                "success": False,
+                "error": "Missing required transaction identifiers",
+            }
+
+        try:
+            user = User.objects.get(id=app_user_id)
+        except User.DoesNotExist:
+            logger.error(f"User not found: {app_user_id}")
+            return {"success": False, "error": "User not found"}
+
+        platform = "ios" if "apple" in store_transaction_id.lower() else "android"
+
+        weekend_pass_service = WeekendPassService()
+        result = weekend_pass_service.find_or_create_and_complete_purchase(
+            user=user,
+            platform_store_id=product_id,
+            store_transaction_id=store_transaction_id,
+            platform=platform,
+            revenuecat_transaction_id=revenuecat_transaction_id,
+        )
+
+        if result.get("success"):
+            logger.info(
+                f"Weekend pass purchase completed via webhook - "
+                f"Pass: {result.get('weekend_pass_id')}, "
+                f"User: {user.email}, "
+                f"Already completed: {result.get('already_completed', False)}"
+            )
+        else:
+            logger.error(
+                f"Weekend pass webhook failed - User: {app_user_id}, "
+                f"Error: {result.get('error')}"
+            )
+
+        return result
+
     def _handle_product_change(self, event_data):
         """
         Handle product change event (upgrade/downgrade).
@@ -1127,5 +1195,154 @@ class RestorePurchasesView(APIView):
             logger.error(f"Error restoring purchases: {e}", exc_info=True)
             return Response(
                 {"error": "Failed to restore purchases"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+# ============================================================================
+# WEEKEND PASS VIEWS
+# ============================================================================
+
+
+class WeekendPassActiveView(APIView):
+    """
+    Get active weekend pass offer and user eligibility.
+
+    Returns the current offer details, eligibility status, and active pass info.
+    Gated by the enable_weekend_pass feature flag.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not is_feature_enabled("enable_weekend_pass"):
+            return Response(
+                {"feature_enabled": False, "offer": None, "eligible": False}
+            )
+
+        weekend_pass_service = WeekendPassService()
+        eligibility = weekend_pass_service.check_eligibility(request.user)
+
+        offer = eligibility["offer"]
+        offer_data = None
+        if offer:
+            offer_data = WeekendPassOfferSerializer(
+                offer, context={"request": request}
+            ).data
+
+        response_data = {
+            "feature_enabled": True,
+            "offer": offer_data,
+            "eligible": eligibility["eligible"],
+            "already_purchased": eligibility["already_purchased"],
+            "has_subscription": eligibility["has_subscription"],
+            "in_availability_window": eligibility.get("in_availability_window", False),
+        }
+
+        # Include active pass details if user has one
+        active_pass = weekend_pass_service.get_active_weekend_pass(request.user)
+        if active_pass:
+            response_data["active_pass"] = {
+                "id": active_pass.id,
+                "expires_at": active_pass.expires_at.isoformat(),
+                "coins_credited": active_pass.coins_credited,
+                "offer_name": active_pass.offer.name if active_pass.offer else None,
+            }
+
+        return Response(response_data)
+
+
+class WeekendPassVerifyView(APIView):
+    """
+    Verify weekend pass purchase from client.
+
+    Client calls this after RevenueCat purchase completes to verify and activate
+    the weekend pass. Dual-path with webhook — whichever runs first activates
+    the pass, second is idempotent no-op.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if not is_feature_enabled("enable_weekend_pass"):
+            return Response(
+                {"error": "Weekend pass feature is not enabled"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        platform_store_id = request.data.get("platform_store_id", "").strip()
+        store_transaction_id = request.data.get("store_transaction_id", "").strip()
+        platform = request.data.get("platform", "").strip()
+        revenuecat_transaction_id = request.data.get(
+            "revenuecat_transaction_id", ""
+        ).strip()
+
+        logger.info(
+            f"Weekend pass verify - User: {request.user.email}, "
+            f"Product: {platform_store_id}, "
+            f"Store TX: {store_transaction_id}, "
+            f"Platform: {platform}"
+        )
+
+        if not platform_store_id:
+            return Response(
+                {"error": "platform_store_id is required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not store_transaction_id:
+            return Response(
+                {"error": "store_transaction_id is required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if platform not in ("ios", "android"):
+            return Response(
+                {"error": "Invalid platform"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            weekend_pass_service = WeekendPassService()
+            result = weekend_pass_service.find_or_create_and_complete_purchase(
+                user=request.user,
+                platform_store_id=platform_store_id,
+                store_transaction_id=store_transaction_id,
+                platform=platform,
+                revenuecat_transaction_id=revenuecat_transaction_id or None,
+            )
+
+            if result["success"]:
+                logger.info(
+                    f"Weekend pass verify successful - User: {request.user.email}, "
+                    f"Pass: {result['weekend_pass_id']}, "
+                    f"Already completed: {result.get('already_completed', False)}"
+                )
+                return Response(
+                    {
+                        "success": True,
+                        "weekend_pass_id": result["weekend_pass_id"],
+                        "expires_at": result.get("expires_at"),
+                        "coins_credited": result.get("coins_credited", 0),
+                        "already_completed": result.get("already_completed", False),
+                    }
+                )
+            else:
+                logger.error(
+                    f"Weekend pass verify failed - User: {request.user.email}, "
+                    f"Error: {result.get('error')}"
+                )
+                return Response(
+                    {"error": result["error"]},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        except Exception as e:
+            logger.error(
+                f"Weekend pass verify exception - User: {request.user}, Error: {e}",
+                exc_info=True,
+            )
+            return Response(
+                {"error": "Internal server error during verification"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )

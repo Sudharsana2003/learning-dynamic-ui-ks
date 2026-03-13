@@ -363,6 +363,16 @@
                                 </li>
                                 {% endif %}
 
+                                <!-- Weekend Passes -->
+                                {% if user_permissions.revenue.can_read %}
+                                <li class="nav-item">
+                                    <a class="nav-link {% if 'weekend_pass' in request.resolver_match.url_name %}active{% endif %}"
+                                       href="{% url 'admin_dashboard:weekend_pass_management' %}">
+                                        <i class="fas fa-ticket-alt me-2"></i>Weekend Passes
+                                    </a>
+                                </li>
+                                {% endif %}
+
                                 <!-- Analytics -->
                                 {% if user_permissions.revenue.can_read %}
                                 <li class="nav-item">
