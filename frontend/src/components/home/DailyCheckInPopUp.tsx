@@ -16,6 +16,7 @@ import MaskedView from '@react-native-masked-view/masked-view';
 import { useTranslation } from 'react-i18next';
 import RewardsClaimedPopUp from '@/screens/RewardsClaimedPopUp';
 import { useCheckIn } from '@/hooks/useCheckIn';
+import { playCheckinReward } from '@/utils/soundEffects';
 
 interface DayCardProps {
   day: string;
@@ -96,6 +97,7 @@ export default function DailyCheckInPopUp({
     onSuccess: (earnedCoins) => {
       setCoinsEarned(earnedCoins);
       setRewardsPopupVisible(true);
+      playCheckinReward();
 
       if (rewardsPopupTimeoutRef.current) {
         clearTimeout(rewardsPopupTimeoutRef.current);
