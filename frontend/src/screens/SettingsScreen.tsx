@@ -21,7 +21,6 @@ import AutoScrollIcon from '@/assets/settingsPage/autoscroll.svg';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import { useLanguages } from '../contexts/LanguagesContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { useLiveNotification } from '../contexts/LiveNotificationContext';
 import AppLanguageSelectionModal from '@/components/settings/AppLanguageSelectionModal';
 import { getSystemLanguageCode } from '@/utils/systemLanguage';
 import openExternalLink from '@/utils/externalLinking';
@@ -86,7 +85,6 @@ const SettingsScreen = () => {
   } = useUserPreferences();
   const { languages } = useLanguages();
   const { themeMode, setThemeMode, colors } = useTheme();
-  const { stopNotification } = useLiveNotification();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Get system language info
@@ -219,9 +217,6 @@ const SettingsScreen = () => {
     try {
       const result = await toggleNotificationPreference(value);
       // API call succeeded
-      if (!value) {
-        stopNotification();
-      }
 
       // Track notification preference change
       await trackEvent('notification_preference_changed', {

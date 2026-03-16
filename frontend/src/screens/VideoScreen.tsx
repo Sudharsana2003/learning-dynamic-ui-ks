@@ -72,8 +72,8 @@ import { useSafeExpoVideoControls } from '../hooks/useSafeExpoVideoControls';
 import { useModalStateMachine } from '../hooks/useModalStateMachine';
 import { useVideoPlayerDebug } from '../utils/videoDebugUtils';
 import { useResumePosition } from '../hooks/useResumePosition';
-import { useVideoPlaybackNotification } from '../hooks/useVideoPlaybackNotification';
 import { useLiveNotification } from '../contexts/LiveNotificationContext';
+import * as Notifications from 'expo-notifications';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useTranslation } from 'react-i18next';
@@ -394,6 +394,7 @@ const VideoScreen = ({
 
   // Overlay auto-hide timer
   const overlayHideTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const bgNotificationIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -586,6 +587,8 @@ const VideoScreen = ({
   const player = useVideoPlayer(null, (p) => {
     p.loop = false; // Disable loop - video should stop at end
     p.preservesPitch = true; // Prevent robot voice when changing playback speed
+    p.showNowPlayingNotification = false; // Toggled by isActive — prevents pre-warm player polluting Now Playing
+    p.staysActiveInBackground = true; // Keep player alive in background for Now Playing controls
   });
 
   // Initialize safe video controls to prevent "shared object released" errors
@@ -810,7 +813,14 @@ const VideoScreen = ({
         // Ensure player is paused before source change
         const wasPlayingBeforeReplace = !!player.playing;
 
-        await player.replaceAsync(streamData.stream_url);
+        await player.replaceAsync({
+          uri: streamData.stream_url,
+          metadata: {
+            title: episodeTitle || 'Video',
+            artist: (episodes[0]?.show as any)?.title,
+            artwork: showThumbnail || thumbnailUrl,
+          },
+        });
         preLoadedUrlRef.current = streamData.stream_url;
 
         // Try to restore playing state after replace if it was playing before
@@ -1218,7 +1228,14 @@ const VideoScreen = ({
           if (player.playing) player.pause();
         } catch {}
 
-        await player.replaceAsync(streamData.stream_url);
+        await player.replaceAsync({
+          uri: streamData.stream_url,
+          metadata: {
+            title: episodeTitle || 'Video',
+            artist: (episodes[0]?.show as any)?.title,
+            artwork: showThumbnail || thumbnailUrl,
+          },
+        });
 
         if (!cancelled) {
           preLoadedUrlRef.current = streamData.stream_url;
@@ -1560,20 +1577,6 @@ const VideoScreen = ({
       triggerAutoPlay();
     }
   }, [status, isActive, player, triggerAutoPlay]);
-
-  // Show "Now Playing" notification with progress while video is playing
-  // Uses show thumbnail (series image) which is more stable than episode-specific thumbnails
-  useVideoPlaybackNotification({
-    episodeId,
-    episodeTitle: episodeTitle || 'Video',
-    showTitle: episodes[0]?.show?.title,
-    thumbnailUrl,
-    showThumbnailUrl: episodes[0]?.show?.thumbnail, // Series thumbnail for notification
-    isPlaying,
-    isActive,
-    currentTime,
-    duration,
-  });
 
   // Initialize video debugging (development only)
   const { logState } = useVideoPlayerDebug(
@@ -1928,6 +1931,15 @@ const VideoScreen = ({
     }
   }, [isActive, player, safePause, logState]);
 
+  useEffect(() => {
+    if (!player) return;
+    try {
+      player.showNowPlayingNotification = isActive;
+    } catch {
+      console.warn('Failed to update Now Playing notification state');
+    }
+  }, [isActive, player]);
+
   // Emergency pause when no stream URL available but player is playing (prevents audio-only)
   useEffect(() => {
     if (player && player.playing && !streamData?.stream_url) {
@@ -1941,21 +1953,49 @@ const VideoScreen = ({
     if (!isActive) return;
 
     const subscription = AppState.addEventListener('change', async (nextState) => {
-      if (nextState !== 'active') return;
+      // Only pause on full background (home button / app switch).
+      // 'inactive' fires for notification center, control center, Face ID —
+      // video should keep playing in those cases.
+      if (nextState === 'background') {
+        // Pause video but keep player alive for Now Playing controls.
+        // Don't set userPaused — so Now Playing play button works without
+        // useVideoPlayback hook fighting it.
+        try {
+          player.pause();
+          player.showNowPlayingNotification = true;
+        } catch {}
 
-      // If we have a stream URL and player, try to resume
-      if (streamData?.stream_url && player) {
-        if (!player.playing && !userPaused) {
-          setTimeout(() => {
-            try {
-              safePlay();
-            } catch {}
-          }, 300);
-        }
+        // Fire a local notification so tapping it opens the app and resumes video
+        const title = episodes[0]?.show?.title || 'Kadhai Shorts';
+        const body = episodeTitle || 'Tap to resume watching';
+        Notifications.scheduleNotificationAsync({
+          content: {
+            title,
+            body,
+            data: {
+              deeplink_path: `video/${episodeId}`,
+              episode_id: episodeId,
+              rewindSeconds: 3,
+            },
+          },
+          trigger: null,
+        })
+          .then((id) => {
+            bgNotificationIdRef.current = id;
+          })
+          .catch(() => {});
         return;
       }
 
-      // No stream URL — re-fetch
+      if (nextState !== 'active') return;
+
+      // Dismiss the background notification when returning to app
+      if (bgNotificationIdRef.current) {
+        Notifications.dismissNotificationAsync(bgNotificationIdRef.current).catch(() => {});
+        bgNotificationIdRef.current = null;
+      }
+
+      // Re-fetch stream URL if lost while backgrounded
       if (!streamData?.stream_url && !loadingStream && !isLocked) {
         try {
           setLoadingStream(true);
@@ -1978,10 +2018,8 @@ const VideoScreen = ({
     selectedLanguage,
     streamData?.stream_url,
     player,
-    userPaused,
     loadingStream,
     isLocked,
-    safePlay,
     getCachedOrFetchStream,
   ]);
 
