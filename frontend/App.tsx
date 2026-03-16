@@ -83,6 +83,7 @@ import { LiveNotificationProvider } from "./src/contexts/LiveNotificationContext
 import { ExploreNavigationProvider } from "./src/contexts/ExploreNavigationContext";
 import { ShowActionsProvider } from "./src/contexts/ShowActionsContext";
 import { AuthContext, AuthContextType } from "./src/contexts/AuthContext";
+import { EnvironmentSwitchProvider } from "./src/contexts/EnvironmentSwitchContext";
 import { AuthSync } from "./src/components/AuthSync";
 import { ThemeSync } from "./src/components/ThemeSync";
 // @ts-ignore
@@ -483,6 +484,7 @@ export default function App() {
             animated
           />
 
+        <EnvironmentSwitchProvider>
         <AuthContext.Provider value={auth}>
           <ThemeProvider defaultTheme="system" syncToBackend={true}>
             <UserBalanceProvider>
@@ -812,6 +814,7 @@ export default function App() {
             </UserBalanceProvider>
           </ThemeProvider>
         </AuthContext.Provider>
+        </EnvironmentSwitchProvider>
       </SafeAreaProvider>
     </ErrorBoundary>
     </GestureHandlerRootView>

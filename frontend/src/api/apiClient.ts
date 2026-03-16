@@ -541,4 +541,11 @@ export const resetAuthErrorHandling = () => {
   }
 };
 
+/**
+ * Update the API client base URL at runtime (used by environment switcher)
+ */
+export const updateApiClientBaseUrl = (baseUrl: string): void => {
+  apiClient.defaults.baseURL = `${baseUrl.replace(/\/$/, '')}/api`;
+};
+
 export default apiClient;

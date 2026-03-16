@@ -44,4 +44,17 @@ switch (CURRENT_ENV) {
     break;
 }
 
+export function getApiBaseUrlForEnv(env: 'local' | 'staging' | 'production'): string {
+  switch (env) {
+    case 'local':
+      return API_BASE_URL;
+    case 'production':
+      return RAW.PROD || 'https://kadhaishortsprod-endpoint-dghvbqcse5fgcfdh.z03.azurefd.net';
+    case 'staging':
+      return RAW.STAGING || 'https://kadhaishortstest.azurewebsites.net';
+    default:
+      return RAW.PROD || 'https://kadhaishortsprod-endpoint-dghvbqcse5fgcfdh.z03.azurefd.net';
+  }
+}
+
 export { CURRENT_ENV, API_BASE_URL };
