@@ -406,6 +406,8 @@ const VideoScreen = ({
 
   useEffect(() => {
     if (userPaused) {
+      overlayOpacity.stopAnimation();
+      overlayOpacity.setValue(1);
       setOverlayVisible(true);
 
       if (overlayHideTimerRef.current) {
@@ -413,7 +415,7 @@ const VideoScreen = ({
         overlayHideTimerRef.current = null;
       }
     }
-  }, [userPaused]);
+  }, [userPaused, overlayOpacity]);
 
   // Manage overlay auto-hide timer when modals open/close
   // Tracks previous modal states to detect open/close events
