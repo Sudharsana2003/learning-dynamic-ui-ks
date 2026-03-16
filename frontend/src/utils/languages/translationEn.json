@@ -677,6 +677,10 @@
     "loading": "Loading episode...",
     "auto_bookmarked_toast": "Added to My Following"
   },
+  "video_network_banner": {
+    "no_internet": "No internet connection",
+    "slow_internet": "Slow connection — video may buffer"
+  },
   "show_rating_modal": {
     "title": "Loving the drama so far?",
     "subtitle": "Tap to rate and tell us what you think!",

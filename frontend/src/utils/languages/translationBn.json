@@ -675,6 +675,10 @@
     "episode_counter": "এপি.",
     "loading": "এপিসোড লোড হচ্ছে..."
   },
+  "video_network_banner": {
+    "no_internet": "ইন্টারনেট সংযোগ নেই",
+    "slow_internet": "ধীর সংযোগ — ভিডিও বাফার হতে পারে"
+  },
   "show_rating_modal": {
     "title": "এখন পর্যন্ত নাটক পছন্দ হচ্ছে?",
     "subtitle": "রেটিং দিতে ট্যাপ করুন এবং আপনার মতামত জানান!",

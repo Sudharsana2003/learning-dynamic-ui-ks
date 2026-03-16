@@ -49,6 +49,7 @@ import UnlockErrorModal from '@components/video/UnlockErrorModal';
 import BuyCoinsModal from '@components/video/BuyCoinsModal';
 import ShowRatingModal from '@components/video/ShowRatingModal';
 import VideoProgressTracker from '../components/video/VideoProgressTracker';
+import VideoNetworkBanner from '../components/video/VideoNetworkBanner';
 import { typography } from 'theme/typography';
 import { getVideoStream, switchVideoLanguage, sendQualityAnalytics } from 'api/video';
 import { bookmarkShow, unbookmarkShow } from 'api/mylist';
@@ -1317,16 +1318,21 @@ const VideoScreen = ({
 
     const finalizeRestore = (resume: boolean) => {
       if (cancelled) return;
-      setPendingPositionRestore(null);
       setPendingPlaybackRestore(false);
       setSourceChangeInProgress(false);
       sourceChangeStartRef.current = null;
       if (resume) {
-        setTimeout(() => {
+        // Start playback first (still behind thumbnail overlay), then reveal
+        // after a short delay so the player renders the correct frame
+        safePlay();
+        const revealTimer = setTimeout(() => {
           if (!cancelled) {
-            safePlay();
+            setPendingPositionRestore(null);
           }
-        }, 0);
+        }, 150);
+        scheduledTimers.push(revealTimer);
+      } else {
+        setPendingPositionRestore(null);
       }
     };
 
@@ -1599,13 +1605,17 @@ const VideoScreen = ({
 
     if (isActive) {
       // Only start playback when ALL conditions are met
+      // Block autoplay until metadata is available so we know whether a resume
+      // seek is needed. Without this, the player starts at position 0 and then
+      // jumps to the resume position once metadata arrives.
       const shouldAutoplay =
         !userPaused &&
         !isLocked &&
         streamData?.stream_url &&
         !loadingStream &&
         !sourceChangeInProgress &&
-        pendingPositionRestore === null;
+        pendingPositionRestore === null &&
+        episodeMetadata !== null;
 
       if (shouldAutoplay) {
         if (!player.playing) {
@@ -1662,6 +1672,7 @@ const VideoScreen = ({
     episodeId,
     sourceChangeInProgress,
     pendingPositionRestore,
+    episodeMetadata,
   ]);
 
   // Receives playback position updates from VideoProgressTracker component for tracking only
@@ -2609,11 +2620,11 @@ const VideoScreen = ({
             thumbnailUrl={displayThumbnail}
             duration={duration}
             episodeTitle={episodeTitle}
-            showThumbnailOverlay={isLocked || !videoStarted} // Show thumbnail until player is actually playing
+            showThumbnailOverlay={isLocked || !videoStarted || pendingPositionRestore !== null} // Show thumbnail until player is actually playing (and during resume seek to hide frame-0 flash)
             suppressPlayButton={
               sourceChangeInProgress || pendingPositionRestore !== null || !playPauseAllowed
             }
-            showLoader={sourceChangeInProgress}
+            showLoader={sourceChangeInProgress || pendingPositionRestore !== null}
             forceShowPlay={userPaused}
             showOverlayUI={overlayVisible}
             onZoomChange={handleZoomChange}
@@ -2643,6 +2654,14 @@ const VideoScreen = ({
             estimatedLoadTime={1200}
           />
         )}
+
+        {/* Non-intrusive network status banner (slides in from top) */}
+        <VideoNetworkBanner
+          playerStatus={status}
+          isPlaying={isPlaying}
+          videoStarted={videoStarted}
+          isActive={isActive}
+        />
 
         <Animated.View
           pointerEvents="none"
