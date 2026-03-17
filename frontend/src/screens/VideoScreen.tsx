@@ -53,6 +53,8 @@ import VideoNetworkBanner from '../components/video/VideoNetworkBanner';
 import { typography } from 'theme/typography';
 import { getVideoStream, switchVideoLanguage, sendQualityAnalytics } from 'api/video';
 import { bookmarkShow, unbookmarkShow } from 'api/mylist';
+import { myListCacheService } from '../services/cache/MyListCacheService';
+import { useCacheScope } from '../hooks/useCacheScope';
 import { updateWatchProgress } from '../api/continueWatching';
 import { getShowRatingStats, rateShow } from '../api/rating';
 import { PLAYBACK_SPEEDS, DEFAULT_QUALITY } from 'manualData/VideoPlayer';
@@ -245,6 +247,7 @@ const VideoScreen = ({
   // Live notification context for auto-play support
   const { autoPlayEpisodeId, consumeAutoPlay } = useLiveNotification();
   const { addBookmarkedShow, removeBookmarkedShow, isShowBookmarked } = useShowActions();
+  const cacheScope = useCacheScope();
 
   // Track screen load performance
   useEffect(() => {
@@ -980,6 +983,8 @@ const VideoScreen = ({
 
     // Optimistic update: update local state immediately for instant UI feedback
     setLocalIsInList(true);
+    addBookmarkedShow(showId);
+    myListCacheService.invalidateFollowing(cacheScope);
 
     // Also update shared parent state (applies to all episodes)
     if (setShowBookmarkState) {
@@ -989,7 +994,6 @@ const VideoScreen = ({
     // Call API in background
     try {
       await bookmarkShow(showId);
-      addBookmarkedShow(showId);
       await trackEvent('show_bookmarked_from_video', {
         show_id: showId,
         episode_id: episodeId,
@@ -1020,6 +1024,8 @@ const VideoScreen = ({
 
     // Optimistic update: update local state immediately for instant UI feedback
     setLocalIsInList(false);
+    removeBookmarkedShow(showId);
+    myListCacheService.invalidateFollowing(cacheScope);
 
     // Also update shared parent state (applies to all episodes)
     if (setShowBookmarkState) {
@@ -1029,7 +1035,6 @@ const VideoScreen = ({
     // Call API in background
     try {
       await unbookmarkShow(showId);
-      removeBookmarkedShow(showId);
       await trackEvent('show_unbookmarked_from_video', {
         show_id: showId,
         episode_id: episodeId,
@@ -1061,24 +1066,31 @@ const VideoScreen = ({
       if (setShowBookmarkState) {
         setShowBookmarkState({ showId: bookmarkedShowId, isBookmarked: true });
       }
-      setAutoBookmarkToastVisible(true);
+      // Invalidate MyList following cache so the show appears immediately on next visit
+      myListCacheService.invalidateFollowing(cacheScope);
       autoBookmarkToastOpacity.setValue(0);
-      Animated.sequence([
-        Animated.timing(autoBookmarkToastOpacity, {
-          toValue: 1,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-        Animated.delay(2500),
-        Animated.timing(autoBookmarkToastOpacity, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-      ]).start(() => setAutoBookmarkToastVisible(false));
+      setAutoBookmarkToastVisible(true);
     },
-    [addBookmarkedShow, setShowBookmarkState, autoBookmarkToastOpacity]
+    [addBookmarkedShow, setShowBookmarkState, autoBookmarkToastOpacity, cacheScope]
   );
+
+  // Start toast animation after the Animated.View is mounted (avoids native driver timing issue)
+  useEffect(() => {
+    if (!autoBookmarkToastVisible) return;
+    Animated.sequence([
+      Animated.timing(autoBookmarkToastOpacity, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+      Animated.delay(2500),
+      Animated.timing(autoBookmarkToastOpacity, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+    ]).start(() => setAutoBookmarkToastVisible(false));
+  }, [autoBookmarkToastVisible, autoBookmarkToastOpacity]);
 
   // Fetches and caches video stream data for active episodes using new cache system
   useEffect(() => {

@@ -1382,43 +1382,41 @@ class VideoProgressBatchTrackingView(APIView):
                 f"created_new={created}"
             )
 
-            # Auto-bookmark: if >=3 distinct episodes of this show are >=50% watched,
+            # Auto-bookmark: if user opens their 4th distinct episode of a show,
             # add the show to the user's Following (idempotent — skips if already saved).
             auto_bookmarked = False
             auto_bookmarked_show_id = None
-            if final_percentage >= 50.0:
-                completed_episode_count = (
-                    EpisodeResumeState.objects.filter(
-                        user=request.user,
-                        episode__show=episode.show,
-                        watch_percentage__gte=50.0,
-                    )
-                    .values("episode")
-                    .distinct()
-                    .count()
+            opened_episode_count = (
+                EpisodeResumeState.objects.filter(
+                    user=request.user,
+                    episode__show=episode.show,
                 )
-                if completed_episode_count >= 3:
-                    saved_show, bookmark_created = SavedShow.objects.get_or_create(
-                        user=request.user, show=episode.show
+                .values("episode")
+                .distinct()
+                .count()
+            )
+            if opened_episode_count >= 4:
+                _, bookmark_created = SavedShow.objects.get_or_create(
+                    user=request.user, show=episode.show
+                )
+                if bookmark_created:
+                    auto_bookmarked = True
+                    auto_bookmarked_show_id = episode.show.id
+                    capture_event(
+                        "show_auto_bookmarked",
+                        request.user.id,
+                        {
+                            "show_id": episode.show.id,
+                            "show_title": episode.show.title,
+                            "opened_episodes": opened_episode_count,
+                            "trigger_episode_id": episode_id,
+                        },
                     )
-                    if bookmark_created:
-                        auto_bookmarked = True
-                        auto_bookmarked_show_id = episode.show.id
-                        capture_event(
-                            "show_auto_bookmarked",
-                            request.user.id,
-                            {
-                                "show_id": episode.show.id,
-                                "show_title": episode.show.title,
-                                "completed_episodes": completed_episode_count,
-                                "trigger_episode_id": episode_id,
-                            },
-                        )
-                        invalidate_user_api_cache(request.user.id)
-                        logger.info(
-                            f"Auto-bookmarked show {episode.show.id} for user {request.user.id} "
-                            f"after {completed_episode_count} episodes completed at >=50%"
-                        )
+                    invalidate_user_api_cache(request.user.id)
+                    logger.info(
+                        f"Auto-bookmarked show {episode.show.id} for user {request.user.id} "
+                        f"after opening {opened_episode_count} distinct episodes"
+                    )
 
             return Response(
                 {
