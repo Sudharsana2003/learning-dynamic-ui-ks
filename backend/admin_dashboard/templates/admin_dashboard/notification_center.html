@@ -4,96 +4,212 @@ KathaiShorts Admin{% endblock %} {% block content %}
   class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom"
 >
   <h1 class="h2"><i class="fas fa-bell me-2"></i>Notification Center</h1>
+  <div class="d-flex gap-2">
+    <a href="{% url 'admin_dashboard:notification_queue' %}" class="btn btn-outline-warning btn-sm">
+      <i class="fas fa-hourglass-half me-1"></i>Queue
+    </a>
+    <a href="{% url 'admin_dashboard:notification_log' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="fas fa-history me-1"></i>History
+    </a>
+  </div>
 </div>
 
 <div class="row">
   <div class="col-lg-8 mb-4">
     <div class="card">
       <div class="card-header">
-        <h5 class="mb-0">
-          <i class="fas fa-broadcast-tower me-2"></i>Push Notification to All Users
-        </h5>
+        <ul class="nav nav-tabs card-header-tabs" id="notificationTabs" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button
+              class="nav-link active"
+              id="broadcast-tab"
+              data-bs-toggle="tab"
+              data-bs-target="#broadcastPanel"
+              type="button"
+              role="tab"
+            >
+              <i class="fas fa-paper-plane me-1"></i>Broadcast
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button
+              class="nav-link"
+              id="conditional-tab"
+              data-bs-toggle="tab"
+              data-bs-target="#conditionalSend"
+              type="button"
+              role="tab"
+            >
+              <i class="fas fa-filter me-1"></i>Condition-Based
+            </button>
+          </li>
+        </ul>
       </div>
 
       <div class="card-body">
-        <form id="broadcastForm">
-          {% csrf_token %}
-          <div class="mb-3">
-            <label for="broadcast_title" class="form-label"
-              >Title <span class="text-danger">*</span></label
-            >
-            <input
-              type="text"
-              class="form-control"
-              id="broadcast_title"
-              name="title"
-              required
-              maxlength="100"
-              placeholder="Enter notification title..."
-            />
-            <div class="form-text">Maximum 100 characters</div>
-          </div>
-          <div class="mb-3">
-            <label for="broadcast_subtitle" class="form-label"
-              >Message <span class="text-danger">*</span></label
-            >
-            <textarea
-              class="form-control"
-              id="broadcast_subtitle"
-              name="subtitle"
-              rows="3"
-              required
-              maxlength="200"
-              placeholder="Enter notification message..."
-            ></textarea>
-            <div class="form-text">Maximum 200 characters</div>
-          </div>
-          <div class="mb-3">
-            <label for="image_link" class="form-label"
-              >Image URL (Optional)</label
-            >
-            <input
-              type="url"
-              class="form-control"
-              id="image_link"
-              name="image_link"
-              placeholder="https://example.com/image.jpg"
-            />
-            <div class="form-text">
-              Optional preview image for the notification
-            </div>
-          </div>
+        <div class="tab-content" id="notificationTabContent">
 
-          <div id="imagePreview" class="card mb-3 d-none bg-light">
-            <div class="card-body">
-              <h6 class="card-subtitle mb-2 text-muted">
-                <i class="fas fa-image me-2"></i>Image Preview
-              </h6>
-              <div class="text-center">
-                <img
-                  id="previewImage"
-                  src=""
-                  alt="Notification preview"
-                  class="img-fluid rounded"
-                  style="
-                    max-height: 200px;
-                    max-width: 100%;
-                    object-fit: contain;
-                  "
-                  onerror="if(document.getElementById('image_link').value.trim()){document.getElementById('imagePreview').classList.add('d-none');document.getElementById('imageError').classList.remove('d-none');}"
-                />
+          <!-- ── Broadcast Tab ── -->
+          <div class="tab-pane fade show active" id="broadcastPanel" role="tabpanel">
+            <form id="broadcastForm">
+              {% csrf_token %}
+              <div class="mb-3">
+                <label for="broadcast_title" class="form-label">Title <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="broadcast_title" name="title"
+                  required maxlength="100" placeholder="Enter notification title..." />
+                <div class="form-text">Maximum 100 characters</div>
               </div>
-            </div>
-          </div>
-          <div id="imageError" class="alert alert-warning d-none">
-            <i class="fas fa-exclamation-triangle me-2"></i>Failed to load
-            image. Please check the URL.
+              <div class="mb-3">
+                <label for="broadcast_subtitle" class="form-label">Message <span class="text-danger">*</span></label>
+                <textarea class="form-control" id="broadcast_subtitle" name="subtitle"
+                  rows="3" required maxlength="200" placeholder="Enter notification message..."></textarea>
+                <div class="form-text">Maximum 200 characters</div>
+              </div>
+              <div class="mb-3">
+                <label for="image_link" class="form-label">Image URL (Optional)</label>
+                <input type="url" class="form-control" id="image_link" name="image_link"
+                  placeholder="https://example.com/image.jpg" />
+              </div>
+              <div id="imagePreview" class="card mb-3 d-none bg-light">
+                <div class="card-body">
+                  <h6 class="card-subtitle mb-2 text-muted"><i class="fas fa-image me-2"></i>Image Preview</h6>
+                  <div class="text-center">
+                    <img id="previewImage" src="" alt="Notification preview" class="img-fluid rounded"
+                      style="max-height: 200px; max-width: 100%; object-fit: contain;"
+                      onerror="if(document.getElementById('image_link').value.trim()){document.getElementById('imagePreview').classList.add('d-none');document.getElementById('imageError').classList.remove('d-none');}" />
+                  </div>
+                </div>
+              </div>
+              <div id="imageError" class="alert alert-warning d-none">
+                <i class="fas fa-exclamation-triangle me-2"></i>Failed to load image. Please check the URL.
+              </div>
+
+              <!-- Schedule toggle -->
+              <div class="mb-3">
+                <div class="form-check form-switch mb-2">
+                  <input class="form-check-input" type="checkbox" id="broadcastScheduleToggle" />
+                  <label class="form-check-label" for="broadcastScheduleToggle">Schedule for later</label>
+                </div>
+                <div id="broadcastScheduleSection" class="d-none">
+                  <input type="datetime-local" class="form-control" id="broadcast_scheduled_at" />
+                  <div class="form-text" id="broadcastScheduleTimezone">Time in your local timezone. Max 7 days ahead.</div>
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-lg w-100" id="broadcastSubmitBtn">
+                <i class="fas fa-paper-plane me-2"></i>Send Broadcast
+              </button>
+            </form>
           </div>
 
-          <button type="submit" class="btn btn-primary btn-lg w-100">
-            <i class="fas fa-paper-plane me-2"></i>Send Broadcast
-          </button>
-        </form>
+          <!-- ── Condition-Based Tab ── -->
+          <div class="tab-pane fade" id="conditionalSend" role="tabpanel">
+            <form id="conditionalForm">
+              {% csrf_token %}
+
+              <!-- Condition Type -->
+              <div class="mb-3">
+                <label for="condition_type" class="form-label">Condition <span class="text-danger">*</span></label>
+                <select class="form-select" id="condition_type" required>
+                  <option value="">— Select condition —</option>
+                  <option value="watched_show">Users who watched a show</option>
+                  <option value="completed_show">Users who completed a show</option>
+                  <option value="following_show">Users who bookmarked a show</option>
+                  <option value="user_list">Specific users (manual list)</option>
+                </select>
+              </div>
+
+              <!-- Show picker (for show-based conditions) -->
+              <div id="showPickerSection" class="mb-3 d-none">
+                <label for="cond_show_id" class="form-label">Show <span class="text-danger">*</span></label>
+                <select class="form-select" id="cond_show_id">
+                  <option value="">Loading shows…</option>
+                </select>
+              </div>
+
+              <!-- User list picker -->
+              <div id="userListSection" class="mb-3 d-none">
+                <label class="form-label">Select Users <span class="text-danger">*</span></label>
+
+                <!-- Search -->
+                <div class="input-group mb-2">
+                  <input type="text" class="form-control" id="userSearchInput"
+                    placeholder="Search by name or phone..." />
+                  <button type="button" class="btn btn-outline-secondary" id="userSearchBtn">
+                    <i class="fas fa-search"></i>
+                  </button>
+                </div>
+                <div id="userSearchResults" class="list-group mb-2" style="max-height:200px;overflow-y:auto;"></div>
+
+                <!-- Excel upload -->
+                <div class="d-flex align-items-center gap-2 mb-2">
+                  <label class="text-muted small mb-0">or</label>
+                  <label for="excelUploadInput" class="btn btn-outline-success btn-sm mb-0">
+                    <i class="fas fa-file-excel me-1"></i>Import from Excel
+                  </label>
+                  <input type="file" id="excelUploadInput" accept=".xlsx,.xls" class="d-none" />
+                  <span id="excelUploadStatus" class="small text-muted"></span>
+                </div>
+                <div class="form-text mb-2">Excel file: first column = phone numbers, header row is skipped.</div>
+
+                <!-- Selected users display -->
+                <div id="selectedUsersBox" class="border rounded p-2 bg-light" style="min-height:48px;">
+                  <span class="text-muted small">No users selected yet.</span>
+                </div>
+                <input type="hidden" id="cond_user_ids" />
+              </div>
+
+              <!-- Notification content -->
+              <div class="mb-3">
+                <label for="cond_title" class="form-label">Title <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="cond_title"
+                  required maxlength="100" placeholder="Enter notification title..." />
+                <div class="form-text">Maximum 100 characters</div>
+              </div>
+              <div class="mb-3">
+                <label for="cond_subtitle" class="form-label">Message <span class="text-danger">*</span></label>
+                <textarea class="form-control" id="cond_subtitle"
+                  rows="3" required maxlength="200" placeholder="Enter notification message..."></textarea>
+                <div class="form-text">Maximum 200 characters</div>
+              </div>
+              <div class="mb-3">
+                <label for="cond_image_link" class="form-label">Image URL (Optional)</label>
+                <input type="url" class="form-control" id="cond_image_link"
+                  placeholder="https://example.com/image.jpg" />
+              </div>
+              <div id="condImagePreview" class="card mb-3 d-none bg-light">
+                <div class="card-body">
+                  <h6 class="card-subtitle mb-2 text-muted"><i class="fas fa-image me-2"></i>Image Preview</h6>
+                  <div class="text-center">
+                    <img id="condPreviewImage" src="" alt="Notification preview" class="img-fluid rounded"
+                      style="max-height: 200px; max-width: 100%; object-fit: contain;"
+                      onerror="if(document.getElementById('cond_image_link').value.trim()){document.getElementById('condImagePreview').classList.add('d-none');document.getElementById('condImageError').classList.remove('d-none');}" />
+                  </div>
+                </div>
+              </div>
+              <div id="condImageError" class="alert alert-warning d-none">
+                <i class="fas fa-exclamation-triangle me-2"></i>Failed to load image. Please check the URL.
+              </div>
+
+              <!-- Optional schedule -->
+              <div class="mb-3">
+                <div class="form-check form-switch mb-2">
+                  <input class="form-check-input" type="checkbox" id="condScheduleToggle" />
+                  <label class="form-check-label" for="condScheduleToggle">Schedule for later</label>
+                </div>
+                <div id="condScheduleSection" class="d-none">
+                  <input type="datetime-local" class="form-control" id="cond_scheduled_at" />
+                  <div class="form-text" id="condScheduleTimezone">Time in your local timezone. Max 7 days ahead.</div>
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-success btn-lg w-100" id="conditionalSubmitBtn">
+                <i class="fas fa-filter me-2"></i>Send to Matched Users
+              </button>
+            </form>
+          </div>
+
+        </div>
       </div>
     </div>
   </div>
@@ -102,18 +218,27 @@ KathaiShorts Admin{% endblock %} {% block content %}
     <div class="card">
       <div class="card-header bg-info text-white">
         <h5 class="mb-0">
-          <i class="fas fa-info-circle me-2"></i>Guidelines & Best Practices
+          <i class="fas fa-info-circle me-2"></i>Guidelines &amp; Best Practices
         </h5>
       </div>
       <div class="card-body">
-        <h6 class="mb-3">Broadcast Notifications</h6>
+        <h6 class="mb-3">Broadcast</h6>
         <ul class="small">
           <li>Reaches all users with notifications enabled</li>
-          <li>Keep messages clear and concise</li>
-          <li>Optional image enhances engagement</li>
+          <li>Toggle "Schedule for later" to deliver at a future time (up to 7 days)</li>
+          <li>Uses Azure Queue — reliable even if server restarts</li>
+          <li>Cannot be cancelled once scheduled</li>
         </ul>
 
-        <h6 class="mb-3 mt-4">Security & Privacy</h6>
+        <h6 class="mb-3 mt-4">Condition-Based</h6>
+        <ul class="small">
+          <li>Target users who watched, completed, or bookmarked a show</li>
+          <li>Or pick specific users from a manual list</li>
+          <li>Supports immediate or scheduled delivery</li>
+          <li>Only users with notifications enabled receive messages</li>
+        </ul>
+
+        <h6 class="mb-3 mt-4">Security &amp; Privacy</h6>
         <ul class="small">
           <li>Users can opt-out of notifications in app settings</li>
           <li>All notifications respect user preferences</li>
@@ -128,118 +253,386 @@ KathaiShorts Admin{% endblock %} {% block content %}
     box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
     transition: transform 0.2s, box-shadow 0.2s;
   }
-
   .card:hover {
     transform: translateY(-2px);
     box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
   }
-
-  .alert-dismissible {
-    padding-right: 3rem;
+  .spinner-border-sm { width: 1rem; height: 1rem; }
+  .nav-tabs .nav-link { color: #495057; font-weight: 500; }
+  .nav-tabs .nav-link:hover { color: #0d6efd; }
+  .nav-tabs .nav-link.active { color: #0d6efd; font-weight: 600; }
+  .btn-lg { padding: 0.75rem 1.5rem; font-size: 1.1rem; }
+  .tab-content { padding-top: 1rem; }
+  .selected-user-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: #0d6efd; color: white; border-radius: 16px;
+    padding: 2px 10px; margin: 2px; font-size: 0.82rem;
   }
-
-  .spinner-border-sm {
-    width: 1rem;
-    height: 1rem;
-  }
-
-  #showPreview img {
-    background-color: #f8f9fa;
-  }
-
-  .nav-tabs .nav-link {
-    color: #495057;
-    font-weight: 500;
-  }
-
-  .nav-tabs .nav-link:hover {
-    color: #0d6efd;
-  }
-
-  .nav-tabs .nav-link.active {
-    color: #0d6efd;
-    font-weight: 600;
-  }
-
-  .btn-lg {
-    padding: 0.75rem 1.5rem;
-    font-size: 1.1rem;
-  }
-
-  .tab-content {
-    padding-top: 1rem;
+  .selected-user-badge button {
+    background: none; border: none; color: white;
+    font-size: 0.9rem; line-height: 1; padding: 0; cursor: pointer;
   }
 </style>
 
 <script>
-  // Image Preview Handler
+  // ── Helpers ───────────────────────────────────────────────────────────────
+
+  function toLocalISOString(date) {
+    const offset = date.getTimezoneOffset();
+    return new Date(date.getTime() - offset * 60 * 1000).toISOString().slice(0, 16);
+  }
+
+  function formatScheduledTime(isoString) {
+    return new Date(isoString).toLocaleString(undefined, {
+      weekday: "short", year: "numeric", month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit", timeZoneName: "short",
+    });
+  }
+
+  function setScheduleDatetimeConstraints(inputId) {
+    const input = document.getElementById(inputId);
+    const now = new Date();
+    input.min = toLocalISOString(new Date(now.getTime() + 60 * 1000));
+    input.max = toLocalISOString(new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000));
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  }
+
+  // ── Image preview — Broadcast ─────────────────────────────────────────────
   document.getElementById("image_link").addEventListener("input", function () {
-    const imageUrl = this.value.trim();
-    const previewCard = document.getElementById("imagePreview");
-    const previewImage = document.getElementById("previewImage");
-    const errorAlert = document.getElementById("imageError");
-
-    // Hide error alert when user types
-    errorAlert.classList.add("d-none");
-
-    if (imageUrl && imageUrl.startsWith("http")) {
-      previewImage.src = imageUrl;
-      previewCard.classList.remove("d-none");
+    const url = this.value.trim();
+    document.getElementById("imageError").classList.add("d-none");
+    if (url.startsWith("http")) {
+      document.getElementById("previewImage").src = url;
+      document.getElementById("imagePreview").classList.remove("d-none");
     } else {
-      previewCard.classList.add("d-none");
+      document.getElementById("imagePreview").classList.add("d-none");
     }
   });
 
-  // Broadcast Form Handler
-  document
-    .getElementById("broadcastForm")
-    .addEventListener("submit", async function (e) {
-      e.preventDefault();
-      const submitBtn = this.querySelector('button[type="submit"]');
-      const originalBtnText = submitBtn.innerHTML;
+  // ── Image preview — Conditional ───────────────────────────────────────────
+  document.getElementById("cond_image_link").addEventListener("input", function () {
+    const url = this.value.trim();
+    document.getElementById("condImageError").classList.add("d-none");
+    if (url.startsWith("http")) {
+      document.getElementById("condPreviewImage").src = url;
+      document.getElementById("condImagePreview").classList.remove("d-none");
+    } else {
+      document.getElementById("condImagePreview").classList.add("d-none");
+    }
+  });
 
-      submitBtn.disabled = true;
-      submitBtn.innerHTML =
-        '<span class="spinner-border spinner-border-sm me-2"></span>Sending...';
+  // ── Broadcast schedule toggle ─────────────────────────────────────────────
+  document.getElementById("broadcastScheduleToggle").addEventListener("change", function () {
+    const section = document.getElementById("broadcastScheduleSection");
+    const btn = document.getElementById("broadcastSubmitBtn");
+    if (this.checked) {
+      section.classList.remove("d-none");
+      const tz = setScheduleDatetimeConstraints("broadcast_scheduled_at");
+      document.getElementById("broadcastScheduleTimezone").textContent =
+        `Time in your local timezone (${tz}). Max 7 days ahead.`;
+      btn.innerHTML = '<i class="fas fa-clock me-2"></i>Schedule Broadcast';
+      btn.className = "btn btn-warning btn-lg w-100 text-dark fw-semibold";
+    } else {
+      section.classList.add("d-none");
+      btn.innerHTML = '<i class="fas fa-paper-plane me-2"></i>Send Broadcast';
+      btn.className = "btn btn-primary btn-lg w-100";
+    }
+  });
 
-      const formData = new FormData(this);
-      const data = Object.fromEntries(formData.entries());
-      // Force expo notification type
-      data.notification_type = "expo";
+  // ── Broadcast form submit ─────────────────────────────────────────────────
+  document.getElementById("broadcastForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
 
-      try {
-        const response = await fetch("/api/notifications/send-general/", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-CSRFToken": formData.get("csrfmiddlewaretoken"),
-          },
-          body: JSON.stringify(data),
-        });
+    const scheduleEnabled = document.getElementById("broadcastScheduleToggle").checked;
+    const scheduledAtInput = document.getElementById("broadcast_scheduled_at").value;
+    if (scheduleEnabled && !scheduledAtInput) {
+      showAlert("error", "Please select a scheduled date and time.");
+      return;
+    }
 
-        const result = await response.json();
+    const btn = document.getElementById("broadcastSubmitBtn");
+    const original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>${scheduleEnabled ? "Scheduling..." : "Sending..."}`;
 
-        if (response.ok) {
-          const sentCount = result.sent_count || result.total_tokens || 0;
-          showAlert(
-            "success",
-            `Notification sent to ${sentCount} users successfully!`
-          );
-          this.reset();
-          document.getElementById("imagePreview").classList.add("d-none");
-          document.getElementById("imageError").classList.add("d-none");
+    const csrf = this.querySelector('[name=csrfmiddlewaretoken]').value;
+    const imageLink = document.getElementById("image_link").value.trim();
+
+    const data = {
+      title: document.getElementById("broadcast_title").value,
+      subtitle: document.getElementById("broadcast_subtitle").value,
+    };
+    if (imageLink) data.image_link = imageLink;
+    if (scheduleEnabled) data.scheduled_at = new Date(scheduledAtInput).toISOString();
+
+    try {
+      const res = await fetch("/api/notifications/send-general/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify(data),
+      });
+      const result = await res.json();
+      if (res.ok || res.status === 202) {
+        if (scheduleEnabled) {
+          const t = formatScheduledTime(result.scheduled_at || data.scheduled_at);
+          showAlert("success", `Notification scheduled for ${t} — will reach up to ${result.target_users || 0} users.`);
         } else {
-          throw new Error(
-            result.error || result.detail || "Failed to send notification"
-          );
+          const sentCount = result.sent_count || result.total_tokens || 0;
+          showAlert("success", `Notification sent to ${sentCount} users successfully!`);
         }
-      } catch (error) {
-        showAlert("error", error.message);
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = originalBtnText;
+        this.reset();
+        document.getElementById("broadcastScheduleToggle").checked = false;
+        document.getElementById("broadcastScheduleSection").classList.add("d-none");
+        btn.innerHTML = '<i class="fas fa-paper-plane me-2"></i>Send Broadcast';
+        btn.className = "btn btn-primary btn-lg w-100";
+        document.getElementById("imagePreview").classList.add("d-none");
+        document.getElementById("imageError").classList.add("d-none");
+      } else {
+        throw new Error(result.error || result.detail || "Failed to send notification");
       }
+    } catch (err) {
+      showAlert("error", err.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = original;
+    }
+  });
+
+  // ── Condition-Based: load shows on tab activation ─────────────────────────
+  let showsLoaded = false;
+  document.getElementById("conditional-tab").addEventListener("shown.bs.tab", async function () {
+    if (showsLoaded) return;
+    try {
+      const res = await fetch("/dashboard/ajax/notification-shows/");
+      const data = await res.json();
+      const sel = document.getElementById("cond_show_id");
+      sel.innerHTML = '<option value="">— Select a show —</option>';
+      data.shows.forEach(s => {
+        const opt = document.createElement("option");
+        opt.value = s.id;
+        opt.textContent = s.title;
+        sel.appendChild(opt);
+      });
+      showsLoaded = true;
+    } catch (e) {
+      console.error("Failed to load shows", e);
+    }
+  });
+
+  // ── Condition type → show/hide show picker or user list ──────────────────
+  document.getElementById("condition_type").addEventListener("change", function () {
+    const showConds = ["watched_show", "completed_show", "following_show"];
+    const showPicker = document.getElementById("showPickerSection");
+    const userSection = document.getElementById("userListSection");
+    if (showConds.includes(this.value)) {
+      showPicker.classList.remove("d-none");
+      userSection.classList.add("d-none");
+    } else if (this.value === "user_list") {
+      showPicker.classList.add("d-none");
+      userSection.classList.remove("d-none");
+    } else {
+      showPicker.classList.add("d-none");
+      userSection.classList.add("d-none");
+    }
+  });
+
+  // ── Conditional schedule toggle ───────────────────────────────────────────
+  document.getElementById("condScheduleToggle").addEventListener("change", function () {
+    const section = document.getElementById("condScheduleSection");
+    const btn = document.getElementById("conditionalSubmitBtn");
+    if (this.checked) {
+      section.classList.remove("d-none");
+      const tz = setScheduleDatetimeConstraints("cond_scheduled_at");
+      document.getElementById("condScheduleTimezone").textContent =
+        `Time in your local timezone (${tz}). Max 7 days ahead.`;
+      btn.innerHTML = '<i class="fas fa-clock me-2"></i>Schedule to Matched Users';
+    } else {
+      section.classList.add("d-none");
+      btn.innerHTML = '<i class="fas fa-filter me-2"></i>Send to Matched Users';
+    }
+  });
+
+  // ── User search for user_list condition ───────────────────────────────────
+  const selectedUsers = new Map();
+
+  function renderSelectedUsers() {
+    const box = document.getElementById("selectedUsersBox");
+    document.getElementById("cond_user_ids").value = JSON.stringify([...selectedUsers.keys()]);
+    if (selectedUsers.size === 0) {
+      box.innerHTML = '<span class="text-muted small">No users selected yet.</span>';
+      return;
+    }
+    box.innerHTML = "";
+    selectedUsers.forEach((u, id) => {
+      const badge = document.createElement("span");
+      badge.className = "selected-user-badge";
+      badge.innerHTML = `${u.full_name || u.username} <button type="button" aria-label="Remove" data-id="${id}">&times;</button>`;
+      badge.querySelector("button").addEventListener("click", () => {
+        selectedUsers.delete(id);
+        renderSelectedUsers();
+      });
+      box.appendChild(badge);
     });
+  }
+
+  async function searchUsers(query) {
+    if (query.length < 2) return;
+    try {
+      const res = await fetch(`/dashboard/users/search/?q=${encodeURIComponent(query)}`, {
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
+      const data = await res.json();
+      const results = document.getElementById("userSearchResults");
+      results.innerHTML = "";
+      if (!data.users || data.users.length === 0) {
+        results.innerHTML = '<div class="list-group-item text-muted small">No users found.</div>';
+        return;
+      }
+      data.users.forEach(u => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "list-group-item list-group-item-action d-flex justify-content-between align-items-center";
+        item.innerHTML = `
+          <span>${u.full_name || u.username} <small class="text-muted">(${u.username})</small></span>
+          ${selectedUsers.has(u.id) ? '<span class="badge bg-success">Added</span>' : '<span class="badge bg-secondary">Add</span>'}
+        `;
+        item.addEventListener("click", () => {
+          if (!selectedUsers.has(u.id)) {
+            selectedUsers.set(u.id, u);
+            renderSelectedUsers();
+          }
+          results.innerHTML = "";
+          document.getElementById("userSearchInput").value = "";
+        });
+        results.appendChild(item);
+      });
+    } catch (e) {
+      console.error("User search failed", e);
+    }
+  }
+
+  document.getElementById("userSearchBtn").addEventListener("click", () => {
+    searchUsers(document.getElementById("userSearchInput").value.trim());
+  });
+
+  document.getElementById("userSearchInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      searchUsers(e.target.value.trim());
+    }
+  });
+
+  // ── Excel upload ──────────────────────────────────────────────────────────
+  document.getElementById("excelUploadInput").addEventListener("change", async function () {
+    const file = this.files[0];
+    if (!file) return;
+
+    const status = document.getElementById("excelUploadStatus");
+    status.textContent = "Uploading…";
+    status.className = "small text-muted";
+
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("csrfmiddlewaretoken", document.querySelector('[name=csrfmiddlewaretoken]').value);
+
+    try {
+      const res = await fetch("/dashboard/ajax/notification-users-from-excel/", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Upload failed");
+
+      data.users.forEach(u => {
+        if (!selectedUsers.has(u.id)) selectedUsers.set(u.id, u);
+      });
+      renderSelectedUsers();
+
+      status.textContent = `✓ ${data.matched} matched, ${data.unmatched} not found`;
+      status.className = data.unmatched > 0 ? "small text-warning" : "small text-success";
+    } catch (err) {
+      status.textContent = `✗ ${err.message}`;
+      status.className = "small text-danger";
+    }
+
+    this.value = ""; // reset so the same file can be re-uploaded
+  });
+
+  // ── Condition-Based form submit ───────────────────────────────────────────
+  document.getElementById("conditionalForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+
+    const conditionType = document.getElementById("condition_type").value;
+    if (!conditionType) { showAlert("error", "Please select a condition."); return; }
+
+    const showConds = ["watched_show", "completed_show", "following_show"];
+    const showId = document.getElementById("cond_show_id").value;
+    if (showConds.includes(conditionType) && !showId) { showAlert("error", "Please select a show."); return; }
+
+    if (conditionType === "user_list" && selectedUsers.size === 0) {
+      showAlert("error", "Please select at least one user."); return;
+    }
+
+    const title = document.getElementById("cond_title").value.trim();
+    const subtitle = document.getElementById("cond_subtitle").value.trim();
+    if (!title || !subtitle) { showAlert("error", "Title and message are required."); return; }
+
+    const scheduleEnabled = document.getElementById("condScheduleToggle").checked;
+    const scheduledAtInput = document.getElementById("cond_scheduled_at").value;
+    if (scheduleEnabled && !scheduledAtInput) { showAlert("error", "Please select a scheduled date and time."); return; }
+
+    const payload = { condition_type: conditionType, title, subtitle };
+    const imageLink = document.getElementById("cond_image_link").value.trim();
+    if (imageLink) payload.image_link = imageLink;
+    if (showConds.includes(conditionType)) {
+      payload.show_id = parseInt(showId, 10);
+    } else {
+      payload.user_ids = [...selectedUsers.keys()];
+    }
+    if (scheduleEnabled) payload.scheduled_at = new Date(scheduledAtInput).toISOString();
+
+    const btn = document.getElementById("conditionalSubmitBtn");
+    const original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>${scheduleEnabled ? "Scheduling..." : "Sending..."}`;
+
+    const csrf = this.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    try {
+      const res = await fetch("/api/notifications/send-conditional/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify(payload),
+      });
+      const result = await res.json();
+      if (res.ok || res.status === 202) {
+        if (scheduleEnabled) {
+          const t = formatScheduledTime(result.scheduled_at || payload.scheduled_at);
+          showAlert("success", `Notification scheduled for ${t} — will reach up to ${result.target_users || 0} users.`);
+        } else {
+          showAlert("success", `Notification sent to ${result.sent_count || result.target_users || 0} users!`);
+        }
+        this.reset();
+        selectedUsers.clear();
+        renderSelectedUsers();
+        document.getElementById("showPickerSection").classList.add("d-none");
+        document.getElementById("userListSection").classList.add("d-none");
+        document.getElementById("condImagePreview").classList.add("d-none");
+        document.getElementById("condImageError").classList.add("d-none");
+        document.getElementById("condScheduleSection").classList.add("d-none");
+        document.getElementById("condScheduleToggle").checked = false;
+        btn.innerHTML = '<i class="fas fa-filter me-2"></i>Send to Matched Users';
+        document.getElementById("userSearchResults").innerHTML = "";
+      } else {
+        throw new Error(result.error || result.detail || "Failed to send notification");
+      }
+    } catch (err) {
+      showAlert("error", err.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = original;
+    }
+  });
 </script>
 
 {% endblock %}

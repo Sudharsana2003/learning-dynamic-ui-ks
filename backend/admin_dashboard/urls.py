@@ -188,6 +188,25 @@ urlpatterns = [
     path("users/search/", views.user_search, name="user_search"),
     path("users/bulk-actions/", views.user_bulk_actions, name="user_bulk_actions"),
     path("notifications/", views.notification_center, name="notification_center"),
+    path(
+        "notifications/queue/", views.notification_queue_list, name="notification_queue"
+    ),
+    path(
+        "notifications/queue/<int:queue_id>/cancel/",
+        views.notification_cancel,
+        name="notification_cancel",
+    ),
+    path("notifications/log/", views.notification_log, name="notification_log"),
+    path(
+        "ajax/notification-shows/",
+        views.notification_shows_api,
+        name="notification_shows_api",
+    ),
+    path(
+        "ajax/notification-users-from-excel/",
+        views.notification_users_from_excel,
+        name="notification_users_from_excel",
+    ),
     # Purchase & Revenue Management
     path("purchases/", views.purchase_list, name="purchase_list"),
     path(

@@ -6574,6 +6574,206 @@ def notification_center(request):
     return render(request, "admin_dashboard/notification_center.html", context)
 
 
+@login_required
+@requires_user_reader
+def notification_queue_list(request):
+    """Active scheduled notifications waiting in the Azure Queue."""
+    from notification.models import NotificationQueue
+
+    queued = NotificationQueue.objects.select_related("created_by").order_by(
+        "scheduled_at"
+    )
+    return render(
+        request,
+        "admin_dashboard/notification_queue.html",
+        {
+            "queued": queued,
+            "user_role": get_user_role(request.user),
+        },
+    )
+
+
+@login_required
+@requires_content_admin
+def notification_cancel(request, queue_id):
+    """Cancel a queued notification: delete from Azure Queue, move to log as cancelled."""
+    if request.method != "POST":
+        return JsonResponse({"error": "POST required"}, status=405)
+
+    from azure.storage.queue import QueueClient
+
+    from django.conf import settings as django_settings
+
+    from notification.models import NotificationLog, NotificationQueue
+
+    try:
+        queued = NotificationQueue.objects.get(id=queue_id)
+    except NotificationQueue.DoesNotExist:
+        return JsonResponse({"error": "Queued notification not found"}, status=404)
+
+    deleted = 0
+    failed = 0
+
+    if queued.queue_handles:
+        connection_string = getattr(
+            django_settings, "AZURE_STORAGE_CONNECTION_STRING", None
+        )
+        if not connection_string:
+            return JsonResponse({"error": "Azure Storage not configured"}, status=500)
+
+        queue_client = QueueClient.from_connection_string(
+            connection_string, queue_name="notification-queue"
+        )
+
+        for handle in queued.queue_handles:
+            try:
+                queue_client.delete_message(handle["message_id"], handle["pop_receipt"])
+                deleted += 1
+            except Exception as e:
+                logger.warning(
+                    f"Could not delete queue message {handle.get('message_id')}: {e}"
+                )
+                failed += 1
+
+    # Move to log as cancelled
+    NotificationLog.objects.create(
+        notification_type=queued.notification_type,
+        condition_type=queued.condition_type,
+        title=queued.title,
+        body=queued.body,
+        image_link=queued.image_link,
+        show_id=queued.show_id,
+        show_title=queued.show_title,
+        target_user_count=queued.target_user_count,
+        sent_count=None,
+        status=NotificationLog.STATUS_CANCELLED,
+        scheduled_at=queued.scheduled_at,
+        created_by=queued.created_by,
+    )
+    queued.delete()
+
+    logger.info(
+        f"Notification cancelled by {request.user} (id={queue_id}, title={queued.title!r}, "
+        f"azure_deleted={deleted}, azure_failed={failed})"
+    )
+
+    if failed:
+        return JsonResponse(
+            {
+                "success": False,
+                "partial": True,
+                "deleted": deleted,
+                "failed": failed,
+                "error": (
+                    f"{failed} of {deleted + failed} batch message(s) could not be removed from Azure Queue. "
+                    "They may have already been processed — this notification may still be delivered."
+                ),
+            }
+        )
+
+    return JsonResponse(
+        {
+            "success": True,
+            "deleted": deleted,
+        }
+    )
+
+
+@login_required
+@requires_user_reader
+def notification_log(request):
+    """Completed notification history — sent, failed, cancelled."""
+    from notification.models import NotificationLog
+
+    logs = NotificationLog.objects.select_related("created_by").order_by("-created_at")[
+        :200
+    ]
+    return render(
+        request,
+        "admin_dashboard/notification_log.html",
+        {
+            "logs": logs,
+            "user_role": get_user_role(request.user),
+        },
+    )
+
+
+@login_required
+@requires_user_reader
+def notification_shows_api(request):
+    """AJAX endpoint returning active shows for condition-based notification UI."""
+    from contents.models import Show
+
+    shows = Show.objects.filter(is_active=True).order_by("title").values("id", "title")
+    return JsonResponse({"shows": list(shows)})
+
+
+@login_required
+@requires_content_admin
+def notification_users_from_excel(request):
+    """
+    Parse an uploaded Excel file and return matching users.
+
+    Expects a POST with a file field named 'file'.
+    The file should have phone numbers in the first column (header row is skipped).
+    Returns matched users and a count of unmatched phone numbers.
+    """
+    if request.method != "POST":
+        return JsonResponse({"error": "POST required"}, status=405)
+
+    uploaded = request.FILES.get("file")
+    if not uploaded:
+        return JsonResponse({"error": "No file uploaded"}, status=400)
+
+    ext = uploaded.name.rsplit(".", 1)[-1].lower()
+    if ext not in ("xlsx", "xls"):
+        return JsonResponse(
+            {"error": "Only .xlsx and .xls files are supported"}, status=400
+        )
+
+    MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+    if uploaded.size > MAX_FILE_SIZE:
+        return JsonResponse({"error": "File too large (max 10 MB)"}, status=413)
+
+    try:
+        import openpyxl
+
+        wb = openpyxl.load_workbook(uploaded, read_only=True, data_only=True)
+        ws = wb.active
+        rows = list(ws.iter_rows(min_row=2, max_col=1, values_only=True))
+        wb.close()
+    except Exception as e:
+        return JsonResponse({"error": f"Failed to parse file: {e}"}, status=400)
+
+    phone_numbers = []
+    for row in rows:
+        val = row[0]
+        if val is None:
+            continue
+        phone_numbers.append(str(val).strip())
+
+    if not phone_numbers:
+        return JsonResponse({"error": "No phone numbers found in the file"}, status=400)
+
+    phone_numbers = list(set(phone_numbers))
+
+    users = CustomUser.objects.filter(phone_number__in=phone_numbers).values(
+        "id", "username", "full_name", "phone_number"
+    )
+
+    matched_phones = {u["phone_number"] for u in users}
+    unmatched_count = sum(1 for p in phone_numbers if p not in matched_phones)
+
+    return JsonResponse(
+        {
+            "users": list(users),
+            "total_in_file": len(phone_numbers),
+            "matched": len(matched_phones),
+            "unmatched": unmatched_count,
+        }
+    )
+
+
 # ============================================================
 # FEATURE FLAG MANAGEMENT VIEWS
 # ============================================================
