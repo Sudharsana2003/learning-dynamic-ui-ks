@@ -11,6 +11,7 @@ import {
   StyleSheet,
   Platform,
   KeyboardAvoidingView,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -313,12 +314,20 @@ const LoginPage: React.FC = () => {
             />
 
             <TouchableOpacity
-              style={[styles.arrowButton, isValidLength && !loading && styles.arrowButtonActive]}
+              style={[
+                styles.arrowButton,
+                isValidLength && !loading && styles.arrowButtonActive,
+                loading && styles.arrowButtonLoading,
+              ]}
               onPress={handleContinue}
               disabled={loading}
               activeOpacity={0.8}
             >
-              <ArrowSvg width={scaleSize(42)} height={scaleSize(42)} />
+              {loading ? (
+                <ActivityIndicator size="small" color="#CF2E4E" />
+              ) : (
+                <ArrowSvg width={scaleSize(42)} height={scaleSize(42)} />
+              )}
             </TouchableOpacity>
           </View>
 
@@ -479,6 +488,10 @@ const styles = StyleSheet.create({
   },
   arrowButtonActive: {
     backgroundColor: '#CF2E4E',
+  },
+  arrowButtonLoading: {
+    backgroundColor: '#FFFFFFFF',
+    opacity: 0.7,
   },
   errorText: {
     color: '#FF4D6A',

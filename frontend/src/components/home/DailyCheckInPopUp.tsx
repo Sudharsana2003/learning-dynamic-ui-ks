@@ -213,7 +213,7 @@ export default function DailyCheckInPopUp({
                   {t('daily_check_in_popup.title', 'Daily Check in')}
                 </Text>
 
-                {isLoading ? (
+                {isLoading && !checkInStatus ? (
                   <ActivityIndicator
                     size="large"
                     color={colors.text.primary}
@@ -239,13 +239,17 @@ export default function DailyCheckInPopUp({
                     <View style={styles.grid}>{renderDayCards()}</View>
 
                     <TouchableOpacity
-                      onPress={handleCheckIn}
+                      onPress={checkInStatus?.has_checked_in_today ? onClose : handleCheckIn}
                       activeOpacity={0.8}
-                      disabled={!checkInStatus?.can_checkin || isCheckingIn}
+                      disabled={
+                        !checkInStatus?.has_checked_in_today &&
+                        (!checkInStatus?.can_checkin || isCheckingIn)
+                      }
                     >
                       <LinearGradient
                         colors={
-                          !checkInStatus?.can_checkin || isCheckingIn
+                          !checkInStatus?.has_checked_in_today &&
+                          (!checkInStatus?.can_checkin || isCheckingIn)
                             ? ['#666', '#888']
                             : ['#CF2E4E', '#FF9500']
                         }
@@ -258,7 +262,7 @@ export default function DailyCheckInPopUp({
                         ) : (
                           <Text style={[styles.buttonText, { color: colors.text.primary }]}>
                             {checkInStatus?.has_checked_in_today
-                              ? t('daily_check_in_popup.checked_in', 'Checked In!')
+                              ? t('daily_check_in_popup.continue', 'Continue')
                               : t('daily_check_in_popup.check_in_button', 'Check in')}
                           </Text>
                         )}
