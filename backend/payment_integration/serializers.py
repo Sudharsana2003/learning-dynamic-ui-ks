@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from .models import (
     CoinPackage,
+    CoinSystemConfig,
     PurchaseOrder,
     RefundRequest,
     SubscriptionPlan,
@@ -28,6 +29,7 @@ class CoinPackageSerializer(serializers.ModelSerializer):
             "total_coins",
             "coins_per_currency_unit",
             "is_active",
+            "for_new_users_only",
             "revenuecat_product_id",
             "platform_store_id",
             "created_at",

@@ -42,8 +42,8 @@ class PaymentIntegrationTestCase(TestCase):
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["name"], "Test Package")
+        self.assertEqual(len(response.data["packages"]), 1)
+        self.assertEqual(response.data["packages"][0]["name"], "Test Package")
 
     @patch("payment_integration.views.is_feature_enabled", return_value=True)
     def test_create_purchase_order_authenticated(self, mock_feature):
@@ -314,10 +314,10 @@ class CoinPackageAPITest(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         data = response.json()
 
-        self.assertEqual(len(data), 1)
-        self.assertEqual(data[0]["name"], "Test Package")
-        self.assertEqual(data[0]["coins"], 100)
-        self.assertEqual(data[0]["price"], "9.99")
+        self.assertEqual(len(data["packages"]), 1)
+        self.assertEqual(data["packages"][0]["name"], "Test Package")
+        self.assertEqual(data["packages"][0]["coins"], 100)
+        self.assertEqual(data["packages"][0]["price"], "9.99")
 
     @patch("payment_integration.views.is_feature_enabled", return_value=True)
     def test_create_purchase_order_authenticated(self, mock_feature):

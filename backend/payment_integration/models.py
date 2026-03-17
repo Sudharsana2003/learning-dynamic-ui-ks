@@ -22,6 +22,11 @@ class CoinPackage(models.Model):
     is_active = models.BooleanField(default=True)
     display_order = models.PositiveIntegerField(default=0)
 
+    for_new_users_only = models.BooleanField(
+        default=False,
+        help_text="If enabled, this package is shown only to new users (within the new user validity window).",
+    )
+
     # RevenueCat integration fields
     revenuecat_product_id = models.CharField(
         max_length=255, unique=True, null=True, blank=True
@@ -51,6 +56,32 @@ class CoinPackage(models.Model):
     def coins_per_currency_unit(self):
         """Value calculation - coins per currency unit"""
         return self.total_coins / float(self.price)
+
+
+class CoinSystemConfig(models.Model):
+    """Singleton model for global coin system settings."""
+
+    new_user_validity_days = models.PositiveIntegerField(
+        default=7,
+        help_text="No. of days from acc. creation during which a user is considered 'new'",
+    )
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Coin System Config"
+        verbose_name_plural = "Coin System Config"
+
+    def __str__(self):
+        return (
+            f"Coin System Config (new user window: {self.new_user_validity_days} days)"
+        )
+
+    @classmethod
+    def get_solo(cls):
+        """Return the single config row, creating it with defaults if missing."""
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
 
 
 class PaymentMethod(models.Model):

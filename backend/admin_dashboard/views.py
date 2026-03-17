@@ -3892,7 +3892,7 @@ def coin_package_management(request):
     """Coin package management view - Requires coin read permission minimum"""
     from django.db.models import Sum
 
-    from payment_integration.models import CoinPackage
+    from payment_integration.models import CoinPackage, CoinSystemConfig
 
     # Handle POST requests for package operations
     if request.method == "POST":
@@ -3921,6 +3921,7 @@ def coin_package_management(request):
                     or None,
                     platform_store_id=request.POST.get("platform_store_id", ""),
                     is_active=bool(request.POST.get("is_active")),
+                    for_new_users_only=bool(request.POST.get("for_new_users_only")),
                 )
                 messages.success(
                     request, f'Coin package "{package.name}" created successfully!'
@@ -3954,6 +3955,9 @@ def coin_package_management(request):
                 )
                 package.platform_store_id = request.POST.get("platform_store_id", "")
                 package.is_active = bool(request.POST.get("is_active"))
+                package.for_new_users_only = bool(
+                    request.POST.get("for_new_users_only")
+                )
                 package.save()
 
                 messages.success(
@@ -3964,10 +3968,36 @@ def coin_package_management(request):
             except Exception as e:
                 messages.error(request, f"Error updating package: {str(e)}")
 
+        elif action == "update_coin_system_config":
+            if not (
+                request.user.is_superuser
+                or check_role_permission(request.user, "coin", "update")
+            ):
+                messages.error(
+                    request,
+                    "You do not have permission to update coin system settings.",
+                )
+                return redirect("admin_dashboard:coin_package_management")
+
+            try:
+                validity_days = int(request.POST.get("new_user_validity_days", 7))
+                if validity_days < 0:
+                    raise ValueError("Validity days must be non-negative.")
+                config = CoinSystemConfig.get_solo()
+                config.new_user_validity_days = validity_days
+                config.save()
+                messages.success(
+                    request,
+                    f"New user validity updated to {validity_days} day(s).",
+                )
+            except (ValueError, TypeError) as e:
+                messages.error(request, f"Invalid value: {str(e)}")
+
         return redirect("admin_dashboard:coin_package_management")
 
     # Get all coin packages
     packages = CoinPackage.objects.all().order_by("-created_at")
+    coin_system_config = CoinSystemConfig.get_solo()
 
     # Calculate aggregate statistics
     if packages:
@@ -3996,6 +4026,7 @@ def coin_package_management(request):
         "avg_package_price": avg_package_price,
         "total_coin_value": total_coin_value,
         "active_packages_count": active_packages_count,
+        "coin_system_config": coin_system_config,
     }
 
     return render(request, "admin_dashboard/coin_package_management.html", context)

@@ -41,9 +41,6 @@ interface BuyCoinsModalProps {
   onClose: () => void;
   onPurchaseSuccess: () => void;
   onModalHide?: () => void;
-  isFirstTimeUser?: boolean;
-  /** DEV ONLY: skip API fetch and use these packages */
-  devPackages?: CoinPackageExtended[];
 }
 
 const getPackageIcon = (pkg: CoinPackageExtended) => {
@@ -60,8 +57,6 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   userBalance,
   onClose,
   onPurchaseSuccess,
-  isFirstTimeUser = false,
-  devPackages,
 }) => {
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
@@ -69,6 +64,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const [packages, setPackages] = useState<CoinPackageExtended[]>([]);
+  const [isNewUser, setIsNewUser] = useState(false);
   const [loading, setLoading] = useState(false);
   const [purchasingId, setPurchasingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,25 +82,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
     loading: weekendLoading,
   } = useWeekendOffer();
 
-  const fetchCoinPackages = useCallback(async () => {
-    if (devPackages) {
-      setPackages(devPackages);
-      return;
-    }
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getCoinPackages();
-      setPackages(response.data);
-    } catch {
-      setError(t('buy_coins_modal.failed_to_load_packages'));
-    } finally {
-      setLoading(false);
-    }
-  }, [t, devPackages]);
-
   const fetchPlans = useCallback(async () => {
-    if (isFirstTimeUser) return;
     try {
       setPlansLoading(true);
       const [plansData, statusData] = await Promise.all([
@@ -118,14 +96,31 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
     } finally {
       setPlansLoading(false);
     }
-  }, [isFirstTimeUser]);
+  }, []);
+
+  const fetchCoinPackages = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await getCoinPackages();
+      const { is_new_user, packages: pkgs } = response.data;
+      setIsNewUser(is_new_user);
+      setPackages(pkgs);
+      if (!is_new_user) {
+        fetchPlans();
+      }
+    } catch {
+      setError(t('buy_coins_modal.failed_to_load_packages'));
+    } finally {
+      setLoading(false);
+    }
+  }, [t, fetchPlans]);
 
   useEffect(() => {
     if (visible) {
       fetchCoinPackages();
-      fetchPlans();
     }
-  }, [visible, fetchCoinPackages, fetchPlans]);
+  }, [visible, fetchCoinPackages]);
 
   const handleBuy = async (pkg: CoinPackageExtended) => {
     setPurchasingId(pkg.id);
@@ -174,7 +169,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   if (!visible) return null;
 
   // ── Existing user view — mirrors MembershipScreen layout ──────────────────
-  if (!isFirstTimeUser) {
+  if (!isNewUser) {
     return (
       <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />

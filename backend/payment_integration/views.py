@@ -19,6 +19,7 @@ from utils.request_utils import get_client_ip
 
 from .models import (
     CoinPackage,
+    CoinSystemConfig,
     PurchaseFailure,
     PurchaseOrder,
     SubscriptionPlan,
@@ -38,16 +39,54 @@ logger = logging.getLogger(__name__)
 
 
 class CoinPackagesView(APIView):
-    """Get available coin packages for purchase"""
+    """Get available coin packages for purchase, filtered by whether the user is new."""
 
     def get(self, request):
-        """Get all active coin packages"""
-        if not is_feature_enabled("enable_coin_system"):
-            return Response([], status=status.HTTP_200_OK)
+        """Return active coin packages relevant to the requesting user.
 
-        packages = CoinPackage.objects.filter(is_active=True)
+        If the user is authenticated and their account is within the
+        configured new-user validity window, only ``for_new_users_only=True``
+        packages are returned.  Otherwise only ``for_new_users_only=False``
+        packages are returned.
+
+        Response shape:
+            {
+                "is_new_user": <bool>,
+                "new_user_validity_days": <int>,
+                "packages": [...]
+            }
+        """
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        if not is_feature_enabled("enable_coin_system"):
+            return Response(
+                {"is_new_user": False, "new_user_validity_days": 0, "packages": []},
+                status=status.HTTP_200_OK,
+            )
+
+        config = CoinSystemConfig.get_solo()
+
+        if request.user.is_authenticated:
+            cutoff = request.user.date_joined + timedelta(
+                days=config.new_user_validity_days
+            )
+            is_new_user = timezone.now() <= cutoff
+        else:
+            is_new_user = False
+
+        packages = CoinPackage.objects.filter(
+            is_active=True, for_new_users_only=is_new_user
+        )
         serializer = CoinPackageSerializer(packages, many=True)
-        return etag_response(request, serializer.data)
+
+        data = {
+            "is_new_user": is_new_user,
+            "new_user_validity_days": config.new_user_validity_days,
+            "packages": serializer.data,
+        }
+        return etag_response(request, data)
 
 
 class CreatePurchaseOrderView(APIView):

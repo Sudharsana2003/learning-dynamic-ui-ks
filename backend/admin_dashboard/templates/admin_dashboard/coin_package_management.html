@@ -128,6 +128,26 @@
 .inactive-badge {
     background: rgba(239, 68, 68, 0.9);
 }
+
+.new-user-badge {
+    position: absolute;
+    top: 3rem;
+    right: 1rem;
+    background: rgba(234, 179, 8, 0.95);
+    color: #1a1a1a;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.config-card {
+    background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+    color: white;
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
 </style>
 {% endblock %}
 
@@ -216,16 +236,62 @@
         </div>
     </div>
 
+    <!-- New User Settings Card -->
+    <div class="config-card">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h5 class="mb-1"><i class="fas fa-user-clock me-2"></i>New User Package Window</h5>
+                <p class="mb-0 opacity-75 small">
+                    Users are shown <strong>new-user packages</strong> for this many days after registration.
+                    After that, they see the regular packages.
+                </p>
+            </div>
+            {% if is_super_admin or user_permissions.coin.can_update %}
+            <form method="post" class="d-flex align-items-center gap-2" style="min-width:260px;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_coin_system_config">
+                <div class="input-group">
+                    <input type="number" class="form-control" name="new_user_validity_days"
+                           value="{{ coin_system_config.new_user_validity_days }}"
+                           min="0" max="365" style="max-width:100px;" required>
+                    <span class="input-group-text bg-white text-dark">days</span>
+                    <button type="submit" class="btn btn-light text-primary fw-semibold">Save</button>
+                </div>
+            </form>
+            {% else %}
+            <div class="d-flex align-items-center gap-2">
+                <span class="fs-4 fw-bold">{{ coin_system_config.new_user_validity_days }} days</span>
+                <span class="badge bg-light text-dark"><i class="fas fa-lock me-1"></i>Read-only</span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Package Filter -->
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <label for="packageTypeFilter" class="form-label mb-0 text-muted small fw-semibold">Filter:</label>
+        <select id="packageTypeFilter" class="form-select form-select-sm" style="width:auto;">
+            <option value="all">All Packages</option>
+            <option value="regular">Regular</option>
+            <option value="new_user">New User</option>
+        </select>
+        <span class="text-muted small" id="filterResultCount"></span>
+    </div>
+
     <!-- Package Grid -->
-    <div class="row">
+    <div class="row" id="packageGrid">
         {% for package in packages %}
-        <div class="col-md-4">
+        <div class="col-md-4 pkg-card-col" data-type="{% if package.for_new_users_only %}new_user{% else %}regular{% endif %}">
             <div class="package-card">
                 <div class="package-header {% if forloop.counter == 2 %}package-popular{% elif forloop.counter == 3 %}package-premium{% endif %}">
                     {% if package.is_active %}
                     <div class="active-badge">Active</div>
                     {% else %}
                     <div class="active-badge inactive-badge">Inactive</div>
+                    {% endif %}
+
+                    {% if package.for_new_users_only %}
+                    <div class="new-user-badge">New User</div>
                     {% endif %}
 
                     <div class="coin-icon">
@@ -279,7 +345,7 @@
                     <div class="d-flex gap-2">
                         {% if is_super_admin or user_permissions.coin.can_update %}
                             <button type="button" class="btn btn-outline-primary btn-sm flex-fill"
-                                    onclick="editPackage({{ package.id }}, '{{ package.name }}', {{ package.coins }}, {{ package.bonus_coins }}, {{ package.price }}, '{{ package.currency }}', {{ package.display_order }}, '{{ package.revenuecat_product_id|default:'' }}', '{{ package.platform_store_id|default:'' }}', '{{ package.description|default:'' }}', {{ package.is_active|yesno:'true,false' }})">
+                                    onclick="editPackage({{ package.id }}, '{{ package.name }}', {{ package.coins }}, {{ package.bonus_coins }}, {{ package.price }}, '{{ package.currency }}', {{ package.display_order }}, '{{ package.revenuecat_product_id|default:'' }}', '{{ package.platform_store_id|default:'' }}', '{{ package.description|default:'' }}', {{ package.is_active|yesno:'true,false' }}, {{ package.for_new_users_only|yesno:'true,false' }})">
                                 <i class="fas fa-edit"></i> Edit
                             </button>
                             <form method="post" action="{% url 'admin_dashboard:coin_package_toggle_active' package.id %}"
@@ -388,7 +454,7 @@
                                        min="0.01" step="0.01" max="999.99" required>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <div class="mb-3">
                                 <label for="packageCurrency" class="form-label">Currency</label>
                                 <select class="form-control" id="packageCurrency" name="currency">
@@ -406,12 +472,18 @@
                                        min="0" max="100" value="0">
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <div class="mb-3">
                                 <label class="form-label">&nbsp;</label>
-                                <div class="form-check mt-2">
-                                    <input class="form-check-input" type="checkbox" id="packageActive" name="is_active" checked>
-                                    <label class="form-check-label" for="packageActive">Active</label>
+                                <div class="d-flex gap-4 mt-2">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="packageActive" name="is_active" checked>
+                                        <label class="form-check-label" for="packageActive">Active</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="packageForNewUser" name="for_new_users_only">
+                                        <label class="form-check-label" for="packageForNewUser">New User</label>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -516,7 +588,7 @@
                                        min="0.01" step="0.01" max="999.99" required>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <div class="mb-3">
                                 <label for="editPackageCurrency" class="form-label">Currency</label>
                                 <select class="form-control" id="editPackageCurrency" name="currency">
@@ -534,12 +606,18 @@
                                        min="0" max="100">
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <div class="mb-3">
                                 <label class="form-label">&nbsp;</label>
-                                <div class="form-check mt-2">
-                                    <input class="form-check-input" type="checkbox" id="editPackageActive" name="is_active">
-                                    <label class="form-check-label" for="editPackageActive">Active</label>
+                                <div class="d-flex gap-4 mt-2">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="editPackageActive" name="is_active">
+                                        <label class="form-check-label" for="editPackageActive">Active</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="editPackageForNewUser" name="for_new_users_only">
+                                        <label class="form-check-label" for="editPackageForNewUser">New User</label>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -632,7 +710,7 @@ const editPricePerCoin = document.getElementById('editPricePerCoin');
     });
 });
 
-function editPackage(id, name, coins, bonusCoins, price, currency, displayOrder, revenuecatProductId, platformStoreId, description, isActive) {
+function editPackage(id, name, coins, bonusCoins, price, currency, displayOrder, revenuecatProductId, platformStoreId, description, isActive, forNewUser) {
     document.getElementById('editPackageId').value = id;
     document.getElementById('editPackageName').value = name;
     document.getElementById('editPackageCoins').value = coins;
@@ -644,6 +722,7 @@ function editPackage(id, name, coins, bonusCoins, price, currency, displayOrder,
     document.getElementById('editPackageStoreId').value = platformStoreId;
     document.getElementById('editPackageDescription').value = description;
     document.getElementById('editPackageActive').checked = isActive;
+    document.getElementById('editPackageForNewUser').checked = forNewUser;
 
     // Update price per coin display
     updatePricePerCoin(editPackageCoins, editPackagePrice, editPricePerCoin);
@@ -657,6 +736,7 @@ document.getElementById('createPackageModal').addEventListener('show.bs.modal', 
     const form = this.querySelector('form');
     form.reset();
     document.getElementById('packageActive').checked = true;
+    document.getElementById('packageForNewUser').checked = false;
     document.getElementById('pricePerCoin').textContent = '₹0.00';
 });
 
@@ -739,5 +819,25 @@ document.querySelector('#createPackageModal form').addEventListener('submit', fu
         }
     }
 });
+
+// Package type filter dropdown
+(function () {
+    const cols = document.querySelectorAll('.pkg-card-col');
+    const resultCount = document.getElementById('filterResultCount');
+
+    function applyFilter(filter) {
+        let visible = 0;
+        cols.forEach(col => {
+            const show = filter === 'all' || col.dataset.type === filter;
+            col.style.display = show ? '' : 'none';
+            if (show) visible++;
+        });
+        resultCount.textContent = filter === 'all' ? '' : `${visible} package${visible !== 1 ? 's' : ''}`;
+    }
+
+    document.getElementById('packageTypeFilter').addEventListener('change', function () {
+        applyFilter(this.value);
+    });
+})();
 </script>
 {% endblock %}

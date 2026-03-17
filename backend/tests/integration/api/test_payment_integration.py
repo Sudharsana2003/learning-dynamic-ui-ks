@@ -2,6 +2,7 @@
 Payment integration tests to improve coverage
 """
 
+from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -10,6 +11,7 @@ from rest_framework.test import APIClient
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 
 from coin_management.models import UserCoin
 from payment_integration.models import CoinPackage, PurchaseOrder
@@ -31,6 +33,10 @@ class CoinPackageAPITestCase(TestCase):
         )
         self.client.force_authenticate(user=self.user)
 
+        # Back-date user so is_new_user=False (packages use for_new_users_only=False default)
+        self.user.date_joined = timezone.now() - timedelta(days=30)
+        self.user.save()
+
         # Create test packages
         self.package1 = CoinPackage.objects.create(
             name="Small Package",
@@ -50,11 +56,12 @@ class CoinPackageAPITestCase(TestCase):
             bonus_coins=50,
         )
 
-    def test_list_coin_packages(self):
+    @patch("payment_integration.views.is_feature_enabled", return_value=True)
+    def test_list_coin_packages(self, mock_feature):
         """Test listing coin packages"""
         response = self.client.get("/api/payments/packages/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertGreaterEqual(len(response.data), 2)
+        self.assertGreaterEqual(len(response.data["packages"]), 2)
 
     def test_get_coin_package_detail(self):
         """Test getting package detail"""
@@ -63,7 +70,8 @@ class CoinPackageAPITestCase(TestCase):
             response.status_code, [status.HTTP_200_OK, status.HTTP_404_NOT_FOUND]
         )
 
-    def test_inactive_packages_not_listed(self):
+    @patch("payment_integration.views.is_feature_enabled", return_value=True)
+    def test_inactive_packages_not_listed(self, mock_feature):
         """Test that inactive packages are not returned"""
         CoinPackage.objects.create(
             name="Inactive Package",
@@ -78,7 +86,7 @@ class CoinPackageAPITestCase(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         # Should only have 2 active packages
-        active_package_ids = [pkg["id"] for pkg in response.data if "id" in pkg]
+        active_package_ids = [pkg["id"] for pkg in response.data["packages"]]
         self.assertEqual(len(active_package_ids), 2)
 
 

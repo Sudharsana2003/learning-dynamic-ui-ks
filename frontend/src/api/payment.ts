@@ -6,6 +6,7 @@ import type {
   RestorePurchasesResponse,
   WeekendPassActiveResponse,
   WeekendPassVerifyResponse,
+  CoinPackagesResponse,
 } from '@/types/payment';
 import type { AxiosRequestConfig } from 'axios';
 
@@ -15,7 +16,7 @@ import type { AxiosRequestConfig } from 'axios';
 
 // Get available coin packages
 export const getCoinPackages = (config?: AxiosRequestConfig) =>
-  apiClient.get('/payments/packages/', config);
+  apiClient.get<CoinPackagesResponse>('/payments/packages/', config);
 
 // Verify purchase with backend (client-side fallback for webhook)
 export const verifyPurchase = (data: {

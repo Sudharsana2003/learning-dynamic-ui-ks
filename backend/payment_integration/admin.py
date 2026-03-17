@@ -3,6 +3,7 @@ from django.utils.html import format_html
 
 from .models import (
     CoinPackage,
+    CoinSystemConfig,
     PaymentMethod,
     PurchaseOrder,
     RefundRequest,
@@ -24,10 +25,11 @@ class CoinPackageAdmin(admin.ModelAdmin):
         "price",
         "currency",
         "coins_per_unit",
+        "for_new_users_only",
         "is_active",
         "display_order",
     ]
-    list_filter = ["is_active", "currency", "created_at"]
+    list_filter = ["is_active", "for_new_users_only", "currency", "created_at"]
     search_fields = ["name", "revenuecat_product_id", "platform_store_id"]
     ordering = ["display_order", "price"]
     list_editable = ["is_active", "display_order"]
@@ -51,7 +53,10 @@ class CoinPackageAdmin(admin.ModelAdmin):
             "Store Integration",
             {"fields": ("revenuecat_product_id", "platform_store_id")},
         ),
-        ("Display Settings", {"fields": ("is_active", "display_order")}),
+        (
+            "Display Settings",
+            {"fields": ("is_active", "for_new_users_only", "display_order")},
+        ),
         (
             "Timestamps",
             {"fields": ("created_at", "updated_at"), "classes": ("collapse",)},
@@ -237,6 +242,32 @@ class WeekendPassOfferAdmin(admin.ModelAdmin):
         ),
     )
     readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(CoinSystemConfig)
+class CoinSystemConfigAdmin(admin.ModelAdmin):
+    """Singleton admin — only one row (pk=1) should ever exist."""
+
+    fieldsets = (
+        (
+            "New User Settings",
+            {
+                "fields": ("new_user_validity_days",),
+                "description": (
+                    "Number of days from account creation during which a user is shown "
+                    "new-user coin packages instead of regular ones."
+                ),
+            },
+        ),
+        ("Timestamps", {"fields": ("updated_at",), "classes": ("collapse",)}),
+    )
+    readonly_fields = ["updated_at"]
+
+    def has_add_permission(self, request):
+        return not CoinSystemConfig.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(UserWeekendPass)

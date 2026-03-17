@@ -3,6 +3,8 @@
  * API response types for payment integration and RevenueCat subscriptions.
  */
 
+import { CoinPackage } from '@/services/PurchaseService';
+
 // ============================================================================
 // SUBSCRIPTION TYPES
 // ============================================================================
@@ -133,4 +135,10 @@ export interface WeekendPassVerifyResponse {
   coins_credited?: number;
   already_completed?: boolean;
   error?: string;
+}
+
+export interface CoinPackagesResponse {
+  is_new_user: boolean;
+  new_user_validity_days: number;
+  packages: CoinPackage[];
 }
