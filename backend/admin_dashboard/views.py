@@ -872,6 +872,7 @@ def episode_edit(request, episode_id):
                         "episode_number",
                         "coin_cost",
                         "unlock_time",
+                        "season_id",
                         "is_active",
                     ]
                 )
