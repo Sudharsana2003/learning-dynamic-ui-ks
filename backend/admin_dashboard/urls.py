@@ -695,7 +695,6 @@ urlpatterns = [
     path("faqs/<int:faq_id>/delete/", faq_views.delete_faq, name="delete_faq"),
     # App Version Management (Super Admin only)
     path("app-versions/", views.app_version_list, name="app_version_list"),
-    path("app-versions/create/", views.app_version_create, name="app_version_create"),
     path(
         "app-versions/<int:config_id>/edit/",
         views.app_version_edit,
@@ -705,10 +704,5 @@ urlpatterns = [
         "app-versions/<int:config_id>/toggle/",
         views.app_version_toggle,
         name="app_version_toggle",
-    ),
-    path(
-        "app-versions/<int:config_id>/delete/",
-        views.app_version_delete,
-        name="app_version_delete",
     ),
 ]

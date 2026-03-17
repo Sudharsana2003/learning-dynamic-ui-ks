@@ -4,25 +4,9 @@
 {% block title %}App Version Management - Kadhai Shorts Admin{% endblock %}
 
 {% block content %}
-<style>
-  .page-header-with-action { position:relative; padding-top:0.25rem; }
-  .page-header-with-action .page-action-btn { position:absolute; top:0; right:0; }
-  .page-header-with-action h2 { margin-right:14rem; }
-  @media (max-width: 576px) {
-    .page-header-with-action .page-action-btn { position:static; margin-top:.75rem; }
-    .page-header-with-action h2 { margin-right:0; }
-  }
-</style>
-<div class="page-header-with-action mb-4">
-    <div class="pe-5">
-        <h2><i class="fas fa-mobile-alt me-2"></i>App Version Management</h2>
-        <p class="text-muted mb-0">Configure version requirements and update prompts for mobile apps</p>
-    </div>
-    <div class="page-action-btn">
-        <a href="{% url 'admin_dashboard:app_version_create' %}" class="btn btn-primary">
-            <i class="fas fa-plus me-2"></i>Add Platform
-        </a>
-    </div>
+<div class="mb-4">
+    <h2><i class="fas fa-mobile-alt me-2"></i>App Version Management</h2>
+    <p class="text-muted mb-0">Configure version requirements and update prompts for mobile apps</p>
 </div>
 
 <!-- Stats Cards -->
@@ -89,176 +73,126 @@
     </div>
 </div>
 
-<!-- Version Configs Table -->
-<div class="card">
-    <div class="card-header">
-        <h5 class="mb-0"><i class="fas fa-list me-2"></i>Version Configurations</h5>
-    </div>
-    <div class="card-body">
-        {% if configs %}
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>Platform</th>
-                        <th>Latest Version</th>
-                        <th>Min Dismissable</th>
-                        <th>Min Force Update</th>
-                        <th>Status</th>
-                        <th>Last Updated</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for config in configs %}
-                    <tr>
-                        <td>
-                            {% if config.platform == 'android' %}
-                            <span class="badge bg-success">
-                                <i class="fab fa-android me-1"></i>Android
-                            </span>
-                            {% else %}
-                            <span class="badge bg-secondary">
-                                <i class="fab fa-apple me-1"></i>iOS
-                            </span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            <code class="bg-light px-2 py-1 rounded">{{ config.latest_version }}</code>
-                        </td>
-                        <td>
-                            <code class="bg-warning bg-opacity-25 px-2 py-1 rounded">{{ config.min_dismissable_version }}</code>
-                        </td>
-                        <td>
-                            <code class="bg-danger bg-opacity-25 px-2 py-1 rounded">{{ config.min_force_update_version }}</code>
-                        </td>
-                        <td>
-                            {% if config.is_active %}
-                            <span class="badge bg-success">
-                                <i class="fas fa-toggle-on me-1"></i>Active
-                            </span>
-                            {% else %}
-                            <span class="badge bg-secondary">
-                                <i class="fas fa-toggle-off me-1"></i>Inactive
-                            </span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            <small class="text-muted">
-                                {{ config.updated_at|date:"M d, Y H:i" }}
-                                {% if config.updated_by %}
-                                <br>by {{ config.updated_by.username }}
-                                {% endif %}
-                            </small>
-                        </td>
-                        <td>
-                            <div class="btn-group" role="group">
-                                <!-- Edit button -->
-                                <a href="{% url 'admin_dashboard:app_version_edit' config.id %}"
-                                   class="btn btn-sm btn-outline-primary" title="Edit">
-                                    <i class="fas fa-edit"></i>
-                                </a>
+<!-- Version Configs Table + Guideline Side Panel -->
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-list me-2"></i>Version Configurations</h5>
+            </div>
+            <div class="card-body">
+                {% if configs %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Platform</th>
+                                <th>Latest Version</th>
+                                <th>Min Dismissable</th>
+                                <th>Min Force Update</th>
+                                <th>Status</th>
+                                <th>Last Updated</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for config in configs %}
+                            <tr>
+                                <td>
+                                    {% if config.platform == 'android' %}
+                                    <span class="badge bg-success">
+                                        <i class="fab fa-android me-1"></i>Android
+                                    </span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">
+                                        <i class="fab fa-apple me-1"></i>iOS
+                                    </span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <code class="bg-light px-2 py-1 rounded">{{ config.latest_version }}</code>
+                                </td>
+                                <td>
+                                    <code class="bg-warning bg-opacity-25 px-2 py-1 rounded">{{ config.min_dismissable_version }}</code>
+                                </td>
+                                <td>
+                                    <code class="bg-danger bg-opacity-25 px-2 py-1 rounded">{{ config.min_force_update_version }}</code>
+                                </td>
+                                <td>
+                                    {% if config.is_active %}
+                                    <span class="badge bg-success">
+                                        <i class="fas fa-toggle-on me-1"></i>Active
+                                    </span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">
+                                        <i class="fas fa-toggle-off me-1"></i>Inactive
+                                    </span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <small class="text-muted">
+                                        {{ config.updated_at|date:"M d, Y H:i" }}
+                                        {% if config.updated_by %}
+                                        <br>by {{ config.updated_by.username }}
+                                        {% endif %}
+                                    </small>
+                                </td>
+                                <td>
+                                    <div class="btn-group" role="group">
+                                        <!-- Edit button -->
+                                        <a href="{% url 'admin_dashboard:app_version_edit' config.id %}"
+                                           class="btn btn-sm btn-outline-primary" title="Edit">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
 
-                                <!-- Toggle button -->
-                                <form method="post" action="{% url 'admin_dashboard:app_version_toggle' config.id %}"
-                                      style="display: inline;">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-{% if config.is_active %}warning{% else %}success{% endif %}"
-                                            title="{% if config.is_active %}Disable{% else %}Enable{% endif %}">
-                                        <i class="fas fa-{% if config.is_active %}pause{% else %}play{% endif %}"></i>
-                                    </button>
-                                </form>
+                                        <!-- Toggle button -->
+                                        <form method="post" action="{% url 'admin_dashboard:app_version_toggle' config.id %}"
+                                              style="display: inline;">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-outline-{% if config.is_active %}warning{% else %}success{% endif %}"
+                                                    title="{% if config.is_active %}Disable{% else %}Enable{% endif %}">
+                                                <i class="fas fa-{% if config.is_active %}pause{% else %}play{% endif %}"></i>
+                                            </button>
+                                        </form>
 
-                                <!-- Delete button -->
-                                <button type="button" class="btn btn-sm btn-outline-danger"
-                                        data-bs-toggle="modal" data-bs-target="#deleteModal{{ config.id }}"
-                                        title="Delete">
-                                    <i class="fas fa-trash"></i>
-                                </button>
-                            </div>
-
-                            <!-- Delete Confirmation Modal -->
-                            <div class="modal fade" id="deleteModal{{ config.id }}" tabindex="-1">
-                                <div class="modal-dialog">
-                                    <div class="modal-content">
-                                        <div class="modal-header">
-                                            <h5 class="modal-title">Confirm Delete</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <p>Are you sure you want to delete the version config for <strong>{{ config.get_platform_display }}</strong>?</p>
-                                            <div class="alert alert-warning">
-                                                <i class="fas fa-exclamation-triangle me-2"></i>
-                                                This will disable version checking for this platform. Users won't see update prompts.
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                            <form method="post" action="{% url 'admin_dashboard:app_version_delete' config.id %}"
-                                                  style="display: inline;">
-                                                {% csrf_token %}
-                                                <button type="submit" class="btn btn-danger">
-                                                    <i class="fas fa-trash me-2"></i>Delete
-                                                </button>
-                                            </form>
-                                        </div>
                                     </div>
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-mobile-alt fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">No version configurations found. Run <code>python manage.py seed_app_versions</code> to create them.</p>
+                </div>
+                {% endif %}
+            </div>
         </div>
-        {% else %}
-        <div class="text-center py-5">
-            <i class="fas fa-mobile-alt fa-3x text-muted mb-3"></i>
-            <p class="text-muted">No version configurations yet.</p>
-            <a href="{% url 'admin_dashboard:app_version_create' %}" class="btn btn-primary">
-                <i class="fas fa-plus me-2"></i>Add First Platform
-            </a>
-        </div>
-        {% endif %}
     </div>
-</div>
 
-<!-- How It Works Card -->
-<div class="card mt-4">
-    <div class="card-header">
-        <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>How Version Checking Works</h5>
-    </div>
-    <div class="card-body">
-        <div class="row">
-            <div class="col-md-4">
-                <h6><i class="fas fa-check-circle text-success me-2"></i>Latest Version</h6>
-                <p class="text-muted small">The current version available in app stores. Users on this version see no prompts.</p>
+    <!-- How It Works Sidebar -->
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>How Version Checking Works</h5>
             </div>
-            <div class="col-md-4">
-                <h6><i class="fas fa-exclamation-circle text-warning me-2"></i>Min Dismissable</h6>
-                <p class="text-muted small">Users below this version see a dismissable update prompt. They can skip the update.</p>
-            </div>
-            <div class="col-md-4">
-                <h6><i class="fas fa-times-circle text-danger me-2"></i>Min Force Update</h6>
-                <p class="text-muted small">Users below this version see a mandatory update prompt. They must update to continue.</p>
+            <div class="card-body">
+                <div class="mb-3">
+                    <h6><i class="fas fa-check-circle text-success me-2"></i>Latest Version</h6>
+                    <p class="text-muted small">The current version available in app stores. Users on this version see no prompts.</p>
+                </div>
+                <div class="mb-3">
+                    <h6><i class="fas fa-exclamation-circle text-warning me-2"></i>Min Dismissable</h6>
+                    <p class="text-muted small">Users below this version see a dismissable update prompt. They can skip the update.</p>
+                </div>
+                <div>
+                    <h6><i class="fas fa-times-circle text-danger me-2"></i>Min Force Update</h6>
+                    <p class="text-muted small">Users below this version see a mandatory update prompt. They must update to continue.</p>
+                </div>
             </div>
         </div>
-        <hr>
-        <h6>API Endpoint:</h6>
-        <pre class="bg-light p-3 rounded"><code>POST /user_management/version/check/
-{
-    "app_version": "0.0.2",
-    "platform": "android"
-}
-
-Response:
-{
-    "needs_update": true,
-    "update_type": "dismissable",  // "none", "dismissable", or "force"
-    "latest_version": "0.0.3",
-    "current_version": "0.0.2",
-    "platform": "android"
-}</code></pre>
     </div>
 </div>
 {% endblock %}
