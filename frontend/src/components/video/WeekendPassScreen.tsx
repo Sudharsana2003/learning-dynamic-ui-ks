@@ -23,6 +23,7 @@ import { useWeekendOffer } from '@/hooks/useWeekendOffer';
 import { PurchaseService, CoinPackage } from '@/services/PurchaseService';
 import { verifyWeekendPassPurchase } from '@/api/payment';
 import { useUserBalance } from '@/contexts/UserBalanceContext';
+import { scaleFontSize, scaleSize } from '@/utils/responsiveUtils';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const CrownIcon = require('@assets/weekendOffer/Crown Icon.svg').default;
@@ -201,7 +202,7 @@ const WeekendPassScreen: React.FC = () => {
           {offer?.icon_url ? (
             <Image source={{ uri: offer.icon_url }} style={styles.heroIcon} />
           ) : (
-            <CrownIcon width={75} height={75} />
+            <CrownIcon width={scaleSize(75)} height={scaleSize(75)} />
           )}
         </View>
 
@@ -238,7 +239,7 @@ const WeekendPassScreen: React.FC = () => {
         {/* Countdown timer card */}
         <View style={styles.timerCard}>
           <View style={styles.timerLabelRow}>
-            <ClockIcon width={18} height={18} color={colors.text.primary} />
+            <ClockIcon width={scaleSize(18)} height={scaleSize(18)} color={colors.text.primary} />
             <Text style={styles.timerLabelText}> {t('weekend_pass.offer_expires')}</Text>
           </View>
           <View style={styles.timerRow}>
@@ -271,7 +272,7 @@ const WeekendPassScreen: React.FC = () => {
               {/* Card title row */}
               <View style={styles.cardTitleRow}>
                 <Text style={styles.cardTitle}>{offer?.name ?? t('weekend_pass.card_title')}</Text>
-                <GoldenCrown width={32} height={32} />
+                <GoldenCrown width={scaleSize(32)} height={scaleSize(32)} />
               </View>
 
               {/* Price — from API */}
@@ -309,14 +310,14 @@ const WeekendPassScreen: React.FC = () => {
                 {offer?.unlimited_access && (
                   <FeatureRow
                     styles={styles}
-                    icon={<FilmIcon width={22} height={22} />}
+                    icon={<FilmIcon width={scaleSize(22)} height={scaleSize(22)} />}
                     label={t('weekend_pass.feature_series')}
                   />
                 )}
                 {displayBonusCoins > 0 && (
                   <FeatureRow
                     styles={styles}
-                    icon={<CoinIcon width={22} height={22} />}
+                    icon={<CoinIcon width={scaleSize(22)} height={scaleSize(22)} />}
                     label={
                       <Text style={styles.featureLabel}>
                         {t('weekend_pass.feature_coins_prefix')}
@@ -331,7 +332,7 @@ const WeekendPassScreen: React.FC = () => {
                 {offer?.ad_free && (
                   <FeatureRow
                     styles={styles}
-                    icon={<AdFreeIcon width={22} height={22} />}
+                    icon={<AdFreeIcon width={scaleSize(22)} height={scaleSize(22)} />}
                     label={t('weekend_pass.feature_adfree')}
                   />
                 )}
@@ -347,7 +348,7 @@ const WeekendPassScreen: React.FC = () => {
         </View>
 
         {/* Bottom spacing for sticky button */}
-        <View style={{ height: 100 }} />
+        <View style={{ height: scaleSize(100) }} />
       </ScrollView>
 
       {/* Sticky CTA */}
@@ -414,8 +415,8 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
 
     // Back button
     backButton: {
-      paddingHorizontal: 16,
-      paddingVertical: 12,
+      paddingHorizontal: scaleSize(16),
+      paddingVertical: scaleSize(12),
     },
 
     // Scroll
@@ -423,44 +424,44 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       flex: 1,
     },
     scrollContent: {
-      paddingHorizontal: 20,
+      paddingHorizontal: scaleSize(20),
       alignItems: 'center',
-      paddingTop: 8,
+      paddingTop: scaleSize(8),
     },
 
     // Crown
     crownContainer: {
-      marginBottom: 16,
+      marginBottom: scaleSize(16),
     },
     heroIcon: {
-      width: 75,
-      height: 75,
+      width: scaleSize(75),
+      height: scaleSize(75),
     },
 
     // Hero text
     titleWhite: {
       color: colors.text.primary,
-      fontSize: 24,
+      fontSize: scaleFontSize(24),
       fontFamily: 'Roboto_700Bold',
       textAlign: 'center',
-      lineHeight: 24,
-      marginBottom: 8,
+      lineHeight: scaleFontSize(30),
+      marginBottom: scaleSize(8),
     },
     titleGold: {
       color: '#F9D684',
-      fontSize: 24,
+      fontSize: scaleFontSize(24),
       fontFamily: 'Roboto_700Bold',
       textAlign: 'center',
-      lineHeight: 24,
-      marginBottom: 12,
+      lineHeight: scaleFontSize(30),
+      marginBottom: scaleSize(12),
     },
     subtitle: {
       color: colors.text.secondary,
-      fontSize: 16,
+      fontSize: scaleFontSize(16),
       fontFamily: 'Roboto_400Regular',
       textAlign: 'center',
-      lineHeight: 16,
-      marginBottom: 20,
+      lineHeight: scaleFontSize(22),
+      marginBottom: scaleSize(20),
     },
     subtitleBold: {
       color: colors.text.primary,
@@ -471,13 +472,13 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     timerCard: {
       width: '100%',
       backgroundColor: isDark ? '#171111' : colors.background.card,
-      borderRadius: 12,
-      padding: 24,
+      borderRadius: scaleSize(12),
+      padding: scaleSize(24),
       alignItems: 'center',
-      marginBottom: 20,
+      marginBottom: scaleSize(20),
       borderWidth: 0.3,
       borderColor: '#CF2E4E',
-      gap: 24,
+      gap: scaleSize(24),
     },
     timerLabelRow: {
       flexDirection: 'row',
@@ -485,96 +486,96 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     timerLabelText: {
       color: colors.text.primary,
-      fontSize: 16,
+      fontSize: scaleFontSize(16),
       fontFamily: 'Roboto_400Regular',
-      lineHeight: 16,
+      lineHeight: scaleFontSize(22),
     },
     timerRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 16,
+      gap: scaleSize(16),
     },
     timerUnit: {
       alignItems: 'center',
-      minWidth: 56,
+      minWidth: scaleSize(56),
     },
     timerNumber: {
       color: colors.text.primary,
-      fontSize: 36,
+      fontSize: scaleFontSize(36),
       fontFamily: 'Roboto_700Bold',
-      lineHeight: 42,
+      lineHeight: scaleFontSize(44),
     },
     timerUnitLabel: {
       color: colors.text.muted,
-      fontSize: 11,
+      fontSize: scaleFontSize(11),
       fontFamily: 'Roboto_400Regular',
       letterSpacing: 1.2,
-      marginTop: 2,
+      marginTop: scaleSize(2),
     },
     timerColon: {
       color: colors.text.primary,
-      fontSize: 30,
+      fontSize: scaleFontSize(30),
       fontFamily: 'Roboto_700Bold',
-      marginBottom: 12,
+      marginBottom: scaleSize(12),
     },
 
     // Weekend pass card — always dark red, text stays white
     cardWrapper: {
       width: '100%',
-      borderRadius: 8,
+      borderRadius: scaleSize(8),
       borderWidth: 1,
       borderColor: '#CF2E4E',
       shadowColor: '#FF3B6A',
       shadowOffset: { width: 0, height: 0 },
       shadowOpacity: 0.4,
-      shadowRadius: 20,
+      shadowRadius: scaleSize(20),
       elevation: 12,
       overflow: 'hidden',
       backgroundColor: '#1A0508',
-      marginBottom: 50,
+      marginBottom: scaleSize(50),
     },
     passCardGradient: {},
     passCardContent: {
-      padding: 24,
-      gap: 16,
+      padding: scaleSize(24),
+      gap: scaleSize(16),
     },
     cardTitleRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: scaleSize(4),
     },
     cardTitle: {
       color: '#FFFFFF',
-      fontSize: 20,
+      fontSize: scaleFontSize(20),
       fontFamily: 'Roboto_600SemiBold',
-      lineHeight: 20,
+      lineHeight: scaleFontSize(26),
     },
 
     // Price
     price: {
       color: '#FFFFFF',
-      fontSize: 41,
+      fontSize: scaleFontSize(41),
       fontFamily: 'Roboto_700Bold',
       textAlign: 'center',
-      lineHeight: 41,
+      lineHeight: scaleFontSize(50),
     },
 
     // Description
     cardDesc: {
       color: '#CCCCCC',
-      fontSize: 16,
+      fontSize: scaleFontSize(16),
       fontFamily: 'Roboto_400Regular',
       textAlign: 'center',
-      lineHeight: 16,
+      lineHeight: scaleFontSize(22),
     },
 
     // Validity
     validity: {
       color: '#CCCCCC',
-      fontSize: 16,
+      fontSize: scaleFontSize(16),
       fontFamily: 'Roboto_400Regular',
       textAlign: 'center',
-      lineHeight: 16,
+      lineHeight: scaleFontSize(22),
     },
     validityDays: {
       color: '#D4185C',
@@ -586,49 +587,50 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 10,
+      gap: scaleSize(10),
     },
     strikePrice: {
       color: '#888888',
-      fontSize: 16,
+      fontSize: scaleFontSize(16),
       fontFamily: 'Roboto_400Regular',
-      lineHeight: 16,
+      lineHeight: scaleFontSize(22),
       textDecorationLine: 'line-through',
     },
     discountBadge: {
       backgroundColor: '#C4163A',
       borderRadius: 9999,
-      paddingHorizontal: 16,
-      paddingVertical: 8,
+      paddingHorizontal: scaleSize(16),
+      paddingVertical: scaleSize(8),
     },
     discountText: {
       color: '#FFFFFF',
-      fontSize: 13,
+      fontSize: scaleFontSize(13),
       fontFamily: 'Roboto_700Bold',
       letterSpacing: 0.5,
     },
 
     // Features
     featureList: {
-      gap: 12,
+      gap: scaleSize(12),
     },
     featureRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 16,
+      gap: scaleSize(16),
     },
     featureIconBox: {
-      width: 40,
-      height: 40,
-      borderRadius: 8,
+      width: scaleSize(40),
+      height: scaleSize(40),
+      borderRadius: scaleSize(8),
       backgroundColor: '#CF2E4E26',
       alignItems: 'center',
       justifyContent: 'center',
     },
     featureLabel: {
       color: '#CCCCCC',
-      fontSize: 14,
+      fontSize: scaleFontSize(14),
       fontFamily: 'Roboto_400Regular',
+      lineHeight: scaleFontSize(20),
       flex: 1,
     },
     bonusHighlight: {
@@ -639,17 +641,19 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     // Popular dramas
     popularDramas: {
       textAlign: 'center',
-      marginTop: 4,
+      marginTop: scaleSize(4),
     },
     popularHighlight: {
       color: '#D4185C',
-      fontSize: 13,
+      fontSize: scaleFontSize(13),
       fontFamily: 'Roboto_600SemiBold',
+      lineHeight: scaleFontSize(18),
     },
     popularSuffix: {
       color: '#FFFFFF',
-      fontSize: 13,
+      fontSize: scaleFontSize(13),
       fontFamily: 'Roboto_400Regular',
+      lineHeight: scaleFontSize(18),
     },
 
     // Bottom CTA
@@ -659,43 +663,43 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       left: 0,
       right: 0,
       backgroundColor: colors.background.primary,
-      paddingHorizontal: 20,
-      paddingTop: 12,
-      paddingBottom: 28,
+      paddingHorizontal: scaleSize(20),
+      paddingTop: scaleSize(12),
+      paddingBottom: scaleSize(28),
       borderTopWidth: 1,
       borderTopColor: colors.border.primary,
     },
     ctaButton: {
       backgroundColor: '#CF2E4E',
-      borderRadius: 37,
-      height: 59,
-      paddingVertical: 8,
-      paddingHorizontal: 16,
+      borderRadius: scaleSize(37),
+      height: scaleSize(59),
+      paddingVertical: scaleSize(8),
+      paddingHorizontal: scaleSize(16),
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: 10,
+      marginBottom: scaleSize(10),
     },
     ctaButtonDisabled: {
       opacity: 0.6,
     },
     ctaText: {
       color: '#FFFFFF',
-      fontSize: 16,
+      fontSize: scaleFontSize(16),
       fontFamily: 'Roboto_700Bold',
       letterSpacing: 0.3,
     },
     errorText: {
       color: '#CF2E4E',
-      fontSize: 13,
+      fontSize: scaleFontSize(13),
       fontFamily: 'Roboto_400Regular',
       textAlign: 'center',
-      marginBottom: 8,
+      marginBottom: scaleSize(8),
     },
     disclaimer: {
       color: colors.text.muted,
-      fontSize: 14,
+      fontSize: scaleFontSize(14),
       fontFamily: 'Roboto_700Bold',
-      lineHeight: 14,
+      lineHeight: scaleFontSize(20),
       textAlign: 'center',
     },
   });
