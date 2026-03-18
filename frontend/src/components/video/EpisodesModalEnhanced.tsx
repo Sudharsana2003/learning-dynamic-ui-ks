@@ -69,8 +69,8 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
   const [averageRating, setAverageRating] = useState<number | null>(null);
   const [totalRatings, setTotalRatings] = useState(0);
   const [ratingModalVisible, setRatingModalVisible] = useState(false);
-  const [completedEpisodesCount, setCompletedEpisodesCount] = useState(0);
   const [userHasRated, setUserHasRated] = useState(false);
+  const [openedEpisodesCount, setOpenedEpisodesCount] = useState(0);
 
   // Rating gate toast
   const [ratingGateToastMessage, setRatingGateToastMessage] = useState('');
@@ -123,8 +123,8 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
       const data = response.data;
       setAverageRating(data.average_rating ?? null);
       setTotalRatings(data.total_ratings ?? 0);
-      setCompletedEpisodesCount(data.completed_episodes_count ?? 0);
       setUserHasRated(data.user_rating != null);
+      setOpenedEpisodesCount(data.opened_episodes_count ?? 0);
     } catch {
       // Silent fail - keep defaults
     }
@@ -323,12 +323,9 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
               <TouchableOpacity
                 style={{ flexDirection: 'row', alignItems: 'center' }}
                 onPress={() => {
-                  if (!userHasRated && completedEpisodesCount < 3) {
+                  if (!userHasRated && openedEpisodesCount < 4) {
                     showRatingGateToast(
-                      t(
-                        'episode_modal.rating_gate_message',
-                        'Please watch at least 3 episodes before rating.'
-                      )
+                      t('episode_modal.rating_gate_message', 'Discover 3 episodes before you rate.')
                     );
                     return;
                   }

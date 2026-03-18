@@ -2,10 +2,12 @@ from rest_framework import serializers
 
 from .models import (
     CoinPackage,
+    CoinSystemConfig,
     PurchaseOrder,
     RefundRequest,
     SubscriptionPlan,
     UserSubscription,
+    WeekendPassOffer,
 )
 
 
@@ -27,6 +29,7 @@ class CoinPackageSerializer(serializers.ModelSerializer):
             "total_coins",
             "coins_per_currency_unit",
             "is_active",
+            "for_new_users_only",
             "revenuecat_product_id",
             "platform_store_id",
             "created_at",
@@ -152,6 +155,47 @@ class UserSubscriptionSerializer(serializers.ModelSerializer):
             remaining = obj.expires_at - timezone.now()
             return max(0, remaining.days)
         return 0
+
+
+class WeekendPassOfferSerializer(serializers.ModelSerializer):
+    """Serializer for WeekendPassOffer model."""
+
+    availability_start_day_name = serializers.CharField(read_only=True)
+    availability_end_day_name = serializers.CharField(read_only=True)
+    icon_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = WeekendPassOffer
+        fields = [
+            "id",
+            "name",
+            "description",
+            "title_line1",
+            "title_line2",
+            "icon_url",
+            "price",
+            "original_price",
+            "currency",
+            "discount_percentage",
+            "bonus_coins",
+            "unlimited_access",
+            "ad_free",
+            "platform_store_id",
+            "is_active",
+            "availability_start_day",
+            "availability_end_day",
+            "availability_start_day_name",
+            "availability_end_day_name",
+        ]
+        read_only_fields = ["id", "icon_url"]
+
+    def get_icon_url(self, obj):
+        if obj.icon:
+            request = self.context.get("request")
+            if request:
+                return request.build_absolute_uri(obj.icon.url)
+            return obj.icon.url
+        return ""
 
 
 class RefundRequestSerializer(serializers.ModelSerializer):

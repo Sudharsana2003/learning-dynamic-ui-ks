@@ -626,7 +626,6 @@ const HomeScreen = () => {
 
   // State for modal visibility
   const [modalVisible, setModalVisible] = useState(false);
-
   // Function to open the modal
   const openModal = useCallback(() => {
     setModalVisible(true);

@@ -11,6 +11,7 @@ export interface CoinPackage {
   currency: string;
   description?: string;
   platform_store_id: string;
+  for_new_users_only?: boolean;
 }
 
 export interface PurchaseResult {

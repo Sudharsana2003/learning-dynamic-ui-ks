@@ -10,13 +10,14 @@ import {
 } from 'react-native';
 import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import GiftAndCoin from '../../assets/buyCoins/Gift and Coin.svg';
-import ShiningStars from '../../assets/buyCoins/shining golden-stars.svg';
+import StarIcon from '../../assets/buyCoins/star.svg';
 import ShinningStarIcon from '../../assets/buyCoins/Shinning star.svg';
 import FirstTimeOfferIcon from '../../assets/buyCoins/First time offer icon.svg';
 import StarterPackIcon from '../../assets/buyCoins/Starter pack icon.svg';
 import BestValuePackIcon from '../../assets/buyCoins/Best Value Pack Icon.svg';
 import ClockIcon from '../../assets/buyCoins/Clock Icon.svg';
 import CancelIcon from '../../assets/buyCoins/Cancel Icon.svg';
+import UnlockIcon from '../../assets/buyCoins/Unlock.svg';
 import { getCoinPackages } from '../../api/payment';
 import { PurchaseService, CoinPackage } from '../../services/PurchaseService';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -26,6 +27,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { ThemeColors } from '../../theme/colors';
 import { useNavigation } from '@react-navigation/native';
 import { SubscriptionService } from '@/services/SubscriptionService';
+import { scaleSize, scaleFontSize } from '../../utils/responsiveUtils';
+import { useWeekendOffer } from '@/hooks/useWeekendOffer';
 
 interface CoinPackageExtended extends CoinPackage {
   name?: string;
@@ -38,7 +41,6 @@ interface BuyCoinsModalProps {
   onClose: () => void;
   onPurchaseSuccess: () => void;
   onModalHide?: () => void;
-  isFirstTimeUser?: boolean;
 }
 
 const getPackageIcon = (pkg: CoinPackageExtended) => {
@@ -51,10 +53,10 @@ const getPackageIcon = (pkg: CoinPackageExtended) => {
 
 const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   visible,
+  episodeCost,
   userBalance,
   onClose,
   onPurchaseSuccess,
-  isFirstTimeUser = false,
 }) => {
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
@@ -62,6 +64,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   const [packages, setPackages] = useState<CoinPackageExtended[]>([]);
+  const [isNewUser, setIsNewUser] = useState(false);
   const [loading, setLoading] = useState(false);
   const [purchasingId, setPurchasingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,21 +74,15 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   const [subscriptionStatus, setSubscriptionStatus] = useState<any>(null);
   const [plansLoading, setPlansLoading] = useState(false);
 
-  const fetchCoinPackages = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getCoinPackages();
-      setPackages(response.data);
-    } catch {
-      setError(t('buy_coins_modal.failed_to_load_packages'));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
+  // Weekend pass
+  const {
+    offer: weekendOffer,
+    eligible: weekendEligible,
+    activePass: weekendActivePass,
+    loading: weekendLoading,
+  } = useWeekendOffer();
 
   const fetchPlans = useCallback(async () => {
-    if (isFirstTimeUser) return;
     try {
       setPlansLoading(true);
       const [plansData, statusData] = await Promise.all([
@@ -99,14 +96,31 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
     } finally {
       setPlansLoading(false);
     }
-  }, [isFirstTimeUser]);
+  }, []);
+
+  const fetchCoinPackages = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await getCoinPackages();
+      const { is_new_user, packages: pkgs } = response.data;
+      setIsNewUser(is_new_user);
+      setPackages(pkgs);
+      if (!is_new_user) {
+        fetchPlans();
+      }
+    } catch {
+      setError(t('buy_coins_modal.failed_to_load_packages'));
+    } finally {
+      setLoading(false);
+    }
+  }, [t, fetchPlans]);
 
   useEffect(() => {
     if (visible) {
       fetchCoinPackages();
-      fetchPlans();
     }
-  }, [visible, fetchCoinPackages, fetchPlans]);
+  }, [visible, fetchCoinPackages]);
 
   const handleBuy = async (pkg: CoinPackageExtended) => {
     setPurchasingId(pkg.id);
@@ -128,8 +142,15 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
 
   const formatPlan = (plan: any) => {
     const priceSymbol = plan.currency === 'INR' ? '₹' : plan.currency;
-    const periodMap: Record<string, string> = { weekly: 'week', monthly: 'month', annual: 'year' };
-    const suffix = periodMap[plan.billing_period] ? `/${periodMap[plan.billing_period]}` : '';
+    const periodKeys: Record<string, string> = {
+      weekly: 'weekly',
+      monthly: 'monthly',
+      annual: 'yearly',
+      yearly: 'yearly',
+      quarterly: 'quarterly',
+    };
+    const periodKey = periodKeys[plan.billing_period];
+    const suffix = periodKey ? `/${t(`membership.duration_label.${periodKey}`)}` : '';
     return {
       id: plan.id.toString(),
       title: t(`membership.${plan.billing_period}.title`, { defaultValue: plan.name }),
@@ -148,7 +169,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   if (!visible) return null;
 
   // ── Existing user view — mirrors MembershipScreen layout ──────────────────
-  if (!isFirstTimeUser) {
+  if (!isNewUser) {
     return (
       <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
@@ -158,29 +179,134 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
             contentContainerStyle={styles.existingScrollContent}
             showsVerticalScrollIndicator={false}
           >
-            {/* Close button */}
-            <Pressable style={styles.existingCloseBtn} onPress={onClose}>
-              <CancelIcon width={28} height={28} />
-            </Pressable>
-
-            {/* Title + balance */}
-            <View style={styles.header}>
+            {/* Title row: title + close button */}
+            <View style={styles.existingTitleRow}>
               <Text style={[typography.heading1, styles.titleText]}>
                 {t('buy_coins_modal.title')}
               </Text>
-              <View style={styles.balancePill}>
-                <Text style={[typography.smallText, styles.balanceLabel]}>
-                  {t('buy_coins_modal.balance')}
-                </Text>
-                <CoinIcon width={16} height={16} />
-                <Text style={[typography.smallText, styles.balanceValue]}>{userBalance}</Text>
-              </View>
+              <Pressable onPress={onClose}>
+                <CancelIcon width={28} height={28} />
+              </Pressable>
             </View>
 
-            {/* Coins section */}
-            <Text style={[typography.heading2, styles.sectionLabel]}>
-              {t('profile_screen.coins', { defaultValue: 'Coins' })}
-            </Text>
+            {/* Episode cost + balance row */}
+            <View style={styles.episodeBalanceRow}>
+              <Text style={styles.episodeLabel}>
+                {t('buy_coins_modal.this_episode', { defaultValue: 'This episode:' })}
+              </Text>
+              <CoinIcon width={16} height={16} />
+              <Text style={styles.episodeValue}>{String(episodeCost).padStart(2, '0')}</Text>
+              <Text style={styles.episodeLabel}>
+                {t('buy_coins_modal.balance', { defaultValue: 'Balance:' })}
+              </Text>
+              <CoinIcon width={16} height={16} />
+              <Text style={styles.episodeValue}>{String(userBalance).padStart(2, '0')}</Text>
+            </View>
+
+            {/* Weekend Pass Section */}
+            {!weekendLoading && (weekendEligible || weekendActivePass) && (
+              <TouchableOpacity
+                onPress={() => {
+                  onClose();
+                  navigation.navigate('WeekendPassScreen');
+                }}
+                activeOpacity={0.8}
+                style={{ marginBottom: 16 }}
+              >
+                <View style={{ position: 'relative' }}>
+                  {!weekendActivePass && weekendOffer && weekendOffer.discount_percentage > 0 && (
+                    <LinearGradient
+                      colors={['#FBDB8D', '#DE942E']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.weekendPassBadge}
+                    >
+                      <Text style={styles.weekendPassBadgeText}>
+                        {weekendOffer.discount_percentage}%{' '}
+                        {t('buycoins_membership.off', { defaultValue: 'OFF' })}
+                      </Text>
+                    </LinearGradient>
+                  )}
+                  {weekendActivePass ? (
+                    <View style={styles.weekendPassCard}>
+                      <LinearGradient
+                        colors={['rgba(46, 125, 50, 0.4)', 'rgba(27, 94, 32, 0.4)']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.weekendPassCardInner}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.weekendPassTitle}>
+                            {t('weekend_pass.active_title', {
+                              defaultValue: `${weekendOffer?.name ?? 'Weekend Pass'} Active`,
+                              name: weekendOffer?.name ?? 'Weekend Pass',
+                            })}
+                          </Text>
+                          <Text style={styles.weekendPassDesc}>
+                            {t('weekend_pass.active_desc', {
+                              defaultValue: `Unlimited access until ${weekendOffer ? t(`weekend_pass.day_${weekendOffer.availability_end_day}`) : t('weekend_pass.day_6')}`,
+                              endDay: weekendOffer
+                                ? t(`weekend_pass.day_${weekendOffer.availability_end_day}`)
+                                : t('weekend_pass.day_6'),
+                            })}
+                          </Text>
+                        </View>
+                      </LinearGradient>
+                    </View>
+                  ) : (
+                    <View style={styles.weekendPassShadowRing}>
+                      <View style={styles.weekendPassCardOfferWrapper}>
+                        <LinearGradient
+                          colors={['#1C0810', '#6E1525']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={styles.weekendPassCardInner}
+                        >
+                          <View style={{ backgroundColor: 'transparent' }}>
+                            <StarIcon width={48} height={48} />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.weekendPassTitle}>
+                              {weekendOffer?.name ||
+                                t('buycoins_membership.binge_deal_title', {
+                                  defaultValue: 'Weekend Binge Deal!',
+                                })}
+                            </Text>
+                            {weekendOffer ? (
+                              <>
+                                <View style={styles.weekendPassDayRow}>
+                                  <Text
+                                    style={[styles.weekendPassDesc, { flex: 1 }]}
+                                    numberOfLines={1}
+                                  >
+                                    {t(`weekend_pass.day_${weekendOffer.availability_start_day}`)} –{' '}
+                                    {t(`weekend_pass.day_${weekendOffer.availability_end_day}`)}
+                                  </Text>
+                                  <Text style={styles.weekendPassSeeDetails}>
+                                    {t('buycoins_membership.see_details', {
+                                      defaultValue: 'See Details',
+                                    })}
+                                  </Text>
+                                </View>
+                                <Text style={styles.weekendPassDesc}>
+                                  {`${t('buycoins_membership.from', { defaultValue: 'From' })} ${weekendOffer.currency === 'INR' ? '₹' : '$'}${weekendOffer.price}`}
+                                </Text>
+                              </>
+                            ) : (
+                              <Text style={styles.weekendPassDesc}>
+                                {t('weekend_pass.generic_desc', {
+                                  defaultValue: 'Unlimited weekend access',
+                                })}
+                              </Text>
+                            )}
+                          </View>
+                        </LinearGradient>
+                      </View>
+                    </View>
+                  )}
+                </View>
+              </TouchableOpacity>
+            )}
 
             {loading ? (
               <ActivityIndicator
@@ -231,6 +357,34 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
               </Text>
             ) : null}
 
+            {/* Unlock Rest of Episodes banner */}
+            <TouchableOpacity style={styles.unlockBanner} activeOpacity={0.8}>
+              <LinearGradient
+                colors={['rgba(251, 215, 133, 0.2)', 'rgba(34, 25, 5, 0.2)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0.15 }}
+                style={styles.unlockGradient}
+              >
+                <View style={styles.unlockLeft}>
+                  <View style={styles.unlockTitleRow}>
+                    <UnlockIcon width={32} height={32} />
+                    <Text style={styles.unlockTitle}>
+                      {t('buy_coins_modal.unlock_rest', {
+                        defaultValue: 'Unlock Rest of the Episodes',
+                      })}
+                    </Text>
+                  </View>
+                  <Text style={styles.unlockBonus}>
+                    +20 {t('buy_coins_modal.bonus_coins_label', { defaultValue: 'Bonus Coins' })}
+                  </Text>
+                </View>
+                <View style={styles.unlockRight}>
+                  <Text style={styles.unlockPrice}>₹350.00</Text>
+                  <Text style={styles.unlockOriginalPrice}>₹620.00</Text>
+                </View>
+              </LinearGradient>
+            </TouchableOpacity>
+
             {/* Active subscription banner */}
             {subscriptionStatus?.has_subscription && (
               <LinearGradient
@@ -270,7 +424,10 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
                       navigation.navigate('DetailedMembershipScreen', { plan: displayPlan })
                     }
                     activeOpacity={0.8}
-                    style={{ marginBottom: 16 }}
+                    style={{
+                      marginBottom: 16,
+                      marginTop: plan.billing_period === 'weekly' ? 12 : 0,
+                    }}
                   >
                     <LinearGradient
                       colors={
@@ -294,11 +451,24 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
                             {displayPlan.autoRenew}
                           </Text>
                         </View>
-                        <Text style={[styles.subCardPrice, { color: colors.text.primary }]}>
-                          {displayPlan.price}
-                        </Text>
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <Text style={[styles.subCardPrice, { color: colors.text.primary }]}>
+                            {displayPlan.price}
+                          </Text>
+                          {plan.billing_period === 'weekly' && !isActive && (
+                            <Text style={styles.subCardOriginalPrice}>₹620.00</Text>
+                          )}
+                        </View>
                       </View>
                     </LinearGradient>
+                    {/* TODO: Limited Time badge temporarily disabled
+                    {plan.billing_period === 'weekly' && !isActive && (
+                      <View style={styles.limitedTimeBadge}>
+                        <Text style={styles.limitedTimeBadgeText}>
+                          {t('buy_coins_modal.limited_time')} 23:40:05
+                        </Text>
+                      </View>
+                    )} */}
                   </TouchableOpacity>
                 );
               })
@@ -346,7 +516,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
               <Text style={styles.bannerHint}>{t('buy_coins_modal.welcome_hint')}</Text>
             </View>
             <View style={styles.shiningStarsContainer}>
-              <ShiningStars width={44} height={44} />
+              <StarIcon width={44} height={44} />
             </View>
           </View>
 
@@ -485,25 +655,25 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     container: {
       backgroundColor: colors.background.secondary,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-      paddingHorizontal: 20,
-      paddingTop: 12,
+      borderTopLeftRadius: scaleSize(20),
+      borderTopRightRadius: scaleSize(20),
+      paddingHorizontal: scaleSize(20),
+      paddingTop: scaleSize(12),
       maxHeight: '88%',
     },
     dragHandle: {
       alignSelf: 'center',
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-      marginBottom: 16,
+      width: scaleSize(40),
+      height: scaleSize(4),
+      borderRadius: scaleSize(2),
+      marginBottom: scaleSize(16),
       backgroundColor: colors.border.primary,
     },
     topBar: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: 16,
+      marginBottom: scaleSize(16),
       position: 'relative',
     },
     closeBtn: {
@@ -514,31 +684,31 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'flex-start',
-      marginBottom: 16,
+      marginBottom: scaleSize(16),
     },
     titleText: {
       color: colors.text.primary,
-      marginRight: 12,
+      marginRight: scaleSize(12),
     },
     balancePill: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 20,
+      paddingHorizontal: scaleSize(12),
+      paddingVertical: scaleSize(6),
+      borderRadius: scaleSize(20),
       backgroundColor: colors.background.tertiary,
     },
     balanceLabel: {
       color: colors.text.muted,
-      marginRight: 4,
+      marginRight: scaleSize(4),
     },
     balanceValue: {
       color: colors.text.primary,
       fontWeight: 'bold',
-      marginLeft: 4,
+      marginLeft: scaleSize(4),
     },
     scrollContent: {
-      paddingBottom: 32,
+      paddingBottom: scaleSize(32),
     },
 
     // Welcome Banner
@@ -546,16 +716,16 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: '#FF003380',
-      borderRadius: 12,
-      paddingHorizontal: 10,
-      paddingVertical: 8,
-      marginBottom: 20,
-      gap: 10,
+      borderRadius: scaleSize(12),
+      paddingHorizontal: scaleSize(10),
+      paddingVertical: scaleSize(8),
+      marginBottom: scaleSize(20),
+      gap: scaleSize(10),
       overflow: 'hidden',
     },
     bannerTextBlock: {
       flex: 1,
-      gap: 3,
+      gap: scaleSize(3),
     },
     shiningStarsContainer: {
       position: 'absolute',
@@ -563,14 +733,14 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       right: 0,
     },
     bannerTitle: {
-      color: '#F9C31F',
+      color: '#FBD785',
       fontWeight: '500',
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: scaleFontSize(13),
+      lineHeight: scaleFontSize(18),
     },
     bannerHint: {
       color: isDark ? '#FFFFFF' : '#5A1A26',
-      fontSize: 11,
+      fontSize: scaleFontSize(11),
       fontWeight: '500',
     },
 
@@ -578,26 +748,26 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     sectionHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginBottom: 14,
+      marginBottom: scaleSize(14),
     },
     sectionTitle: {
       color: colors.text.primary,
-      marginLeft: 8,
+      marginLeft: scaleSize(8),
     },
 
     // Package Card
     packageCard: {
-      borderRadius: 16,
+      borderRadius: scaleSize(16),
       borderWidth: 1,
       borderColor: '#FFCC2980',
       backgroundColor: isDark ? '#21212180' : colors.background.card,
-      padding: 16,
-      gap: 16,
-      marginBottom: 14,
+      padding: scaleSize(16),
+      gap: scaleSize(16),
+      marginBottom: scaleSize(14),
       shadowColor: '#000000',
       shadowOffset: { width: 0, height: 1 },
       shadowOpacity: 0.25,
-      shadowRadius: 3,
+      shadowRadius: scaleSize(3),
       elevation: 3,
     },
     cardTopRow: {
@@ -608,7 +778,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     cardTitleRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: scaleSize(8),
     },
     packageName: {
       color: colors.text.primary,
@@ -618,54 +788,54 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: isDark ? '#CF2E4E4D' : '#CF2E4ECC',
-      paddingTop: 8,
-      paddingBottom: 8,
-      paddingLeft: 16,
-      paddingRight: 16,
+      paddingTop: scaleSize(8),
+      paddingBottom: scaleSize(8),
+      paddingLeft: scaleSize(16),
+      paddingRight: scaleSize(16),
       borderRadius: 9999,
-      gap: 4,
+      gap: scaleSize(4),
     },
     limitedText: {
-      fontSize: 11,
+      fontSize: scaleFontSize(11),
       fontWeight: '500',
       color: '#FFFFFF',
     },
     coinsRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: scaleSize(8),
     },
     coinAmount: {
-      fontSize: 24,
+      fontSize: scaleFontSize(24),
       fontWeight: '700',
-      lineHeight: 24,
+      lineHeight: scaleFontSize(24),
       color: colors.text.primary,
     },
     bonusBadge: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: scaleSize(8),
       backgroundColor: isDark ? '#65500E40' : '#FFF8E1',
-      borderRadius: 25,
+      borderRadius: scaleSize(25),
       borderWidth: 0.5,
       borderColor: '#F3BE1F4D',
-      paddingTop: 8,
-      paddingBottom: 8,
-      paddingLeft: 16,
-      paddingRight: 16,
+      paddingTop: scaleSize(8),
+      paddingBottom: scaleSize(8),
+      paddingLeft: scaleSize(16),
+      paddingRight: scaleSize(16),
     },
     bonusText: {
       color: '#F3BE1F',
-      fontSize: 12,
+      fontSize: scaleFontSize(12),
       fontWeight: '600',
     },
     priceRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: scaleSize(4),
     },
     priceText: {
-      fontSize: 24,
+      fontSize: scaleFontSize(24),
       fontWeight: '700',
       color: colors.text.primary,
     },
@@ -675,57 +845,223 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     durationText: {
       color: colors.text.primary,
-      marginLeft: 6,
-      fontSize: 12,
+      marginLeft: scaleSize(6),
+      fontSize: scaleFontSize(12),
     },
     ctaWrapper: {
-      borderRadius: 37,
+      borderRadius: scaleSize(37),
       borderWidth: 1,
       borderColor: 'transparent',
       overflow: 'hidden',
     },
     ctaBtn: {
-      height: 45,
-      paddingTop: 8,
-      paddingBottom: 8,
-      paddingLeft: 16,
-      paddingRight: 16,
+      height: scaleSize(45),
+      paddingVertical: scaleSize(8),
+      paddingHorizontal: scaleSize(16),
       alignItems: 'center',
       justifyContent: 'center',
     },
     ctaBtnText: {
       color: '#FFFFFF',
       fontWeight: '500',
-      fontSize: 15,
-      lineHeight: 15,
+      fontSize: scaleFontSize(15),
+      lineHeight: scaleFontSize(15),
     },
     hintText: {
       textAlign: 'center',
-      fontSize: 16,
+      fontSize: scaleFontSize(16),
       fontWeight: '400',
-      lineHeight: 16,
+      lineHeight: scaleFontSize(16),
       color: colors.text.muted,
+    },
+
+    // Weekend Pass card (active/green state — gradient is the outer card)
+    weekendPassCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderRadius: scaleSize(8),
+      paddingVertical: scaleSize(8),
+      paddingHorizontal: scaleSize(24),
+      gap: scaleSize(16),
+    },
+    weekendPassShadowRing: {},
+    // Weekend Pass offer state — border + clip wrapper
+    weekendPassCardOfferWrapper: {
+      borderRadius: scaleSize(8),
+      borderWidth: scaleSize(2),
+      borderColor: '#CF2E4E',
+      overflow: 'hidden',
+    },
+    // Inner gradient
+    weekendPassCardInner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: scaleSize(8),
+      paddingHorizontal: scaleSize(24),
+      gap: scaleSize(16),
+    },
+    weekendPassTitle: {
+      fontSize: scaleFontSize(16),
+      fontWeight: '700',
+      color: '#FBD785',
+    },
+    weekendPassDesc: {
+      fontSize: scaleFontSize(14),
+      fontWeight: '400',
+      color: '#FFFFFF',
+      marginTop: scaleSize(4),
+    },
+    weekendPassDayRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: scaleSize(4),
+    },
+    weekendPassSeeDetails: {
+      fontSize: scaleFontSize(14),
+      fontWeight: '400',
+      color: '#FBDB8D',
+      textDecorationLine: 'underline',
+    },
+    weekendPassBadge: {
+      position: 'absolute',
+      top: scaleSize(-10),
+      right: scaleSize(12),
+      borderRadius: 9999,
+      paddingVertical: scaleSize(4),
+      paddingHorizontal: scaleSize(10),
+      zIndex: 1,
+    },
+    weekendPassBadgeText: {
+      fontSize: scaleFontSize(10),
+      fontWeight: '500',
+      color: '#212121',
     },
 
     // ── Existing user view styles ─────────────────────────────────────────────
     existingContainer: {
-      paddingHorizontal: 16,
-      paddingTop: 16,
+      paddingHorizontal: scaleSize(16),
+      paddingTop: scaleSize(16),
       maxHeight: '85%',
     },
     existingScrollView: {
       flexShrink: 1,
     },
     existingScrollContent: {
-      paddingBottom: 24,
+      paddingBottom: scaleSize(24),
     },
     existingCloseBtn: {
       alignSelf: 'flex-end',
-      marginBottom: 8,
+      marginBottom: scaleSize(8),
+    },
+    existingTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: scaleSize(8),
+    },
+    episodeBalanceRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: scaleSize(6),
+      marginBottom: scaleSize(16),
+    },
+    episodeLabel: {
+      fontSize: scaleFontSize(14),
+      fontWeight: '400',
+      color: colors.text.primary,
+    },
+    episodeValue: {
+      fontSize: scaleFontSize(14),
+      fontWeight: '600',
+      color: colors.text.primary,
+    },
+
+    // Unlock Rest of Episodes banner
+    unlockBanner: {
+      borderRadius: scaleSize(12),
+      borderWidth: 1,
+      borderColor: '#FFCC2980',
+      marginBottom: scaleSize(24),
+      overflow: 'hidden',
+    },
+    unlockGradient: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      paddingHorizontal: scaleSize(14),
+      paddingVertical: scaleSize(12),
+      gap: scaleSize(10),
+    },
+    unlockLeft: {
+      flexDirection: 'column',
+      gap: scaleSize(3),
+      flex: 1,
+    },
+    unlockTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: scaleSize(10),
+    },
+    unlockTextBlock: {
+      gap: scaleSize(3),
+      flexShrink: 1,
+    },
+    unlockTitle: {
+      fontSize: scaleFontSize(15),
+      fontWeight: '600',
+      color: colors.text.primary,
+      lineHeight: scaleFontSize(20),
+      flexShrink: 1,
+    },
+    unlockBonus: {
+      fontSize: scaleFontSize(13),
+      fontWeight: '400',
+      color: colors.text.muted,
+      lineHeight: scaleFontSize(16),
+    },
+    unlockRight: {
+      alignItems: 'flex-end',
+      gap: scaleSize(2),
+      minWidth: scaleSize(90),
+    },
+    unlockPrice: {
+      fontSize: scaleFontSize(15),
+      fontWeight: '600',
+      color: colors.text.primary,
+      lineHeight: scaleFontSize(20),
+      textAlign: 'right',
+    },
+    unlockOriginalPrice: {
+      fontSize: scaleFontSize(14),
+      fontWeight: '400',
+      color: colors.text.muted,
+      lineHeight: scaleFontSize(16),
+      textDecorationLine: 'line-through',
+      textAlign: 'right',
+    },
+
+    // Limited Time badge on subscription cards
+    limitedTimeBadge: {
+      position: 'absolute',
+      top: scaleSize(-12),
+      right: scaleSize(12),
+      backgroundColor: '#CF2E4E',
+      borderRadius: 9999,
+      paddingHorizontal: scaleSize(10),
+      height: scaleSize(24),
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    limitedTimeBadgeText: {
+      fontSize: scaleFontSize(12),
+      fontWeight: '400',
+      color: '#FFFFFF',
+      lineHeight: scaleFontSize(14),
     },
     sectionLabel: {
       color: colors.text.primary,
-      marginBottom: 12,
+      marginBottom: scaleSize(12),
     },
 
     // Coin grid (2-column)
@@ -733,65 +1069,66 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'space-between',
-      rowGap: 12,
-      marginBottom: 24,
+      rowGap: scaleSize(10),
+      marginBottom: scaleSize(16),
     },
     coinBoxWrapper: {
       width: '48%',
+      height: scaleSize(70),
     },
     coinBox: {
-      borderRadius: 10,
-      paddingHorizontal: 16,
-      height: 85,
+      borderRadius: scaleSize(10),
+      paddingHorizontal: scaleSize(14),
+      flex: 1,
       justifyContent: 'center',
     },
     coinBoxRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: scaleSize(5),
     },
     coinBoxAmount: {
-      fontSize: 18,
+      fontSize: scaleFontSize(16),
       fontWeight: '700',
       color: '#FFFFFF',
     },
     coinBoxBonus: {
-      fontSize: 13,
+      fontSize: scaleFontSize(11),
       color: '#B0B0B0',
     },
     coinBoxPrice: {
-      marginTop: 4,
-      fontSize: 14,
+      marginTop: scaleSize(3),
+      fontSize: scaleFontSize(13),
       color: '#FFFFFF',
     },
 
     // Active subscription banner
     activeSubBanner: {
-      borderRadius: 12,
+      borderRadius: scaleSize(12),
       borderWidth: 1,
       borderColor: '#4CAF50',
-      padding: 16,
+      padding: scaleSize(16),
       alignItems: 'center',
-      marginBottom: 16,
+      marginBottom: scaleSize(16),
     },
     activeSubText: {
-      fontSize: 16,
+      fontSize: scaleFontSize(16),
       fontWeight: '700',
       color: '#4CAF50',
     },
     activeSubExpiry: {
-      fontSize: 12,
+      fontSize: scaleFontSize(12),
       color: '#81C784',
-      marginTop: 4,
+      marginTop: scaleSize(4),
     },
 
     // Subscription plan cards
     subCard: {
-      borderRadius: 12,
+      borderRadius: scaleSize(12),
       borderWidth: 1.5,
       borderColor: '#BE973A',
-      padding: 16,
-      minHeight: 100,
+      padding: scaleSize(16),
+      minHeight: scaleSize(100),
       justifyContent: 'center',
     },
     subCardActive: {
@@ -800,23 +1137,33 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     subCardContent: {
       flexDirection: 'row',
       justifyContent: 'space-between',
-      alignItems: 'center',
+      alignItems: 'flex-start',
     },
     subCardTitle: {
-      fontSize: 18,
+      fontSize: scaleFontSize(15),
       fontWeight: '700',
       color: '#FBD785',
     },
     subCardDesc: {
-      fontSize: 14,
-      marginVertical: 4,
+      fontSize: scaleFontSize(12),
+      marginVertical: scaleSize(3),
     },
     subCardAuto: {
-      fontSize: 11,
+      fontSize: scaleFontSize(11),
     },
     subCardPrice: {
-      fontSize: 16,
+      fontSize: scaleFontSize(15),
       fontWeight: '700',
+      flexShrink: 0,
+      marginTop: scaleSize(10),
+    },
+    subCardOriginalPrice: {
+      fontSize: scaleFontSize(14),
+      fontWeight: '400',
+      color: colors.text.muted,
+      textDecorationLine: 'line-through' as const,
+      textAlign: 'right',
+      marginTop: scaleSize(2),
     },
   });
 

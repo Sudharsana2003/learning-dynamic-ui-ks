@@ -162,9 +162,12 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
         clearTimeout(batchTimeoutRef.current);
       }
 
-      // Send immediately if completion or batch is full
+      // Send immediately if: completion, batch full, or this is the very first update
+      // (first-update force-send ensures EpisodeResumeState is created within ~3s of
+      // opening so the auto-bookmark count is accurate when the user reaches episode 4)
       const maxBatchSize = duration < 30 ? 2 : 5; // Smaller batch for short videos
-      if (isCompleted || progressBatch.current.length >= maxBatchSize) {
+      const isFirstUpdate = lastProgressUpdate.current === 0;
+      if (isCompleted || progressBatch.current.length >= maxBatchSize || isFirstUpdate) {
         sendProgressBatch(true);
       } else {
         // Schedule batch send after delay - shorter for short videos

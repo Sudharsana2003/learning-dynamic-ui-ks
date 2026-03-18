@@ -872,6 +872,7 @@ def episode_edit(request, episode_id):
                         "episode_number",
                         "coin_cost",
                         "unlock_time",
+                        "season_id",
                         "is_active",
                     ]
                 )
@@ -3891,7 +3892,7 @@ def coin_package_management(request):
     """Coin package management view - Requires coin read permission minimum"""
     from django.db.models import Sum
 
-    from payment_integration.models import CoinPackage
+    from payment_integration.models import CoinPackage, CoinSystemConfig
 
     # Handle POST requests for package operations
     if request.method == "POST":
@@ -3920,6 +3921,7 @@ def coin_package_management(request):
                     or None,
                     platform_store_id=request.POST.get("platform_store_id", ""),
                     is_active=bool(request.POST.get("is_active")),
+                    for_new_users_only=bool(request.POST.get("for_new_users_only")),
                 )
                 messages.success(
                     request, f'Coin package "{package.name}" created successfully!'
@@ -3953,6 +3955,9 @@ def coin_package_management(request):
                 )
                 package.platform_store_id = request.POST.get("platform_store_id", "")
                 package.is_active = bool(request.POST.get("is_active"))
+                package.for_new_users_only = bool(
+                    request.POST.get("for_new_users_only")
+                )
                 package.save()
 
                 messages.success(
@@ -3963,10 +3968,36 @@ def coin_package_management(request):
             except Exception as e:
                 messages.error(request, f"Error updating package: {str(e)}")
 
+        elif action == "update_coin_system_config":
+            if not (
+                request.user.is_superuser
+                or check_role_permission(request.user, "coin", "update")
+            ):
+                messages.error(
+                    request,
+                    "You do not have permission to update coin system settings.",
+                )
+                return redirect("admin_dashboard:coin_package_management")
+
+            try:
+                validity_days = int(request.POST.get("new_user_validity_days", 7))
+                if validity_days < 0:
+                    raise ValueError("Validity days must be non-negative.")
+                config = CoinSystemConfig.get_solo()
+                config.new_user_validity_days = validity_days
+                config.save()
+                messages.success(
+                    request,
+                    f"New user validity updated to {validity_days} day(s).",
+                )
+            except (ValueError, TypeError) as e:
+                messages.error(request, f"Invalid value: {str(e)}")
+
         return redirect("admin_dashboard:coin_package_management")
 
     # Get all coin packages
     packages = CoinPackage.objects.all().order_by("-created_at")
+    coin_system_config = CoinSystemConfig.get_solo()
 
     # Calculate aggregate statistics
     if packages:
@@ -3995,6 +4026,7 @@ def coin_package_management(request):
         "avg_package_price": avg_package_price,
         "total_coin_value": total_coin_value,
         "active_packages_count": active_packages_count,
+        "coin_system_config": coin_system_config,
     }
 
     return render(request, "admin_dashboard/coin_package_management.html", context)
@@ -6574,6 +6606,206 @@ def notification_center(request):
     return render(request, "admin_dashboard/notification_center.html", context)
 
 
+@login_required
+@requires_user_reader
+def notification_queue_list(request):
+    """Active scheduled notifications waiting in the Azure Queue."""
+    from notification.models import NotificationQueue
+
+    queued = NotificationQueue.objects.select_related("created_by").order_by(
+        "scheduled_at"
+    )
+    return render(
+        request,
+        "admin_dashboard/notification_queue.html",
+        {
+            "queued": queued,
+            "user_role": get_user_role(request.user),
+        },
+    )
+
+
+@login_required
+@requires_content_admin
+def notification_cancel(request, queue_id):
+    """Cancel a queued notification: delete from Azure Queue, move to log as cancelled."""
+    if request.method != "POST":
+        return JsonResponse({"error": "POST required"}, status=405)
+
+    from azure.storage.queue import QueueClient
+
+    from django.conf import settings as django_settings
+
+    from notification.models import NotificationLog, NotificationQueue
+
+    try:
+        queued = NotificationQueue.objects.get(id=queue_id)
+    except NotificationQueue.DoesNotExist:
+        return JsonResponse({"error": "Queued notification not found"}, status=404)
+
+    deleted = 0
+    failed = 0
+
+    if queued.queue_handles:
+        connection_string = getattr(
+            django_settings, "AZURE_STORAGE_CONNECTION_STRING", None
+        )
+        if not connection_string:
+            return JsonResponse({"error": "Azure Storage not configured"}, status=500)
+
+        queue_client = QueueClient.from_connection_string(
+            connection_string, queue_name="notification-queue"
+        )
+
+        for handle in queued.queue_handles:
+            try:
+                queue_client.delete_message(handle["message_id"], handle["pop_receipt"])
+                deleted += 1
+            except Exception as e:
+                logger.warning(
+                    f"Could not delete queue message {handle.get('message_id')}: {e}"
+                )
+                failed += 1
+
+    # Move to log as cancelled
+    NotificationLog.objects.create(
+        notification_type=queued.notification_type,
+        condition_type=queued.condition_type,
+        title=queued.title,
+        body=queued.body,
+        image_link=queued.image_link,
+        show_id=queued.show_id,
+        show_title=queued.show_title,
+        target_user_count=queued.target_user_count,
+        sent_count=None,
+        status=NotificationLog.STATUS_CANCELLED,
+        scheduled_at=queued.scheduled_at,
+        created_by=queued.created_by,
+    )
+    queued.delete()
+
+    logger.info(
+        f"Notification cancelled by {request.user} (id={queue_id}, title={queued.title!r}, "
+        f"azure_deleted={deleted}, azure_failed={failed})"
+    )
+
+    if failed:
+        return JsonResponse(
+            {
+                "success": False,
+                "partial": True,
+                "deleted": deleted,
+                "failed": failed,
+                "error": (
+                    f"{failed} of {deleted + failed} batch message(s) could not be removed from Azure Queue. "
+                    "They may have already been processed — this notification may still be delivered."
+                ),
+            }
+        )
+
+    return JsonResponse(
+        {
+            "success": True,
+            "deleted": deleted,
+        }
+    )
+
+
+@login_required
+@requires_user_reader
+def notification_log(request):
+    """Completed notification history — sent, failed, cancelled."""
+    from notification.models import NotificationLog
+
+    logs = NotificationLog.objects.select_related("created_by").order_by("-created_at")[
+        :200
+    ]
+    return render(
+        request,
+        "admin_dashboard/notification_log.html",
+        {
+            "logs": logs,
+            "user_role": get_user_role(request.user),
+        },
+    )
+
+
+@login_required
+@requires_user_reader
+def notification_shows_api(request):
+    """AJAX endpoint returning active shows for condition-based notification UI."""
+    from contents.models import Show
+
+    shows = Show.objects.filter(is_active=True).order_by("title").values("id", "title")
+    return JsonResponse({"shows": list(shows)})
+
+
+@login_required
+@requires_content_admin
+def notification_users_from_excel(request):
+    """
+    Parse an uploaded Excel file and return matching users.
+
+    Expects a POST with a file field named 'file'.
+    The file should have phone numbers in the first column (header row is skipped).
+    Returns matched users and a count of unmatched phone numbers.
+    """
+    if request.method != "POST":
+        return JsonResponse({"error": "POST required"}, status=405)
+
+    uploaded = request.FILES.get("file")
+    if not uploaded:
+        return JsonResponse({"error": "No file uploaded"}, status=400)
+
+    ext = uploaded.name.rsplit(".", 1)[-1].lower()
+    if ext not in ("xlsx", "xls"):
+        return JsonResponse(
+            {"error": "Only .xlsx and .xls files are supported"}, status=400
+        )
+
+    MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+    if uploaded.size > MAX_FILE_SIZE:
+        return JsonResponse({"error": "File too large (max 10 MB)"}, status=413)
+
+    try:
+        import openpyxl
+
+        wb = openpyxl.load_workbook(uploaded, read_only=True, data_only=True)
+        ws = wb.active
+        rows = list(ws.iter_rows(min_row=2, max_col=1, values_only=True))
+        wb.close()
+    except Exception as e:
+        return JsonResponse({"error": f"Failed to parse file: {e}"}, status=400)
+
+    phone_numbers = []
+    for row in rows:
+        val = row[0]
+        if val is None:
+            continue
+        phone_numbers.append(str(val).strip())
+
+    if not phone_numbers:
+        return JsonResponse({"error": "No phone numbers found in the file"}, status=400)
+
+    phone_numbers = list(set(phone_numbers))
+
+    users = CustomUser.objects.filter(phone_number__in=phone_numbers).values(
+        "id", "username", "full_name", "phone_number"
+    )
+
+    matched_phones = {u["phone_number"] for u in users}
+    unmatched_count = sum(1 for p in phone_numbers if p not in matched_phones)
+
+    return JsonResponse(
+        {
+            "users": list(users),
+            "total_in_file": len(phone_numbers),
+            "matched": len(matched_phones),
+            "unmatched": unmatched_count,
+        }
+    )
+
+
 # ============================================================
 # FEATURE FLAG MANAGEMENT VIEWS
 # ============================================================
@@ -7117,115 +7349,6 @@ def app_version_list(request):
 
 @login_required
 @requires_super_admin
-def app_version_create(request):
-    """Create new app version configuration - Super Admin only"""
-    from user_management.models import AppVersionConfig
-
-    if request.method == "POST":
-        platform = request.POST.get("platform", "").strip()
-        latest_version = request.POST.get("latest_version", "").strip()
-        min_dismissable_version = request.POST.get(
-            "min_dismissable_version", ""
-        ).strip()
-        min_force_update_version = request.POST.get(
-            "min_force_update_version", ""
-        ).strip()
-        is_active = request.POST.get("is_active") == "on"
-
-        # Validate required fields
-        if not platform or not latest_version:
-            messages.error(request, "Platform and latest version are required.")
-            return render(
-                request,
-                "admin_dashboard/app_version_form.html",
-                {
-                    "form_data": request.POST,
-                    "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
-                    "is_edit": False,
-                },
-            )
-
-        # Validate version format
-        version_pattern = r"^\d+\.\d+\.\d+$"
-        for ver_name, ver_value in [
-            ("Latest version", latest_version),
-            ("Min dismissable version", min_dismissable_version),
-            ("Min force update version", min_force_update_version),
-        ]:
-            if ver_value and not re.match(version_pattern, ver_value):
-                messages.error(
-                    request,
-                    f'{ver_name} must be in semver format (e.g., "1.0.0").',
-                )
-                return render(
-                    request,
-                    "admin_dashboard/app_version_form.html",
-                    {
-                        "form_data": request.POST,
-                        "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
-                        "is_edit": False,
-                    },
-                )
-
-        # Check for duplicate platform
-        if AppVersionConfig.objects.filter(platform=platform).exists():
-            messages.error(
-                request,
-                f"Configuration for {platform} already exists. Edit it instead.",
-            )
-            return render(
-                request,
-                "admin_dashboard/app_version_form.html",
-                {
-                    "form_data": request.POST,
-                    "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
-                    "is_edit": False,
-                },
-            )
-
-        try:
-            config = AppVersionConfig.objects.create(
-                platform=platform,
-                latest_version=latest_version,
-                min_dismissable_version=min_dismissable_version or latest_version,
-                min_force_update_version=min_force_update_version or "0.0.0",
-                is_active=is_active,
-                updated_by=request.user,
-            )
-
-            messages.success(
-                request,
-                f"App version config for {config.get_platform_display()} created successfully.",
-            )
-
-            # Track event
-            capture_event(
-                request.user.id,
-                "app_version_config_created",
-                {
-                    "platform": platform,
-                    "latest_version": latest_version,
-                    "is_active": is_active,
-                    "user_id": request.user.id,
-                },
-            )
-
-            return redirect("admin_dashboard:app_version_list")
-
-        except Exception as e:
-            logger.error(f"Error creating app version config: {str(e)}")
-            messages.error(request, f"Error creating config: {str(e)}")
-
-    context = {
-        "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
-        "is_edit": False,
-        "user_role": get_user_role(request.user),
-    }
-    return render(request, "admin_dashboard/app_version_form.html", context)
-
-
-@login_required
-@requires_super_admin
 def app_version_edit(request, config_id):
     """Edit existing app version configuration - Super Admin only"""
     from user_management.models import AppVersionConfig
@@ -7369,34 +7492,6 @@ def app_version_toggle(request, config_id):
     except Exception as e:
         logger.error(f"Error toggling app version config: {str(e)}")
         messages.error(request, f"Error toggling config: {str(e)}")
-
-    return redirect("admin_dashboard:app_version_list")
-
-
-@login_required
-@requires_super_admin
-@require_http_methods(["POST"])
-def app_version_delete(request, config_id):
-    """Delete app version configuration - Super Admin only"""
-    from user_management.models import AppVersionConfig
-
-    config = get_object_or_404(AppVersionConfig, id=config_id)
-    platform = config.get_platform_display()
-
-    try:
-        config.delete()
-        messages.success(request, f"App version config for {platform} deleted.")
-
-        # Track event
-        capture_event(
-            request.user.id,
-            "app_version_config_deleted",
-            {"platform": platform, "user_id": request.user.id},
-        )
-
-    except Exception as e:
-        logger.error(f"Error deleting app version config: {str(e)}")
-        messages.error(request, f"Error deleting config: {str(e)}")
 
     return redirect("admin_dashboard:app_version_list")
 
@@ -8092,3 +8187,221 @@ def coin_management_guidelines(request):
         "page_title": "Coin Package Setup Guidelines",
     }
     return render(request, "admin_dashboard/coin_management_guidelines.html", context)
+
+
+# ============================================================
+# WEEKEND PASS MANAGEMENT VIEWS
+# ============================================================
+
+
+@login_required
+@requires_revenue_reader
+def weekend_pass_management(request):
+    """Weekend pass offer management - Revenue Reader+ access"""
+    from django.conf import settings
+
+    from payment_integration.models import UserWeekendPass, WeekendPassOffer
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create_offer":
+            if not (
+                request.user.is_superuser
+                or check_role_permission(request.user, "revenue", "create")
+            ):
+                messages.error(
+                    request,
+                    "You do not have permission to create weekend pass offers.",
+                )
+                return redirect("admin_dashboard:weekend_pass_management")
+
+            try:
+                # Build translation kwargs
+                trans_kwargs = {}
+                for lang_code, _lang_name in settings.LANGUAGES:
+                    if lang_code == "en":
+                        continue
+                    for field in ("name", "description", "title_line1", "title_line2"):
+                        val = request.POST.get(f"{field}_{lang_code}", "").strip()
+                        trans_kwargs[f"{field}_{lang_code}"] = val or None
+
+                offer = WeekendPassOffer.objects.create(
+                    name=request.POST.get("name"),
+                    description=request.POST.get("description", ""),
+                    title_line1=request.POST.get("title_line1", ""),
+                    title_line2=request.POST.get("title_line2", ""),
+                    icon=request.FILES.get("icon"),
+                    **trans_kwargs,
+                    price=float(request.POST.get("price")),
+                    original_price=float(request.POST.get("original_price")),
+                    currency=request.POST.get("currency", "INR"),
+                    discount_percentage=int(request.POST.get("discount_percentage", 0)),
+                    bonus_coins=int(request.POST.get("bonus_coins", 0)),
+                    unlimited_access=bool(request.POST.get("unlimited_access")),
+                    ad_free=bool(request.POST.get("ad_free")),
+                    revenuecat_product_id=request.POST.get("revenuecat_product_id")
+                    or None,
+                    platform_store_id=request.POST.get("platform_store_id", ""),
+                    availability_start_day=int(
+                        request.POST.get("availability_start_day", 4)
+                    ),
+                    availability_end_day=int(
+                        request.POST.get("availability_end_day", 6)
+                    ),
+                    display_order=int(request.POST.get("display_order", 0)),
+                    is_active=bool(request.POST.get("is_active")),
+                )
+                messages.success(
+                    request,
+                    f'Weekend pass offer "{offer.name}" created successfully!',
+                )
+            except Exception as e:
+                messages.error(request, f"Error creating offer: {str(e)}")
+
+        elif action == "update_offer":
+            if not (
+                request.user.is_superuser
+                or check_role_permission(request.user, "revenue", "update")
+            ):
+                messages.error(
+                    request,
+                    "You do not have permission to update weekend pass offers.",
+                )
+                return redirect("admin_dashboard:weekend_pass_management")
+
+            try:
+                offer_id = request.POST.get("offer_id")
+                offer = WeekendPassOffer.objects.get(id=offer_id)
+
+                offer.name = request.POST.get("name")
+                offer.description = request.POST.get("description", "")
+                offer.title_line1 = request.POST.get("title_line1", "")
+                offer.title_line2 = request.POST.get("title_line2", "")
+                # Save per-language translations
+                for lang_code, _lang_name in settings.LANGUAGES:
+                    if lang_code == "en":
+                        continue
+                    for field in ("name", "description", "title_line1", "title_line2"):
+                        val = request.POST.get(f"{field}_{lang_code}", "").strip()
+                        setattr(offer, f"{field}_{lang_code}", val or None)
+                icon_file = request.FILES.get("icon")
+                if icon_file:
+                    offer.icon = icon_file
+                offer.price = float(request.POST.get("price"))
+                offer.original_price = float(request.POST.get("original_price"))
+                offer.currency = request.POST.get("currency", "INR")
+                offer.discount_percentage = int(
+                    request.POST.get("discount_percentage", 0)
+                )
+                offer.bonus_coins = int(request.POST.get("bonus_coins", 0))
+                offer.unlimited_access = bool(request.POST.get("unlimited_access"))
+                offer.ad_free = bool(request.POST.get("ad_free"))
+                offer.revenuecat_product_id = (
+                    request.POST.get("revenuecat_product_id") or None
+                )
+                offer.platform_store_id = request.POST.get("platform_store_id", "")
+                offer.availability_start_day = int(
+                    request.POST.get("availability_start_day", 4)
+                )
+                offer.availability_end_day = int(
+                    request.POST.get("availability_end_day", 6)
+                )
+                offer.display_order = int(request.POST.get("display_order", 0))
+                offer.is_active = bool(request.POST.get("is_active"))
+                offer.save()
+
+                messages.success(
+                    request,
+                    f'Weekend pass offer "{offer.name}" updated successfully!',
+                )
+            except WeekendPassOffer.DoesNotExist:
+                messages.error(request, "Offer not found.")
+            except Exception as e:
+                messages.error(request, f"Error updating offer: {str(e)}")
+
+        return redirect("admin_dashboard:weekend_pass_management")
+
+    # GET - list offers with purchase stats
+    offers = WeekendPassOffer.objects.all().order_by("display_order")
+    active_offers_count = offers.filter(is_active=True).count()
+
+    # Purchase stats
+    total_purchases = UserWeekendPass.objects.filter(status="active").count()
+    total_all_purchases = UserWeekendPass.objects.count()
+
+    for offer in offers:
+        offer.purchase_count = UserWeekendPass.objects.filter(
+            offer=offer, status="active"
+        ).count()
+        offer.total_purchases = UserWeekendPass.objects.filter(offer=offer).count()
+
+    # Check feature flag status
+    from core.feature_flags import is_feature_enabled
+
+    feature_enabled = is_feature_enabled("enable_weekend_pass")
+
+    context = {
+        "offers": offers,
+        "active_offers_count": active_offers_count,
+        "total_purchases": total_purchases,
+        "total_all_purchases": total_all_purchases,
+        "feature_enabled": feature_enabled,
+        "languages": settings.LANGUAGES,
+    }
+
+    return render(request, "admin_dashboard/weekend_pass_management.html", context)
+
+
+@login_required
+@requires_revenue_reader
+def weekend_pass_toggle_active(request, offer_id):
+    """Toggle weekend pass offer active status"""
+    if request.method == "POST":
+        from payment_integration.models import WeekendPassOffer
+
+        if not (
+            request.user.is_superuser
+            or check_role_permission(request.user, "revenue", "update")
+        ):
+            messages.error(request, "You do not have permission to update offers.")
+            return redirect("admin_dashboard:weekend_pass_management")
+
+        offer = get_object_or_404(WeekendPassOffer, id=offer_id)
+        offer.is_active = not offer.is_active
+        offer.save()
+
+        status_text = "enabled" if offer.is_active else "disabled"
+        messages.success(request, f'Offer "{offer.name}" {status_text}.')
+
+    return redirect("admin_dashboard:weekend_pass_management")
+
+
+@login_required
+@requires_revenue_reader
+def weekend_pass_purchases(request):
+    """View weekend pass purchase history"""
+    from payment_integration.models import UserWeekendPass
+
+    passes = (
+        UserWeekendPass.objects.all()
+        .select_related("user", "offer")
+        .order_by("-created_at")
+    )
+
+    # Filter by status
+    status_filter = request.GET.get("status")
+    if status_filter:
+        passes = passes.filter(status=status_filter)
+
+    paginator = Paginator(passes, 25)
+    page_number = request.GET.get("page")
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        "page_obj": page_obj,
+        "status_filter": status_filter,
+        "total_count": passes.count(),
+    }
+
+    return render(request, "admin_dashboard/weekend_pass_purchases.html", context)

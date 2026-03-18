@@ -540,64 +540,27 @@ class TwilioVerifyOTPTest(TestCase):
 from otp.providers.message_central import MessageCentralProvider  # noqa: E402
 
 MC_SETTINGS = {
-    "MSG_CENTRAL_CUSTOMER_ID": "C-TESTCUSTOMER",
-    "MSG_CENTRAL_PASSWORD": "test_password_123",
+    "MSG_CENTRAL_AUTH_TOKEN": "test-auth-token-abc",
 }
-
-TOKEN_RESPONSE = {"token": "test-auth-token-abc"}
 
 
 # ---------------------------------------------------------------------------
-# MessageCentralProvider._generate_token
+# MessageCentralProvider._get_auth_token
 # ---------------------------------------------------------------------------
 
 
 class MessageCentralTokenTest(TestCase):
 
-    @override_settings(**MC_SETTINGS)
-    @patch("otp.providers.message_central.requests.get")
-    def test_generate_token_success(self, mock_get):
-        mock_resp = MagicMock()
-        mock_resp.status_code = 200
-        mock_resp.json.return_value = TOKEN_RESPONSE
-        mock_get.return_value = mock_resp
-
+    @override_settings(MSG_CENTRAL_AUTH_TOKEN="test-auth-token-abc")
+    def test_get_auth_token_returns_configured_token(self):
         provider = MessageCentralProvider()
-        token = provider._generate_token()
-
+        token = provider._get_auth_token()
         self.assertEqual(token, "test-auth-token-abc")
-        mock_get.assert_called_once()
 
-    @override_settings(**MC_SETTINGS)
-    @patch("otp.providers.message_central.requests.get")
-    def test_generate_token_api_failure(self, mock_get):
-        mock_resp = MagicMock()
-        mock_resp.status_code = 401
-        mock_resp.text = "Unauthorized"
-        mock_get.return_value = mock_resp
-
+    @override_settings(MSG_CENTRAL_AUTH_TOKEN="")
+    def test_get_auth_token_missing_returns_none(self):
         provider = MessageCentralProvider()
-        token = provider._generate_token()
-
-        self.assertIsNone(token)
-
-    @override_settings(MSG_CENTRAL_CUSTOMER_ID="C-TEST", MSG_CENTRAL_PASSWORD="")
-    def test_generate_token_missing_password_returns_none(self):
-        provider = MessageCentralProvider()
-        token = provider._generate_token()
-
-        self.assertIsNone(token)
-
-    @override_settings(**MC_SETTINGS)
-    @patch("otp.providers.message_central.requests.get")
-    def test_generate_token_network_error(self, mock_get):
-        import requests as req_lib
-
-        mock_get.side_effect = req_lib.ConnectionError("refused")
-
-        provider = MessageCentralProvider()
-        token = provider._generate_token()
-
+        token = provider._get_auth_token()
         self.assertIsNone(token)
 
 
@@ -609,7 +572,7 @@ class MessageCentralTokenTest(TestCase):
 class MessageCentralExtractCountryCodeTest(TestCase):
 
     def setUp(self):
-        with override_settings(**MC_SETTINGS):
+        with override_settings(MSG_CENTRAL_AUTH_TOKEN="test-auth-token-abc"):
             self.provider = MessageCentralProvider()
 
     def test_e164_india(self):
@@ -648,17 +611,9 @@ class MessageCentralExtractCountryCodeTest(TestCase):
 
 class MessageCentralSendOTPTest(TestCase):
 
-    def _mock_token(self, mock_get):
-        mock_get.return_value = MagicMock(
-            status_code=200,
-            json=MagicMock(return_value=TOKEN_RESPONSE),
-        )
-
     @override_settings(**MC_SETTINGS)
     @patch("otp.providers.message_central.requests.post")
-    @patch("otp.providers.message_central.requests.get")
-    def test_send_otp_success(self, mock_get, mock_post):
-        self._mock_token(mock_get)
+    def test_send_otp_success(self, mock_post):
         mock_post.return_value = MagicMock(
             status_code=200,
             json=MagicMock(
@@ -685,9 +640,7 @@ class MessageCentralSendOTPTest(TestCase):
 
     @override_settings(**MC_SETTINGS)
     @patch("otp.providers.message_central.requests.post")
-    @patch("otp.providers.message_central.requests.get")
-    def test_send_otp_request_already_exists(self, mock_get, mock_post):
-        self._mock_token(mock_get)
+    def test_send_otp_request_already_exists(self, mock_post):
         mock_post.return_value = MagicMock(
             status_code=200,
             json=MagicMock(
@@ -709,11 +662,9 @@ class MessageCentralSendOTPTest(TestCase):
 
     @override_settings(**MC_SETTINGS)
     @patch("otp.providers.message_central.requests.post")
-    @patch("otp.providers.message_central.requests.get")
-    def test_send_otp_bare_number_treated_as_local(self, mock_get, mock_post):
+    def test_send_otp_bare_number_treated_as_local(self, mock_post):
         """Bare numbers (no '+') are passed through as-is — the view always sends
         the local number directly, so no country-code stripping is performed."""
-        self._mock_token(mock_get)
         mock_post.return_value = MagicMock(
             status_code=200,
             json=MagicMock(
@@ -733,9 +684,7 @@ class MessageCentralSendOTPTest(TestCase):
 
     @override_settings(**MC_SETTINGS)
     @patch("otp.providers.message_central.requests.post")
-    @patch("otp.providers.message_central.requests.get")
-    def test_send_otp_failure_response(self, mock_get, mock_post):
-        self._mock_token(mock_get)
+    def test_send_otp_failure_response(self, mock_post):
         mock_post.return_value = MagicMock(
             status_code=200,
             json=MagicMock(
@@ -753,11 +702,8 @@ class MessageCentralSendOTPTest(TestCase):
         self.assertEqual(resp.error_code, "500")
         self.assertEqual(resp.message, "INTERNAL_ERROR")
 
-    @override_settings(**MC_SETTINGS)
-    @patch("otp.providers.message_central.requests.get")
-    def test_send_otp_auth_fails(self, mock_get):
-        mock_get.return_value = MagicMock(status_code=401, text="Unauthorized")
-
+    @override_settings(MSG_CENTRAL_AUTH_TOKEN="")
+    def test_send_otp_missing_auth_token(self):
         provider = MessageCentralProvider()
         resp = provider.send_otp("9876543210", "91")
 
@@ -766,11 +712,9 @@ class MessageCentralSendOTPTest(TestCase):
 
     @override_settings(**MC_SETTINGS)
     @patch("otp.providers.message_central.requests.post")
-    @patch("otp.providers.message_central.requests.get")
-    def test_send_otp_network_error(self, mock_get, mock_post):
+    def test_send_otp_network_error(self, mock_post):
         import requests as req_lib
 
-        self._mock_token(mock_get)
         mock_post.side_effect = req_lib.ConnectionError("refused")
 
         provider = MessageCentralProvider()
@@ -781,9 +725,7 @@ class MessageCentralSendOTPTest(TestCase):
 
     @override_settings(**MC_SETTINGS)
     @patch("otp.providers.message_central.requests.post")
-    @patch("otp.providers.message_central.requests.get")
-    def test_send_otp_unexpected_exception(self, mock_get, mock_post):
-        self._mock_token(mock_get)
+    def test_send_otp_unexpected_exception(self, mock_post):
         mock_post.side_effect = RuntimeError("boom")
 
         provider = MessageCentralProvider()
@@ -794,10 +736,8 @@ class MessageCentralSendOTPTest(TestCase):
 
     @override_settings(**MC_SETTINGS)
     @patch("otp.providers.message_central.requests.post")
-    @patch("otp.providers.message_central.requests.get")
-    def test_send_otp_auto_extracts_country_code(self, mock_get, mock_post):
+    def test_send_otp_auto_extracts_country_code(self, mock_post):
         """When country_code=None, should auto-extract from phone number."""
-        self._mock_token(mock_get)
         mock_post.return_value = MagicMock(
             status_code=200,
             json=MagicMock(
@@ -826,14 +766,10 @@ class MessageCentralVerifyOTPTest(TestCase):
     @override_settings(**MC_SETTINGS)
     @patch("otp.providers.message_central.requests.get")
     def test_verify_otp_success(self, mock_get):
-        token_resp = MagicMock(
-            status_code=200, json=MagicMock(return_value=TOKEN_RESPONSE)
-        )
-        verify_resp = MagicMock(
+        mock_get.return_value = MagicMock(
             status_code=200,
             json=MagicMock(return_value={"responseCode": 200, "message": "Verified"}),
         )
-        mock_get.side_effect = [token_resp, verify_resp]
 
         provider = MessageCentralProvider()
         resp = provider.verify_otp("V123", "654321", "+919876543210")
@@ -845,16 +781,12 @@ class MessageCentralVerifyOTPTest(TestCase):
     @override_settings(**MC_SETTINGS)
     @patch("otp.providers.message_central.requests.get")
     def test_verify_otp_invalid_code_702(self, mock_get):
-        token_resp = MagicMock(
-            status_code=200, json=MagicMock(return_value=TOKEN_RESPONSE)
-        )
-        verify_resp = MagicMock(
+        mock_get.return_value = MagicMock(
             status_code=200,
             json=MagicMock(
                 return_value={"responseCode": 702, "message": "OTP Expired"}
             ),
         )
-        mock_get.side_effect = [token_resp, verify_resp]
 
         provider = MessageCentralProvider()
         resp = provider.verify_otp("V123", "000000", "+919876543210")
@@ -866,16 +798,12 @@ class MessageCentralVerifyOTPTest(TestCase):
     @override_settings(**MC_SETTINGS)
     @patch("otp.providers.message_central.requests.get")
     def test_verify_otp_invalid_code_705(self, mock_get):
-        token_resp = MagicMock(
-            status_code=200, json=MagicMock(return_value=TOKEN_RESPONSE)
-        )
-        verify_resp = MagicMock(
+        mock_get.return_value = MagicMock(
             status_code=200,
             json=MagicMock(
                 return_value={"responseCode": 705, "message": "Invalid OTP"}
             ),
         )
-        mock_get.side_effect = [token_resp, verify_resp]
 
         provider = MessageCentralProvider()
         resp = provider.verify_otp("V123", "000000")
@@ -887,14 +815,10 @@ class MessageCentralVerifyOTPTest(TestCase):
     @override_settings(**MC_SETTINGS)
     @patch("otp.providers.message_central.requests.get")
     def test_verify_otp_unknown_error_code(self, mock_get):
-        token_resp = MagicMock(
-            status_code=200, json=MagicMock(return_value=TOKEN_RESPONSE)
-        )
-        verify_resp = MagicMock(
+        mock_get.return_value = MagicMock(
             status_code=200,
             json=MagicMock(return_value={"responseCode": 999, "message": "Unknown"}),
         )
-        mock_get.side_effect = [token_resp, verify_resp]
 
         provider = MessageCentralProvider()
         resp = provider.verify_otp("V123", "000000")
@@ -902,11 +826,8 @@ class MessageCentralVerifyOTPTest(TestCase):
         self.assertFalse(resp.success)
         self.assertEqual(resp.status, "failed")
 
-    @override_settings(**MC_SETTINGS)
-    @patch("otp.providers.message_central.requests.get")
-    def test_verify_otp_auth_fails(self, mock_get):
-        mock_get.return_value = MagicMock(status_code=401, text="Unauthorized")
-
+    @override_settings(MSG_CENTRAL_AUTH_TOKEN="")
+    def test_verify_otp_missing_auth_token(self):
         provider = MessageCentralProvider()
         resp = provider.verify_otp("V123", "654321")
 
@@ -918,10 +839,7 @@ class MessageCentralVerifyOTPTest(TestCase):
     def test_verify_otp_network_error(self, mock_get):
         import requests as req_lib
 
-        token_resp = MagicMock(
-            status_code=200, json=MagicMock(return_value=TOKEN_RESPONSE)
-        )
-        mock_get.side_effect = [token_resp, req_lib.ConnectionError("refused")]
+        mock_get.side_effect = req_lib.ConnectionError("refused")
 
         provider = MessageCentralProvider()
         resp = provider.verify_otp("V123", "654321", "+919876543210")
@@ -932,10 +850,7 @@ class MessageCentralVerifyOTPTest(TestCase):
     @override_settings(**MC_SETTINGS)
     @patch("otp.providers.message_central.requests.get")
     def test_verify_otp_unexpected_exception(self, mock_get):
-        token_resp = MagicMock(
-            status_code=200, json=MagicMock(return_value=TOKEN_RESPONSE)
-        )
-        mock_get.side_effect = [token_resp, RuntimeError("boom")]
+        mock_get.side_effect = RuntimeError("boom")
 
         provider = MessageCentralProvider()
         resp = provider.verify_otp("V123", "654321")

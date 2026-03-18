@@ -36,6 +36,7 @@ import CoinIcon from '../assets/RewardsScreen/coin.svg';
 import RewardsClaimedPopUp from '../screens/RewardsClaimedPopUp';
 import NotificationEnableModal from '@/components/rewards/NotificationEnableModal';
 import { AvailableRewardItem } from '../types/checkin';
+import { playCheckinReward } from '@/utils/soundEffects';
 
 const TASK_ICON_MAP: Record<string, React.ComponentType<any>> = {
   google_login: LoginIcon,
@@ -85,6 +86,7 @@ const RewardsScreen = () => {
     onSuccess: (earnedCoins) => {
       setCoinsEarned(earnedCoins);
       setRewardsPopupVisible(true);
+      playCheckinReward();
 
       if (rewardsPopupTimeoutRef.current) {
         clearTimeout(rewardsPopupTimeoutRef.current);

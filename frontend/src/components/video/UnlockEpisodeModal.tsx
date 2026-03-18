@@ -5,7 +5,7 @@ import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import { typography } from 'theme/typography';
 import CloseIcon from '@assets/CloseIcon';
 import { useTranslation } from 'react-i18next';
-import { scaleSize } from '@/utils/responsiveUtils';
+import { scaleSize, scaleFontSize } from '@/utils/responsiveUtils';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useNavigation } from '@react-navigation/native';
 interface UnlockEpisodeModalProps {
@@ -45,6 +45,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   const { colors } = useTheme();
   const navigation = useNavigation();
   const cost = episode?.coin_cost ?? 0;
+
   const epLabel = useMemo(() => {
     if (!allEpisodes || !episode) return '1';
     const hasMultipleSeasons = allEpisodes.some(
@@ -161,13 +162,13 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
             </GlobalText>
           </View>
           <Pressable onPress={handleClose} style={{ marginLeft: 8 }}>
-            <CloseIcon size={18} color={colors.text.muted} />
+            <CloseIcon size={scaleSize(18)} color={colors.text.muted} />
           </Pressable>
         </View>
         {/* Episode */}
         <View style={styles.epRow}>
           <Image source={{ uri: poster }} style={styles.epImage} />
-          <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+          <GlobalText style={[typography.bodyText, { color: colors.text.primary, flexShrink: 1 }]}>
             {epLabel} - “{epTitle}”
           </GlobalText>
         </View>
@@ -180,7 +181,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
                 {t('unlock_episode_modal.this_episode')}{' '}
               </GlobalText>
               <View style={styles.coinRow}>
-                <CoinIcon width={14} height={15} />
+                <CoinIcon width={scaleSize(14)} height={scaleSize(15)} />
                 <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
                   {cost}
                 </GlobalText>
@@ -192,7 +193,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
                 {t('unlock_episode_modal.your_balance')}{' '}
               </GlobalText>
               <View style={styles.coinRow}>
-                <CoinIcon width={14} height={15} />
+                <CoinIcon width={scaleSize(14)} height={scaleSize(15)} />
                 <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
                   {userBalance}
                 </GlobalText>
@@ -261,7 +262,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
                 <View style={styles.primaryInner}>
-                  <CoinIcon width={15} height={15} />
+                  <CoinIcon width={scaleSize(15)} height={scaleSize(15)} />
                   <GlobalText style={[typography.bodyText, { color: '#FFFFFF' }]}>
                     {t('unlock_episode_modal.unlock_now')}
                   </GlobalText>
@@ -274,7 +275,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
               onPress={onBuyCoins}
             >
               <View style={styles.primaryInner}>
-                <CoinIcon width={14} height={14} />
+                <CoinIcon width={scaleSize(14)} height={scaleSize(14)} />
                 <GlobalText style={[typography.bodyText, { color: '#FFFFFF' }]}>
                   {t('unlock_episode_modal.buy_more_coins')}
                 </GlobalText>
@@ -322,22 +323,22 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
   card: {
-    borderRadius: 16,
+    borderRadius: scaleSize(16),
     paddingTop: scaleSize(18),
     paddingHorizontal: scaleSize(18),
     paddingBottom: scaleSize(24),
     flexDirection: 'column',
     rowGap: scaleSize(10),
-    width: '80%',
-    maxWidth: scaleSize(340),
+    width: '85%',
+    maxWidth: scaleSize(360),
   },
   closeBtn: {
     position: 'absolute',
-    right: 10,
-    top: 10,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    right: scaleSize(10),
+    top: scaleSize(10),
+    width: scaleSize(32),
+    height: scaleSize(32),
+    borderRadius: scaleSize(16),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -346,18 +347,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    columnGap: 8,
+    columnGap: scaleSize(8),
   },
   epImageContainer: {
-    width: 32,
-    height: 47,
-    borderRadius: 4,
+    width: scaleSize(32),
+    height: scaleSize(47),
+    borderRadius: scaleSize(4),
     overflow: 'hidden',
   },
   epImage: {
-    width: 32,
-    height: 47,
-    borderRadius: 4,
+    width: scaleSize(32),
+    height: scaleSize(47),
+    borderRadius: scaleSize(4),
   },
   placeholderImage: {
     borderWidth: 1,
@@ -367,11 +368,14 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    paddingVertical: 8,
-    gap: 10,
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    paddingVertical: scaleSize(8),
+    columnGap: scaleSize(16),
+    rowGap: scaleSize(6),
   },
-  metaBlock: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  coinRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  metaBlock: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4) },
+  coinRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(2) },
 
   actions: {
     flexDirection: 'row',
@@ -382,7 +386,7 @@ const styles = StyleSheet.create({
 
   cancelTap: {
     paddingVertical: scaleSize(12),
-    borderRadius: 6,
+    borderRadius: scaleSize(6),
     paddingHorizontal: scaleSize(14),
     alignItems: 'center',
     borderWidth: 1,
@@ -391,7 +395,7 @@ const styles = StyleSheet.create({
   primaryBtn: {
     paddingVertical: scaleSize(12),
     paddingHorizontal: scaleSize(14),
-    borderRadius: 6,
+    borderRadius: scaleSize(6),
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -404,12 +408,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: scaleSize(8),
   },
   helper: {
     textAlign: 'center',
-    marginTop: 4,
-    fontSize: 12.5,
+    marginTop: scaleSize(4),
+    fontSize: scaleFontSize(12.5),
     fontWeight: '500',
   },
   subscriptionMessage: {

@@ -27,7 +27,7 @@ from rewards.referral_service import ReferralService
 from user_management.app_integrity import verify_request_integrity
 from user_management.models import AppleAuthProfile
 from user_management.models import CustomUser as User
-from user_management.models import LoginHistory
+from user_management.models import GoogleAuthProfile, LoginHistory
 from user_management.serializers import (
     LanguageUpdateSerializer,
     ThemeUpdateSerializer,
@@ -189,6 +189,167 @@ def apple_auth_view(request):
             "user": user.id,
             "verified": True,
             "message": "Apple authentication successful.",
+            "access": tokens["access"],
+            "refresh": tokens["refresh"],
+        }
+    )
+
+
+def _verify_google_token(id_token_str: str) -> dict:
+    """
+    Verify Google ID token using Google's public keys.
+
+    Returns the decoded payload containing sub, email, name, picture, etc.
+    """
+    from google.auth.transport import requests as google_requests
+    from google.oauth2 import id_token as google_id_token
+
+    payload = google_id_token.verify_oauth2_token(
+        id_token_str,
+        google_requests.Request(),
+        audience=settings.GOOGLE_CLIENT_ID,
+    )
+
+    if payload.get("iss") not in (
+        "accounts.google.com",
+        "https://accounts.google.com",
+    ):
+        raise ValueError("Invalid issuer.")
+
+    return payload
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@parser_classes([JSONParser])
+def google_auth_view(request):
+    """
+    Authenticate or register a user via Google Sign-In.
+
+    Request body:
+    - id_token: JWT ID token from Google (required)
+    - full_name: User's full name (optional)
+    - email: User's email (optional)
+    - device_info: Device info dict (optional)
+    """
+    id_token_value = request.data.get("id_token")
+    full_name = request.data.get("full_name")
+    email = request.data.get("email")
+    device_info = request.data.get("device_info")
+    platform = request.data.get("platform", "android")
+
+    if not id_token_value:
+        return JsonResponse({"error": "id_token is required."}, status=400)
+
+    if not settings.GOOGLE_CLIENT_ID:
+        logger.error("[Google Auth] GOOGLE_CLIENT_ID not configured")
+        return JsonResponse({"error": "Google Sign-In is not configured."}, status=500)
+
+    try:
+        google_payload = _verify_google_token(id_token_value)
+    except Exception as e:
+        logger.warning(f"[Google Auth] Token verification failed: {e}")
+        return JsonResponse(
+            {"error": "Invalid or expired Google ID token."}, status=401
+        )
+
+    google_user_id = google_payload.get("sub")
+    if not google_user_id:
+        return JsonResponse(
+            {"error": "Invalid Google token: missing subject."}, status=401
+        )
+
+    resolved_email = email or google_payload.get("email") or ""
+    resolved_name = full_name or google_payload.get("name") or ""
+    picture_url = google_payload.get("picture") or ""
+
+    with transaction.atomic():
+        try:
+            google_profile = GoogleAuthProfile.objects.select_related("user").get(
+                google_id=google_user_id
+            )
+            user = google_profile.user
+            is_new_user = False
+
+            # Update profile data if we have new info
+            updated_fields = []
+            if resolved_name and not google_profile.full_name:
+                google_profile.full_name = resolved_name
+                updated_fields.append("full_name")
+            if resolved_email and not google_profile.email:
+                google_profile.email = resolved_email
+                updated_fields.append("email")
+            if picture_url and picture_url != google_profile.picture_url:
+                google_profile.picture_url = picture_url
+                updated_fields.append("picture_url")
+            if updated_fields:
+                updated_fields.append("updated_at")
+                google_profile.save(update_fields=updated_fields)
+
+            if resolved_name and not user.full_name:
+                user.full_name = resolved_name
+                user.save(update_fields=["full_name"])
+
+        except GoogleAuthProfile.DoesNotExist:
+            base_username = f"google_{google_user_id[:20]}"
+            username = base_username
+            counter = 1
+            while User.objects.filter(username=username).exists():
+                username = f"{base_username}_{counter}"
+                counter += 1
+
+            user = User.objects.create(
+                username=username,
+                email=resolved_email,
+                full_name=resolved_name,
+                login_by="google",
+            )
+            GoogleAuthProfile.objects.create(
+                user=user,
+                google_id=google_user_id,
+                email=resolved_email,
+                full_name=resolved_name,
+                picture_url=picture_url,
+            )
+            is_new_user = True
+
+    if not user.is_active:
+        return JsonResponse(
+            {
+                "error": "Your account has been deactivated. Please contact support.",
+                "code": "account_deactivated",
+            },
+            status=403,
+        )
+
+    ReferralService.ensure_user_has_code(user)
+    track_api_login(request, user, device_info)
+    user_logged_in.send(sender=user.__class__, request=request, user=user)
+
+    identify_user(
+        user.id,
+        {
+            "email": resolved_email,
+            "full_name": user.full_name,
+            "signup_date": user.date_joined.isoformat(),
+            "login_method": "google",
+        },
+    )
+
+    capture_event(
+        "user_registered" if is_new_user else "user_logged_in",
+        user.id,
+        {"login_method": "google", "platform": platform},
+    )
+
+    tokens = get_tokens_for_user(user)
+
+    return JsonResponse(
+        {
+            "user": user.id,
+            "verified": True,
+            "message": "Google authentication successful.",
             "access": tokens["access"],
             "refresh": tokens["refresh"],
         }

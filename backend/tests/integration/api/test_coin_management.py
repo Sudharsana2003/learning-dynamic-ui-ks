@@ -2,13 +2,16 @@
 Coin management API endpoint tests to improve coverage
 """
 
+from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 
 from coin_management.models import CoinTransaction, UserCoin
 from payment_integration.models import CoinPackage
@@ -105,7 +108,12 @@ class CoinPackageAPITestCase(TestCase):
         )
         self.client.force_authenticate(user=self.user)
 
-    def test_get_coin_packages_success(self):
+        # Back-date user so is_new_user=False (packages use for_new_users_only=False default)
+        self.user.date_joined = timezone.now() - timedelta(days=30)
+        self.user.save()
+
+    @patch("payment_integration.views.is_feature_enabled", return_value=True)
+    def test_get_coin_packages_success(self, mock_feature):
         """Test getting active coin packages"""
         CoinPackage.objects.create(
             name="Package 1",
@@ -135,10 +143,10 @@ class CoinPackageAPITestCase(TestCase):
 
         response = self.client.get("/api/payments/packages/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 2)
+        self.assertEqual(len(response.data["packages"]), 2)
 
     def test_get_coin_packages_empty(self):
         """Test getting packages when none exist"""
         response = self.client.get("/api/payments/packages/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 0)
+        self.assertEqual(len(response.data["packages"]), 0)

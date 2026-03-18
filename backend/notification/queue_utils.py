@@ -21,6 +21,7 @@ def queue_notification_batch(
     data: Optional[Dict] = None,
     notification_type: str = "expo",
     batch_size: int = 500,
+    visibility_timeout_seconds: Optional[int] = None,
 ) -> Dict:
     """
     Queue notifications for a list of users via Azure Queue Storage.
@@ -82,6 +83,7 @@ def queue_notification_batch(
     )
 
     messages_queued = 0
+    queue_handles = []  # [{message_id, pop_receipt}] for cancellation support
     for i in range(0, len(user_ids), batch_size):
         batch_user_ids = user_ids[i : i + batch_size]
 
@@ -94,13 +96,24 @@ def queue_notification_batch(
             "user_ids": batch_user_ids,
         }
 
-        queue_client.send_message(json.dumps(message))
+        send_kwargs = {}
+        if visibility_timeout_seconds:
+            send_kwargs["visibility_timeout"] = visibility_timeout_seconds
+
+        sent = queue_client.send_message(json.dumps(message), **send_kwargs)
+        queue_handles.append({"message_id": sent.id, "pop_receipt": sent.pop_receipt})
         messages_queued += 1
 
-    logger.info(
-        f"Successfully queued {messages_queued} batch messages for '{title}'. "
-        f"Azure Functions will process in parallel."
-    )
+    if visibility_timeout_seconds:
+        logger.info(
+            f"Scheduled {messages_queued} batch messages for '{title}' "
+            f"with {visibility_timeout_seconds}s delay (~{visibility_timeout_seconds // 60} min)."
+        )
+    else:
+        logger.info(
+            f"Successfully queued {messages_queued} batch messages for '{title}'. "
+            f"Azure Functions will process in parallel."
+        )
 
     return {
         "success": True,
@@ -108,6 +121,7 @@ def queue_notification_batch(
         "message": f"Notifications queued in {messages_queued} batches",
         "target_users": len(user_ids),
         "batches": messages_queued,
+        "queue_handles": queue_handles,
     }
 
 

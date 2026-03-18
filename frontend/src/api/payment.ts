@@ -4,6 +4,9 @@ import type {
   SubscriptionStatus,
   ContentAccess,
   RestorePurchasesResponse,
+  WeekendPassActiveResponse,
+  WeekendPassVerifyResponse,
+  CoinPackagesResponse,
 } from '@/types/payment';
 import type { AxiosRequestConfig } from 'axios';
 
@@ -13,7 +16,7 @@ import type { AxiosRequestConfig } from 'axios';
 
 // Get available coin packages
 export const getCoinPackages = (config?: AxiosRequestConfig) =>
-  apiClient.get('/payments/packages/', config);
+  apiClient.get<CoinPackagesResponse>('/payments/packages/', config);
 
 // Verify purchase with backend (client-side fallback for webhook)
 export const verifyPurchase = (data: {
@@ -55,3 +58,19 @@ export const checkContentAccess = () =>
 // Restore purchases from RevenueCat
 export const restorePurchases = () =>
   apiClient.post<RestorePurchasesResponse>('/payments/subscriptions/restore/');
+
+// ============================================================================
+// WEEKEND PASS
+// ============================================================================
+
+// Get active weekend pass offer and eligibility
+export const getActiveWeekendOffer = () =>
+  apiClient.get<WeekendPassActiveResponse>('/payments/weekend-pass/active/');
+
+// Verify weekend pass purchase with backend
+export const verifyWeekendPassPurchase = (data: {
+  platform_store_id: string;
+  store_transaction_id: string;
+  revenuecat_transaction_id?: string;
+  platform: string;
+}) => apiClient.post<WeekendPassVerifyResponse>('/payments/weekend-pass/verify/', data);

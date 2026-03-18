@@ -7,6 +7,7 @@ from user_management.views.auth_viewset import (
     check_user_exists_view,
     delete_account_view,
     get_user_profile,
+    google_auth_view,
     send_otp_view,
     token_refresh_view,
     update_language,
@@ -25,6 +26,7 @@ urlpatterns = [
     path("send_otp/", send_otp_view, name="send-otp"),
     path("verify_otp/", verify_otp_view, name="verify-otp"),
     path("apple_auth/", apple_auth_view, name="apple-auth"),
+    path("google_auth/", google_auth_view, name="google-auth"),
     # Standard endpoints
     path("check_user_exists/", check_user_exists_view, name="check-user-exists"),
     path("update_language/", update_language, name="update-language"),

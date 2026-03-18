@@ -73,4 +73,27 @@ feature_flag_records = [
         "scope": "global",
         "allow_posthog_override": False,
     },
+    {
+        "key": "enable_weekend_pass",
+        "enabled": False,
+        "description": (
+            "Enable the weekend pass offering feature. "
+            "When enabled, eligible non-subscribed users see the weekend pass offer "
+            "on the home screen (Friday-Sunday). When disabled, the entire feature "
+            "is hidden and purchase APIs return feature_disabled error."
+        ),
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
+    {
+        "key": "enable_checkin_reminder_notifications",
+        "enabled": False,
+        "description": (
+            "Enable daily check-in reminder push notifications. "
+            "When enabled, users who haven't claimed their daily check-in "
+            "receive a reminder at 6 PM IST via the active notification provider."
+        ),
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
 ]

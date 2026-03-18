@@ -22,6 +22,11 @@ class CoinPackage(models.Model):
     is_active = models.BooleanField(default=True)
     display_order = models.PositiveIntegerField(default=0)
 
+    for_new_users_only = models.BooleanField(
+        default=False,
+        help_text="If enabled, this package is shown only to new users (within the new user validity window).",
+    )
+
     # RevenueCat integration fields
     revenuecat_product_id = models.CharField(
         max_length=255, unique=True, null=True, blank=True
@@ -51,6 +56,32 @@ class CoinPackage(models.Model):
     def coins_per_currency_unit(self):
         """Value calculation - coins per currency unit"""
         return self.total_coins / float(self.price)
+
+
+class CoinSystemConfig(models.Model):
+    """Singleton model for global coin system settings."""
+
+    new_user_validity_days = models.PositiveIntegerField(
+        default=7,
+        help_text="No. of days from acc. creation during which a user is considered 'new'",
+    )
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Coin System Config"
+        verbose_name_plural = "Coin System Config"
+
+    def __str__(self):
+        return (
+            f"Coin System Config (new user window: {self.new_user_validity_days} days)"
+        )
+
+    @classmethod
+    def get_solo(cls):
+        """Return the single config row, creating it with defaults if missing."""
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
 
 
 class PaymentMethod(models.Model):
@@ -369,3 +400,171 @@ class RevenueCatWebhook(models.Model):
 
     def __str__(self):
         return f"{self.event_type} - {self.app_user_id} - {self.product_id}"
+
+
+class WeekendPassOffer(models.Model):
+    """Admin-configurable weekend pass offers.
+
+    Same offer recurs every weekend, editable via CMS.
+    Follows CoinPackage pattern for pricing and SubscriptionPlan pattern for benefits.
+    """
+
+    name = models.CharField(max_length=100)
+    description = models.TextField(blank=True)
+
+    # Hero text — displayed on the weekend pass purchase screen
+    title_line1 = models.CharField(
+        max_length=200,
+        blank=True,
+        default="Unlock Your Ultimate",
+        help_text="First line of the hero title (white text)",
+    )
+    title_line2 = models.CharField(
+        max_length=200,
+        blank=True,
+        default="Weekend Binge!",
+        help_text="Second line of the hero title (gold gradient text)",
+    )
+    icon = models.ImageField(
+        upload_to="weekend_pass_icons/",
+        blank=True,
+        null=True,
+        help_text="Hero icon displayed on the purchase screen",
+    )
+
+    # Pricing — same pattern as CoinPackage
+    price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    original_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    currency = models.CharField(max_length=3, default="INR")
+    discount_percentage = models.PositiveIntegerField(default=0)
+
+    # Benefits
+    bonus_coins = models.PositiveIntegerField(default=0)
+    unlimited_access = models.BooleanField(default=True)
+    ad_free = models.BooleanField(default=True)
+
+    # RevenueCat — same fields as CoinPackage
+    revenuecat_product_id = models.CharField(
+        max_length=255, unique=True, null=True, blank=True
+    )
+    platform_store_id = models.CharField(max_length=255, blank=True)
+
+    # Availability window — configurable start/end day of week
+    DAY_CHOICES = [
+        (0, "Monday"),
+        (1, "Tuesday"),
+        (2, "Wednesday"),
+        (3, "Thursday"),
+        (4, "Friday"),
+        (5, "Saturday"),
+        (6, "Sunday"),
+    ]
+    availability_start_day = models.PositiveSmallIntegerField(
+        choices=DAY_CHOICES,
+        default=4,  # Friday
+        help_text="Day of week when the pass becomes available for purchase (0=Mon, 6=Sun)",
+    )
+    availability_end_day = models.PositiveSmallIntegerField(
+        choices=DAY_CHOICES,
+        default=6,  # Sunday
+        help_text="Day of week when the pass expires at 23:59:59 (0=Mon, 6=Sun)",
+    )
+
+    # Scheduling & display
+    is_active = models.BooleanField(default=True)
+    display_order = models.PositiveIntegerField(default=0)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["display_order", "price"]
+
+    def __str__(self):
+        return f"{self.name} - {self.price} {self.currency}"
+
+    @property
+    def availability_start_day_name(self):
+        return dict(self.DAY_CHOICES).get(self.availability_start_day, "")
+
+    @property
+    def availability_end_day_name(self):
+        return dict(self.DAY_CHOICES).get(self.availability_end_day, "")
+
+    def is_within_availability_window(self):
+        """Check if the current day falls within the availability window."""
+        from django.utils import timezone as tz
+
+        current_day = tz.now().weekday()  # 0=Mon, 6=Sun
+        start = self.availability_start_day
+        end = self.availability_end_day
+
+        if start <= end:
+            return start <= current_day <= end
+        else:
+            # Wraps around week (e.g., Saturday to Monday)
+            return current_day >= start or current_day <= end
+
+
+class UserWeekendPass(models.Model):
+    """Track user weekend pass purchases and active passes.
+
+    Follows UserSubscription pattern for status tracking and
+    PurchaseOrder pattern for transaction IDs.
+    """
+
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("active", "Active"),
+        ("expired", "Expired"),
+        ("failed", "Failed"),
+        ("refunded", "Refunded"),
+    ]
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="weekend_passes"
+    )
+    offer = models.ForeignKey(
+        WeekendPassOffer, on_delete=models.CASCADE, related_name="purchases"
+    )
+
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+
+    # Validity — server calculates Sunday 23:59:59 of current weekend
+    started_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+
+    # Coins credited on purchase
+    coins_credited = models.PositiveIntegerField(default=0)
+
+    # Transaction tracking — same pattern as PurchaseOrder
+    store_transaction_id = models.CharField(max_length=255, blank=True)
+    revenuecat_transaction_id = models.CharField(max_length=255, blank=True)
+    platform = models.CharField(max_length=20, choices=PurchaseOrder.PLATFORM_CHOICES)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "status"]),
+            models.Index(fields=["expires_at", "status"]),
+            models.Index(fields=["store_transaction_id"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} - {self.offer.name} - {self.status}"
+
+    @property
+    def is_active(self):
+        """Check if weekend pass is currently active."""
+        return self.status == "active" and self.expires_at > timezone.now()

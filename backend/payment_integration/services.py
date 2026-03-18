@@ -7,7 +7,13 @@ from django.utils import timezone
 from coin_management.services import CoinAccountService
 from core.feature_flags import is_feature_enabled
 
-from .models import CoinPackage, PurchaseOrder, UserSubscription
+from .models import (
+    CoinPackage,
+    PurchaseOrder,
+    UserSubscription,
+    UserWeekendPass,
+    WeekendPassOffer,
+)
 from .revenuecat_service import RevenueCatService
 
 logger = logging.getLogger(__name__)
@@ -698,3 +704,188 @@ class SubscriptionService:
             )
 
         return history
+
+
+class WeekendPassService:
+    """Service for weekend pass operations.
+
+    Mirrors SubscriptionService pattern for access checks and
+    PaymentService.find_or_create_and_complete_purchase() for idempotent purchases.
+    """
+
+    def __init__(self):
+        self.coin_service = CoinAccountService()
+
+    def get_active_weekend_pass(self, user):
+        """Get user's active weekend pass if any.
+
+        Same pattern as SubscriptionService.get_active_subscription().
+        """
+        return (
+            UserWeekendPass.objects.filter(
+                user=user,
+                status="active",
+                expires_at__gt=timezone.now(),
+            )
+            .select_related("offer")
+            .first()
+        )
+
+    def has_active_weekend_pass(self, user):
+        """Check if user has an active weekend pass."""
+        return self.get_active_weekend_pass(user) is not None
+
+    def get_active_offer(self):
+        """Get current admin-configured active offer."""
+        return WeekendPassOffer.objects.filter(is_active=True).first()
+
+    def check_eligibility(self, user):
+        """Check if user is eligible for weekend pass.
+
+        Eligible = feature enabled + within availability window +
+        no active subscription + no active weekend pass + offer exists.
+        """
+        if not is_feature_enabled("enable_weekend_pass"):
+            return {
+                "offer": None,
+                "eligible": False,
+                "already_purchased": False,
+                "has_subscription": False,
+                "feature_enabled": False,
+                "in_availability_window": False,
+            }
+
+        has_subscription = SubscriptionService().has_active_subscription(user)
+        has_active_pass = self.has_active_weekend_pass(user)
+        offer = self.get_active_offer()
+
+        in_window = offer.is_within_availability_window() if offer else False
+
+        return {
+            "offer": offer,
+            "eligible": (
+                not has_subscription
+                and not has_active_pass
+                and offer is not None
+                and in_window
+            ),
+            "already_purchased": has_active_pass,
+            "has_subscription": has_subscription,
+            "feature_enabled": True,
+            "in_availability_window": in_window,
+        }
+
+    def get_weekend_expiry(self, offer=None):
+        """Calculate expiry based on offer's configured end day at 23:59:59 UTC.
+
+        If no offer provided, falls back to Sunday (day 6).
+        """
+        end_day = 6  # Default: Sunday
+        if offer:
+            end_day = offer.availability_end_day
+
+        now = timezone.now()
+        current_day = now.weekday()  # 0=Mon, 6=Sun
+        days_until_end = end_day - current_day
+        if days_until_end < 0:
+            days_until_end += 7
+        # If we're on the end day, expiry is today end-of-day
+        end_date = (now + timedelta(days=days_until_end)).replace(
+            hour=23, minute=59, second=59, microsecond=0
+        )
+        return end_date
+
+    @transaction.atomic
+    def find_or_create_and_complete_purchase(
+        self,
+        user,
+        platform_store_id,
+        store_transaction_id,
+        platform,
+        revenuecat_transaction_id=None,
+    ):
+        """Find or create a weekend pass purchase and complete it.
+
+        Idempotent: if the transaction was already completed, returns success
+        without double-granting. Same pattern as PaymentService.find_or_create_and_complete_purchase().
+        """
+        rc_transaction_id = revenuecat_transaction_id or store_transaction_id
+
+        # Idempotency check
+        existing_completed = UserWeekendPass.objects.filter(
+            store_transaction_id=store_transaction_id,
+            status="active",
+        ).first()
+
+        if existing_completed:
+            logger.info(
+                f"Weekend pass transaction already completed: "
+                f"{store_transaction_id} (pass {existing_completed.id})"
+            )
+            return {
+                "success": True,
+                "weekend_pass_id": existing_completed.id,
+                "already_completed": True,
+            }
+
+        # Look up offer
+        try:
+            offer = WeekendPassOffer.objects.get(
+                platform_store_id=platform_store_id, is_active=True
+            )
+        except WeekendPassOffer.DoesNotExist:
+            logger.error(
+                f"Weekend pass offer not found with "
+                f"platform_store_id: {platform_store_id}"
+            )
+            return {"success": False, "error": "Weekend pass offer not found"}
+
+        expires_at = self.get_weekend_expiry(offer)
+
+        # Create weekend pass
+        weekend_pass = UserWeekendPass.objects.create(
+            user=user,
+            offer=offer,
+            status="active",
+            started_at=timezone.now(),
+            expires_at=expires_at,
+            coins_credited=offer.bonus_coins,
+            store_transaction_id=store_transaction_id,
+            revenuecat_transaction_id=rc_transaction_id,
+            platform=platform,
+        )
+
+        # Credit bonus coins
+        if offer.bonus_coins > 0:
+            try:
+                new_balance, _ = self.coin_service.add_coins(
+                    user=user,
+                    amount=offer.bonus_coins,
+                    transaction_type="bonus",
+                    description=f"Weekend Pass bonus: {offer.name}",
+                )
+                logger.info(
+                    f"Weekend pass bonus coins credited - "
+                    f"User: {user.email}, Coins: {offer.bonus_coins}, "
+                    f"New balance: {new_balance}"
+                )
+            except Exception as e:
+                logger.error(
+                    f"Failed to credit weekend pass bonus coins: {e}",
+                    exc_info=True,
+                )
+
+        logger.info(
+            f"Weekend pass activated - Pass: {weekend_pass.id}, "
+            f"User: {user.email}, Offer: {offer.name}, "
+            f"Expires: {expires_at.isoformat()}, "
+            f"Store TX: {store_transaction_id}"
+        )
+
+        return {
+            "success": True,
+            "weekend_pass_id": weekend_pass.id,
+            "expires_at": expires_at.isoformat(),
+            "coins_credited": offer.bonus_coins,
+            "already_completed": False,
+        }

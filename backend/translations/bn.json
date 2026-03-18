@@ -1,0 +1,883 @@
+{
+  "common": {
+    "ok": "ঠিক আছে",
+    "close": "বন্ধ করুন",
+    "retry": "আবার চেষ্টা করুন",
+    "coming_soon_popup": {
+      "title": "শীঘ্রই আসছে",
+      "message": "রিওয়ার্ড কয়েন ফিচার শীঘ্রই আসছে।"
+    }
+  },
+  "forced_update_screen": {
+    "title": "আপডেট প্রয়োজন",
+    "message": "চালিয়ে যেতে অ্যাপের নতুন সংস্করণ প্রয়োজন। দয়া করে স্টোর থেকে সর্বশেষ সংস্করণে আপডেট করুন।",
+    "update_button": "এখনই আপডেট করুন"
+  },
+  "styled_calendar": {
+    "select_year": "বছর নির্বাচন করুন",
+    "close": "বন্ধ করুন",
+    "select_month": "মাস নির্বাচন করুন",
+    "months": {
+      "january": "জানুয়ারি",
+      "february": "ফেব্রুয়ারি",
+      "march": "মার্চ",
+      "april": "এপ্রিল",
+      "may": "মে",
+      "june": "জুন",
+      "july": "জুলাই",
+      "august": "আগস্ট",
+      "september": "সেপ্টেম্বর",
+      "october": "অক্টোবর",
+      "november": "নভেম্বর",
+      "december": "ডিসেম্বর"
+    },
+    "date_range_info": "{{minYear}} এবং {{maxYear}} এর মধ্যে তারিখ নির্বাচন করুন (বয়স ≥ {{maxYearsAgo}})"
+  },
+  "coin_purchase_modal": {
+    "accessibility_label": "কয়েন কেনার মডাল",
+    "title": "কয়েন কিনুন",
+    "balance": "ব্যালেন্স:",
+    "message": "আপনার প্রিয় সিরিজ দেখতে কয়েন কিনুন",
+    "profile_message": "INR-এ কিনতে কয়েন প্যাকেজ নির্বাচন করুন"
+  },
+  "coming_soon_carousel": {
+    "coming_soon": "শীঘ্রই আসছে"
+  },
+  "home_screen": {
+    "new_genre": "নতুন",
+    "continue_watching": "দেখা চালিয়ে যান",
+    "next_episode": "পরবর্তী: এপিসোড {{episode}}",
+    "episode_count": "{{count}} এপিসোড",
+    "episode_count_plural": "{{count}} এপিসোড",
+    "continue_watching_error": "দেখা চালিয়ে যাওয়ার ডেটা লোড হয়নি",
+    "watch_again": "আবার দেখুন",
+    "completed": "সম্পন্ন",
+    "restart_episode": "পুনরায় শুরু করুন: এপিসোড {{episode}}",
+    "watch_again_error": "আবার দেখার ডেটা লোড হয়নি",
+    "latest_releases": "সর্বশেষ প্রকাশ",
+    "coming_soon": "শীঘ্রই আসছে",
+    "you_might_like": "আপনার পছন্দ হতে পারে",
+    "reserved_alert_title": "সংরক্ষিত",
+    "reserved_alert_message": "শো সফলভাবে সংরক্ষিত হয়েছে!",
+    "reserve_failed_alert_title": "সংরক্ষণ ব্যর্থ",
+    "reserve_failed_alert_message": "এই শো সংরক্ষণ করতে ব্যর্থ হয়েছে।",
+    "unreserve_failed_alert_title": "সংরক্ষণ বাতিল ব্যর্থ",
+    "unreserve_failed_alert_message": "এই শোর সংরক্ষণ বাতিল করতে ব্যর্থ হয়েছে।",
+    "watch_trailer_alert_title": "ট্রেলার দেখুন",
+    "watch_trailer_alert_message": "ট্রেলার ফিচার শীঘ্রই আসছে!",
+    "purchase_successful_toast_message": "কেনাকাটা সফল!",
+    "purchase_successful_toast_sub_message": "আপনি সফলভাবে {{coinAmount}} কয়েন {{currencySymbol}}{{price}}-এ কিনেছেন"
+  },
+  "reserve_drawer": {
+    "accessibility_label": "সংরক্ষণ ড্রয়ার মডাল",
+    "episodes": "{{count}} এপিসোড",
+    "coming_soon": "শীঘ্রই আসছে",
+    "reserved": "{{count}} সংরক্ষিত",
+    "watch_trailer_button": "ট্রেলার দেখুন",
+    "reserve_button": "সংরক্ষণ করুন",
+    "unreserve_button": "সংরক্ষণ বাতিল করুন"
+  },
+  "buy_coins_modal": {
+    "accessibility_label": "কয়েন কেনার মডাল",
+    "title": "কয়েন কিনুন",
+    "this_episode": "এই এপিসোড:",
+    "balance": "ব্যালেন্স:",
+    "loading": "লোড হচ্ছে...",
+    "failed_to_load_packages": "প্যাকেজ লোড হয়নি",
+    "verification_failed": "যাচাইকরণ ব্যর্থ: {{error}}",
+    "purchase_failed": "কেনাকাটা ব্যর্থ",
+    "order_creation_failed": "ক্রয় অর্ডার তৈরি হয়নি। আবার চেষ্টা করুন।",
+    "dev_mode_error": "ডেভেলপমেন্ট মোডে কেনাকাটা উপলব্ধ নেই। প্রোডাকশন বিল্ডে পরীক্ষা করুন।",
+    "package_not_available": "নির্বাচিত কয়েন প্যাকেজ কেনার জন্য উপলব্ধ নয়।",
+    "invalid_transaction": "বৈধ লেনদেন ID পাওয়া যায়নি। সহায়তায় যোগাযোগ করুন।",
+    "coin_grant_failed": "কয়েন প্রদান করতে ব্যর্থ। সহায়তায় যোগাযোগ করুন।",
+    "network_error": "নেটওয়ার্ক ত্রুটি। আপনার সংযোগ পরীক্ষা করুন এবং আবার চেষ্টা করুন।",
+    "purchase_cancelled": "কেনাকাটা বাতিল করা হয়েছে।",
+    "billing_error": "বিলিং ত্রুটি। আপনার পেমেন্ট পদ্ধতি পরীক্ষা করুন।",
+    "welcome_title": "স্বাগত অফার! প্রথম কেনাকাটায় বোনাস কয়েন পান",
+    "welcome_hint": "শুধুমাত্র নতুন ব্যবহারকারীদের জন্য বিশেষ ডিল",
+    "first_time_offers": "প্রথমবারের অফার",
+    "coins_count": "{{count}} কয়েন",
+    "limited_time": "সীমিত সময়",
+    "bonus_coins": "+{{count}} বোনাস কয়েন",
+    "first_7_days": "শুধুমাত্র প্রথম ৭ দিনের জন্য",
+    "get_package": "{{name}} পান",
+    "try_premium_hint": "মাত্র {{currency}}{{price}}-এ প্রিমিয়াম কন্টেন্ট চেষ্টা করুন!",
+    "active_plan": "সক্রিয়: {{name}}",
+    "days_remaining": "{{count}} দিন বাকি"
+  },
+  "episodes_modal": {
+    "accessibility_label": "এপিসোড মডাল",
+    "all_episodes": "সব {{count}} এপিসোড",
+    "open_episode_accessibility_label": "এপিসোড {{name}} খুলুন",
+    "unlock_now_message": "এখনই আনলক করতে {{cost}} কয়েন"
+  },
+  "language_selection_modal": {
+    "accessibility_label": "ভাষা নির্বাচন মডাল",
+    "title": "অডিও ভাষা",
+    "select_language_accessibility_label": "অডিও ভাষা {{language}} নির্বাচন করুন"
+  },
+  "quality_selection_modal": {
+    "accessibility_label": "মান নির্বাচন মডাল",
+    "title": "ভিডিও মান",
+    "select_quality_accessibility_label": "ভিডিও মান {{quality}} নির্বাচন করুন"
+  },
+  "add_user_info_screen": {
+    "title": "আমাদের আপনার সম্পর্কে বলুন",
+    "subtitle": "যাতে আমরা আপনার অভিজ্ঞতা কাস্টমাইজ করতে পারি",
+    "full_name_label": "পুরো নাম",
+    "full_name_placeholder": "আপনার নাম লিখুন",
+    "dob_label": "জন্ম তারিখ",
+    "dob_placeholder": "DD/MM/YYYY",
+    "dob_info": "আপনার অভিজ্ঞতা যথাযথভাবে কাস্টমাইজ করতে (১৩+ হতে হবে)",
+    "continue_button": "চালিয়ে যান",
+    "something_went_wrong": "কিছু একটা ভুল হয়েছে"
+  },
+  "phone_number_verify_screen": {
+    "title": "আপনার মোবাইল নম্বর লিখুন",
+    "subtitle": "গুরুত্বপূর্ণ আপডেট পাঠাতে এবং আপনার পরিচয় যাচাই করতে",
+    "mobile_number_placeholder": "মোবাইল নম্বর",
+    "continue_button": "চালিয়ে যান",
+    "unable_to_verify_phone": "ফোন নম্বর যাচাই করা যায়নি",
+    "account_deactivated": "আপনার অ্যাকাউন্ট নিষ্ক্রিয় করা হয়েছে। সহায়তার জন্য যোগাযোগ করুন।"
+  },
+  "otp_verification_screen": {
+    "title": "OTP যাচাইকরণ",
+    "subtitle": "আপনার মোবাইল নম্বরে OTP পাঠানো হয়েছে",
+    "verification_code_label": "যাচাইকরণ কোড *",
+    "info_text": "আপনার মোবাইল নম্বরে পাঠানো ৬ সংখ্যার কোড লিখুন",
+    "didnt_receive_otp": "OTP পাননি?",
+    "resend_otp": "OTP পুনরায় পাঠান",
+    "resend_in": "পুনরায় পাঠান",
+    "sending": "পুনরায় পাঠানো হচ্ছে...",
+    "verify_button": "যাচাই করুন",
+    "invalid_otp": "অবৈধ OTP",
+    "otp_verification_failed": "OTP যাচাইকরণ ব্যর্থ",
+    "failed_to_resend_otp": "OTP পুনরায় পাঠাতে ব্যর্থ",
+    "timer": "0:{{timer}}",
+    "verify_otp_button": "OTP যাচাই করুন",
+    "sending_otp": "পাঠানো হচ্ছে...",
+    "paste": "পেস্ট করুন",
+    "clipboard_empty_title": "পেস্ট করার কিছু নেই",
+    "clipboard_empty_message": "ক্লিপবোর্ডে OTP পাওয়া যায়নি। আপনার OTP কপি করুন এবং আবার চেষ্টা করুন।",
+    "otp_expired": "OTP মেয়াদ শেষ হয়েছে। পুনরায় পাঠান।"
+  },
+  "coin_purchase_screen": {
+    "title": "কয়েন কিনুন",
+    "subtitle": "INR-এ কিনতে কয়েন প্যাকেজ নির্বাচন করুন"
+  },
+  "bottom_tabs": {
+    "home": "হোম",
+    "explore": "এক্সপ্লোর",
+    "my_list": "আমার তালিকা",
+    "profile": "প্রোফাইল"
+  },
+  "my_list_screen": {
+    "my_list_alert_title": "আমার তালিকা",
+    "failed_to_load_saved_episodes": "আপনার সংরক্ষিত এপিসোড লোড হয়নি।",
+    "reserved_alert_title": "সংরক্ষিত",
+    "failed_to_load_reservations": "আপনার সংরক্ষণ লোড হয়নি।",
+    "history_alert_title": "ইতিহাস",
+    "failed_to_load_history": "আপনার ইতিহাস লোড হয়নি।",
+    "remove_alert_title": "সরান",
+    "failed_to_remove_items": "আইটেম সরাতে ব্যর্থ।",
+    "following_tab": "অনুসরণ করছি",
+    "watch_history_tab": "দেখার ইতিহাস",
+    "reserved_tab": "সংরক্ষিত",
+    "choose_header": "নির্বাচন করুন",
+    "cancel_button": "বাতিল করুন",
+    "untitled_show": "শিরোনামহীন শো",
+    "coming_soon": "শীঘ্রই আসছে",
+    "online_watch_now": "অনলাইন • এখনই দেখুন",
+    "loading": "লোড হচ্ছে...",
+    "no_more_content": "আর কোনো কন্টেন্ট নেই",
+    "remove_button": "সরান",
+    "remove_videos_modal_title": "ভিডিও সরান",
+    "remove_videos_modal_body": "আপনি কি তালিকা থেকে নির্বাচিত কন্টেন্ট সরাতে চান?",
+    "ep_prefix": "এপি.",
+    "empty_state_title": "আপনি এখনও কোনো ভিডিও সংরক্ষণ করেননি",
+    "explore_more_button": "আরও এক্সপ্লোর করুন",
+    "discover_more_button": "আরও আবিষ্কার করুন",
+    "most_trending_title": "সবচেয়ে ট্রেন্ডিং",
+    "coming_soon_title": "শীঘ্রই আসছে",
+    "no_upcoming_videos_reserved": "কোনো আসন্ন ভিডিও সংরক্ষিত নেই",
+    "no_following_shows": "এখনও কোনো শো অনুসরণ করা হয়নি",
+    "no_watch_history": "কোনো দেখার ইতিহাস পাওয়া যায়নি",
+    "no_items_to_select": "নির্বাচন করার কোনো আইটেম নেই",
+    "failed_to_load_coming_soon": "শীঘ্রই আসছে এমন শো লোড হয়নি",
+    "unreserve_failed_alert_title": "সংরক্ষণ বাতিল ব্যর্থ",
+    "unreserve_failed_alert_message": "এই শোর সংরক্ষণ বাতিল করতে ব্যর্থ হয়েছে।"
+  },
+  "chat_screen": {
+    "error": "ত্রুটি",
+    "success": "সাফল্য",
+    "cancel": "বাতিল করুন",
+    "resolve": "সমাধান করুন",
+    "ticket_details_title": "টিকিট বিবরণ",
+    "track_support_request": "আপনার সহায়তা অনুরোধ ট্র্যাক করুন",
+    "unresolved_status": "অসমাধানকৃত",
+    "resolved_status": "সমাধানকৃত",
+    "status_resolved": "সমাধানকৃত",
+    "status_closed": "বন্ধ",
+    "ticket_closed_message": "এই টিকিটটি {{status}}। চ্যাট অক্ষম।",
+    "create_new_ticket_message": "আরও সহায়তার জন্য নতুন টিকিট তৈরি করুন।",
+    "failed_to_load_messages": "বার্তা লোড হয়নি",
+    "system_message": "একজন গ্রাহক সেবা প্রতিনিধি ২৪ ঘণ্টার মধ্যে উত্তর দেবেন।",
+    "permission_required": "অনুমতি প্রয়োজন",
+    "photo_library_permission": "দয়া করে আপনার ফটো লাইব্রেরিতে অ্যাক্সেস দিন",
+    "failed_to_pick_image": "ছবি নির্বাচন করতে ব্যর্থ",
+    "failed_to_send_message": "বার্তা পাঠাতে ব্যর্থ। আবার চেষ্টা করুন।",
+    "resolve_ticket": "টিকিট সমাধান করুন",
+    "resolve_ticket_confirm": "আপনি কি এই টিকিটটি সমাধানকৃত হিসেবে চিহ্নিত করতে চান?",
+    "ticket_marked_resolved": "টিকিট সমাধানকৃত হিসেবে চিহ্নিত হয়েছে",
+    "failed_to_resolve_ticket": "টিকিট সমাধান করতে ব্যর্থ",
+    "loading_messages": "বার্তা লোড হচ্ছে...",
+    "add_comment_placeholder": "মন্তব্য যোগ করুন..."
+  },
+  "profile_screen": {
+    "default_user_name": "ব্যবহারকারী",
+    "id_label": "ID",
+    "my_coins": "আমার কয়েন",
+    "coins": "কয়েন",
+    "get_more_coins": "আরও কয়েন পান",
+    "current_coin_balance": "বর্তমান কয়েন ব্যালেন্স",
+    "my_wallet": "আমার ওয়ালেট",
+    "earn_rewards": "রিওয়ার্ড উপার্জন করুন",
+    "settings": "সেটিংস",
+    "help_feedback": "সাহায্য ও মতামত",
+    "logout": "লগআউট",
+    "purchase_successful": "কেনাকাটা সফল!",
+    "purchase_successful_message": "আপনি সফলভাবে {{coinAmount}} কয়েন {{currencySymbol}}{{price}}-এ কিনেছেন",
+    "logout_title": "লগআউট",
+    "logout_message": "আপনি কি লগআউট করতে চান?",
+    "cancel": "বাতিল করুন",
+    "error": "ত্রুটি",
+    "logout_error": "লগআউট করতে ব্যর্থ। আবার চেষ্টা করুন।",
+    "copied": "কপি হয়েছে",
+    "id_copied": "ID ক্লিপবোর্ডে কপি হয়েছে",
+    "copy_error": "ID কপি করতে ব্যর্থ",
+    "profile_error": "প্রোফাইল ত্রুটি",
+    "profile_error_message": "প্রোফাইল লোড হয়নি। লগআউট করে পুনরায় লগইন করুন।",
+    "transaction_history": "লেনদেন ইতিহাস",
+    "no_transactions": "এখনও কোনো লেনদেন নেই"
+  },
+  "profile_picture": {
+    "title": "প্রোফাইল ছবি",
+    "edit_photo": "প্রোফাইল ছবি",
+    "camera": "ক্যামেরা",
+    "gallery": "গ্যালারি",
+    "delete": "মুছুন",
+    "permission_required": "অনুমতি প্রয়োজন",
+    "camera_permission_message": "ছবি তুলতে ক্যামেরা অনুমতি প্রয়োজন।",
+    "gallery_permission_message": "ছবি নির্বাচন করতে ফটো লাইব্রেরি অনুমতি প্রয়োজন।",
+    "error": "ত্রুটি",
+    "camera_error": "ক্যামেরা খুলতে ব্যর্থ। আবার চেষ্টা করুন।",
+    "gallery_error": "গ্যালারি খুলতে ব্যর্থ। আবার চেষ্টা করুন।",
+    "update_error": "প্রোফাইল ছবি আপডেট করতে ব্যর্থ। আবার চেষ্টা করুন।",
+    "delete_title": "ছবি মুছুন",
+    "delete_message": "আপনি কি আপনার প্রোফাইল ছবি মুছতে চান?",
+    "delete_error": "প্রোফাইল ছবি মুছতে ব্যর্থ। আবার চেষ্টা করুন।"
+  },
+  "settings_modal": {
+    "title": "সেটিংস",
+    "audio_language": "অডিও ভাষা",
+    "video_quality": "ভিডিও মান",
+    "playback_speed": "প্লেব্যাক গতি",
+    "audio_language_accessibility": "অডিও ভাষা {{language}}",
+    "video_quality_accessibility": "ভিডিও মান {{quality}}",
+    "playback_speed_accessibility": "প্লেব্যাক গতি {{speed}}x",
+    "modal_accessibility": "সেটিংস মডাল"
+  },
+  "settings_screen": {
+    "title": "সেটিংস",
+    "notification": "বিজ্ঞপ্তি",
+    "language": "ভাষা",
+    "app_language": "অ্যাপ ভাষা",
+    "theme": "থিম",
+    "clear_cache": "ক্যাশ পরিষ্কার করুন",
+    "terms_conditions": "নিয়ম ও শর্তাবলী",
+    "privacy_policy": "গোপনীয়তা নীতি",
+    "delete_account": "অ্যাকাউন্ট মুছুন",
+    "theme_system": "সিস্টেম ডিফল্ট",
+    "theme_light": "লাইট",
+    "theme_dark": "ডার্ক",
+    "auto_scroll": "স্বয়ংক্রিয় স্ক্রল"
+  },
+  "theme_modal": {
+    "title": "থিম নির্বাচন করুন"
+  },
+  "clear_cache_modal": {
+    "confirmation": "আপনি কি সব ক্যাশ পরিষ্কার করতে চান?",
+    "cancel": "বাতিল করুন",
+    "clear": "পরিষ্কার করুন"
+  },
+  "delete_account_modal": {
+    "confirmation": "আপনি কি আপনার অ্যাকাউন্ট মুছতে চান?",
+    "warning": "এটি আপনার প্রোফাইল এবং সমস্ত ডেটা স্থায়ীভাবে মুছে দেবে",
+    "cancel": "বাতিল করুন",
+    "delete": "মুছুন",
+    "error_title": "ত্রুটি",
+    "error_message": "অ্যাকাউন্ট মুছতে ব্যর্থ। পরে আবার চেষ্টা করুন।"
+  },
+  "select_language_screen": {
+    "loading": "ভাষা লোড হচ্ছে...",
+    "title": "ভাষা নির্বাচন করুন",
+    "description": "এটি গল্প ও শোতে অডিও প্লেব্যাকের জন্য ব্যবহৃত ভাষা হবে",
+    "save": "সংরক্ষণ করুন",
+    "continue": "চালিয়ে যান",
+    "info_note": "অডিও ভাষা সেটিংসে যেকোনো সময় পরিবর্তন করা যাবে।",
+    "error_title": "ত্রুটি",
+    "load_error": "ভাষা লোড হয়নি। আবার চেষ্টা করুন।",
+    "selection_required": "নির্বাচন প্রয়োজন",
+    "selection_message": "একটি ভাষা নির্বাচন করুন।",
+    "update_error": "ভাষা আপডেট করতে ব্যর্থ। আবার চেষ্টা করুন।"
+  },
+  "app_language_bottom_sheet": {
+    "title": "অ্যাপ ভাষা নির্বাচন করুন"
+  },
+  "app_language_screen": {
+    "title": "অ্যাপ ভাষা",
+    "description": "আপনার ইন্টারফেস ভাষা নির্বাচন করুন (সাবটাইটেল ও অডিও আলাদা থাকবে)।",
+    "apply": "প্রয়োগ করুন",
+    "info_note": "এটি অ্যাপ মেনু ও লেবেল পরিবর্তন করে। অডিও ভাষা আলাদাভাবে পরিচালিত হয়।",
+    "loading": "অ্যাপ ভাষা লোড হচ্ছে..."
+  },
+  "verification_success_screen": {
+    "title": "যাচাইকৃত!!",
+    "message": "আপনার অ্যাকাউন্ট সফলভাবে যাচাই হয়েছে",
+    "button": "এক্সপ্লোর শুরু করুন"
+  },
+  "topbar": {
+    "search": "অনুসন্ধান"
+  },
+  "membership": {
+    "header_title": "কাহাই শর্টস",
+    "restore": "পুনরুদ্ধার করুন",
+    "membership_title": "সদস্যপদ",
+    "tips_title": "টিপস",
+    "active_badge": "সক্রিয়",
+    "unlock_all_episodes": "সব এপিসোড আনলক করুন",
+    "join_now": "এখনই যোগ দিন",
+    "auto_renew": "স্বয়ংক্রিয় নবায়ন - যেকোনো সময় বাতিল করুন",
+    "one_time_purchase": "এককালীন কেনাকাটা",
+    "weekly": {
+      "title": "সাপ্তাহিক সদস্যপদ",
+      "description": "৭ দিনের জন্য সব সিরিজ আনলক করুন"
+    },
+    "monthly": {
+      "title": "মাসিক সদস্যপদ",
+      "description": "৩০ দিনের জন্য সব সিরিজ আনলক করুন"
+    },
+    "quarterly": {
+      "title": "ত্রৈমাসিক সদস্যপদ",
+      "description": "৩ মাসের জন্য সব সিরিজ আনলক করুন"
+    },
+    "yearly": {
+      "title": "বার্ষিক সদস্যপদ",
+      "description": "১ বছরের জন্য সব সিরিজ আনলক করুন"
+    },
+    "lifetime": {
+      "title": "আজীবন সদস্যপদ",
+      "description": "সব সিরিজ চিরতরে আনলক করুন"
+    },
+    "duration_label": {
+      "weekly": "সপ্তাহ",
+      "monthly": "মাস",
+      "quarterly": "ত্রৈমাসিক",
+      "yearly": "বছর"
+    }
+  },
+  "coin_purchase_component": {
+    "loading": "প্যাকেজ লোড হচ্ছে...",
+    "load_error": "কয়েন প্যাকেজ লোড হয়নি",
+    "coins": "কয়েন",
+    "bonus_coins": "বোনাস কয়েন",
+    "per_coin": "কয়েন",
+    "secure_payment": "নিরাপদ পেমেন্ট",
+    "secure_payment_description": "আপনার পেমেন্ট নিরাপদে প্রক্রিয়া করা হয়। সফল পেমেন্টের পরপরই কয়েন আপনার ওয়ালেটে যোগ হবে।"
+  },
+  "overlay_controls": {
+    "settings": "সেটিংস",
+    "my_list": "আমার তালিকা",
+    "added": "যোগ হয়েছে",
+    "episodes": "এপিসোড",
+    "share": "শেয়ার",
+    "like": "পছন্দ",
+    "liked": "পছন্দ করেছি",
+    "watch_show": "শো দেখুন",
+    "reserve_now": "এখনই সংরক্ষণ করুন",
+    "unreserve": "সংরক্ষণ বাতিল করুন",
+    "speed": "গতি"
+  },
+  "unlock_episode_modal": {
+    "title": "এপিসোড আনলক করুন",
+    "this_episode": "এই এপিসোড:",
+    "your_balance": "আপনার ব্যালেন্স:",
+    "unlock_now": "এখনই আনলক করুন",
+    "buy_more_coins": "আরও কয়েন কিনুন",
+    "need_more_coins": "এই এপিসোড আনলক করতে আপনার আরও কয়েন প্রয়োজন",
+    "unlock_previous_first": "আগে আগের এপিসোড আনলক করুন",
+    "sequential_unlock_message": "গল্পের ধারাবাহিকতা বজায় রাখতে আগে এপিসোড {{episodeNumber}} আনলক করুন",
+    "subscribe": "সদস্যতা নিন",
+    "subscribe_to_watch": "দেখতে সদস্যতা নিন",
+    "subscription_required": "এই কন্টেন্ট দেখতে সক্রিয় সদস্যপদ প্রয়োজন।"
+  },
+  "unlock_success_modal": {
+    "title": "এপিসোড আনলক হয়েছে!",
+    "your_balance": "আপনার ব্যালেন্স: "
+  },
+  "search_screen": {
+    "search_placeholder": "শো খুঁজুন",
+    "results_title": "ফলাফল",
+    "trending_searches_title": "ট্রেন্ডিং অনুসন্ধান",
+    "views_suffix": "ভিউ",
+    "no_results_title": "কোনো ফলাফল পাওয়া যায়নি",
+    "you_might_like_title": "আপনার পছন্দ হতে পারে"
+  },
+  "empty_state": {
+    "empty_state_title": "আপনি এখনও কোনো ভিডিও সংরক্ষণ করেননি",
+    "explore_more_button": "আরও এক্সপ্লোর করুন"
+  },
+  "trending": {
+    "most_trending_title": "সবচেয়ে ট্রেন্ডিং"
+  },
+  "help_feedback": {
+    "title": "সাহায্য ও মতামত",
+    "subtitle": "আমরা আপনাকে সহায়তা করতে এখানে আছি।",
+    "faqs_title": "প্রায়শই জিজ্ঞাসিত প্রশ্ন",
+    "faqs_subtitle": "সাধারণ প্রশ্নের দ্রুত উত্তর",
+    "create_ticket_title": "সহায়তা টিকিট তৈরি করুন",
+    "create_ticket_subtitle": "আমাদের দলের কাছ থেকে ব্যক্তিগতকৃত সাহায্য পান",
+    "my_tickets_title": "আমার টিকিট",
+    "my_tickets_subtitle": "আপনার সহায়তা ইতিহাস দেখুন"
+  },
+  "support_ticket": {
+    "title": "সহায়তা টিকিট তৈরি করুন",
+    "subtitle": "আমাদের দলের কাছ থেকে ব্যক্তিগতকৃত সাহায্য পান",
+    "email_label": "ইমেইল ঠিকানা",
+    "email_placeholder": "আপনার ইমেইল লিখুন",
+    "category_label": "সমস্যার বিভাগ নির্বাচন করুন",
+    "category_placeholder": "সমস্যার ধরন নির্বাচন করুন...",
+    "description_label": "বিবরণ",
+    "description_placeholder": "আপনার সমস্যা বিস্তারিত বর্ণনা করুন..",
+    "screenshot_label": "স্ক্রিনশট আপলোড করুন (ঐচ্ছিক)",
+    "submit_button": "টিকিট জমা দিন",
+    "submitting_button": "জমা দেওয়া হচ্ছে...",
+    "error_email_required": "ইমেইল ঠিকানা প্রয়োজন",
+    "error_email_invalid": "একটি বৈধ ইমেইল ঠিকানা লিখুন",
+    "error_category_required": "সমস্যার বিভাগ প্রয়োজন",
+    "error_description_required": "বিবরণ প্রয়োজন",
+    "error_submit_failed": "টিকিট জমা দিতে ব্যর্থ। আবার চেষ্টা করুন।",
+    "success_title": "ধন্যবাদ",
+    "success_message": "আপনার মতামতের জন্য এবং আমরা যত তাড়াতাড়ি সম্ভব আপনার সাথে যোগাযোগ করব",
+    "success_button": "নিশ্চিত করুন",
+    "discard_title": "পরিবর্তন বাতিল করবেন?",
+    "discard_message": "আপনার সংরক্ষণ না করা পরিবর্তন আছে। আপনি কি ফিরে যেতে চান?",
+    "discard_stay": "থাকুন",
+    "discard_leave": "বাতিল করুন"
+  },
+  "tickets": {
+    "title": "আমার টিকিট",
+    "subtitle": "আপনার সহায়তা ইতিহাস দেখুন",
+    "submitted": "জমা দেওয়া হয়েছে",
+    "resolved": "সমাধানকৃত",
+    "empty": "কোনো টিকিট পাওয়া যায়নি",
+    "empty_subtitle": "আমাদের দলের সাহায্য পেতে সহায়তা টিকিট তৈরি করুন",
+    "error_loading": "টিকিট লোড হয়নি",
+    "status": {
+      "open": "খোলা",
+      "in_progress": "চলমান",
+      "resolved": "সমাধানকৃত",
+      "closed": "বন্ধ"
+    }
+  },
+  "image_uploader": {
+    "tap_to_upload": "আপলোড করতে ট্যাপ করুন",
+    "file_format": "PNG, JPG {{maxSizeMB}}MB পর্যন্ত",
+    "add_image": "ছবি যোগ করুন",
+    "permission_required": "অনুমতি প্রয়োজন",
+    "permission_message": "ছবি আপলোড করতে ক্যামেরা রোল অনুমতি দিন।",
+    "max_images_title": "সর্বোচ্চ ছবি",
+    "max_images_message": "আপনি সর্বোচ্চ {{maxImages}}টি ছবি আপলোড করতে পারবেন।",
+    "error_title": "ত্রুটি",
+    "error_message": "ছবি নির্বাচন করতে ব্যর্থ। আবার চেষ্টা করুন।"
+  },
+  "faq": {
+    "title": "প্রায়শই জিজ্ঞাসিত প্রশ্ন",
+    "subtitle": "সাধারণ প্রশ্নের দ্রুত উত্তর",
+    "search_placeholder": "আপনার প্রশ্ন খুঁজুন...",
+    "no_results": "আপনার অনুসন্ধানের সাথে মেলে এমন কোনো FAQ পাওয়া যায়নি",
+    "try_different_search": "ভিন্ন অনুসন্ধান শব্দ চেষ্টা করুন বা বিভাগ ব্রাউজ করুন"
+  },
+  "membership_card": {
+    "title": "সদস্যপদে যোগ দিন",
+    "subtitle": "এই বিশেষ সুবিধা উপভোগ করুন",
+    "join_button": "যোগ দিন",
+    "benefit_unlimited": "সীমাহীন দেখা",
+    "benefit_hd": "1080p মান",
+    "benefit_download": "অফলাইন ডাউনলোড",
+    "benefit_points": "দৈনিক পয়েন্ট রিওয়ার্ড",
+    "discount_off": "{{percent}}% ছাড়"
+  },
+  "consumption_records": {
+    "title": "ব্যবহারের রেকর্ড",
+    "empty_message": "এখনও কোনো ব্যবহারের রেকর্ড নেই",
+    "error_title": "কিছু একটা ভুল হয়েছে",
+    "error_message": "ব্যবহারের রেকর্ড লোড হয়নি"
+  },
+  "coins": {
+    "header": {
+      "title": "কাহাই শর্টস",
+      "restore": "পুনরুদ্ধার করুন"
+    },
+    "benefits": {
+      "title": "সুবিধা",
+      "unlimited_viewing": "সীমাহীন দেখা",
+      "hd_quality": "1080p HD",
+      "ad_free": "বিজ্ঞাপন-মুক্ত",
+      "priority_support": "অগ্রাধিকার সহায়তা",
+      "download": "ডাউনলোড"
+    },
+    "tips": {
+      "title": "টিপস",
+      "items": [
+        "সফল সদস্যতার পরে, সদস্যতার মেয়াদে সব এপিসোড বিনামূল্যে দেখা যাবে।",
+        "প্রতিটি সদস্যতার মেয়াদের শুরুতে নির্বাচিত পেমেন্ট চ্যানেল থেকে সদস্যতা ফি স্বয়ংক্রিয়ভাবে কাটা হবে। আপনি Google Play-এ বাতিল না করা পর্যন্ত আপনার সদস্যতা একই পরিকল্পনায় একই মূল্যে স্বয়ংক্রিয়ভাবে নবায়ন হবে।",
+        "সদস্যতা বাতিল করতে, বর্তমান সদস্যতার মেয়াদ শেষ হওয়ার কমপক্ষে ২৪ ঘণ্টা আগে Google Play → অ্যাকাউন্ট → পেমেন্ট ও সদস্যতা → সদস্যতায় যান।",
+        "অন্য প্রশ্নের জন্য [প্রোফাইল] > [আমাদের সাথে যোগাযোগ করুন]-এ যান।"
+      ]
+    },
+    "my_tickets": {
+      "title": "আমার টিকিট",
+      "subtitle": "আপনার সহায়তা ইতিহাস দেখুন",
+      "submitted": "জমা দেওয়া হয়েছে",
+      "status": {
+        "OPEN": "খোলা",
+        "IN_PROGRESS": "চলমান",
+        "RESOLVED": "সমাধানকৃত",
+        "CLOSED": "বন্ধ"
+      }
+    },
+    "plan_not_available": "সদস্যতার পরিকল্পনা উপলব্ধ নেই",
+    "subscription_success": "আপনি এখন {{plan}}-এ সদস্যতা নিয়েছেন!",
+    "purchase_failed": "কেনাকাটা ব্যর্থ। আবার চেষ্টা করুন।"
+  },
+  "ticket_details": {
+    "title": "টিকিট বিবরণ",
+    "subtitle": "আপনার সহায়তা অনুরোধ ট্র্যাক করুন",
+    "loading": "টিকিট বিবরণ লোড হচ্ছে...",
+    "error_loading": "টিকিট বিবরণ লোড হয়নি",
+    "timeline_title": "অবস্থা টাইমলাইন",
+    "footer_note": "একজন গ্রাহক সেবা প্রতিনিধি ২৪ ঘণ্টার মধ্যে উত্তর দেবেন।",
+    "add_comment_placeholder": "মন্তব্য যোগ করুন...",
+    "labels": {
+      "feedback_id": "মতামত ID",
+      "issue_type": "সমস্যার ধরন",
+      "description": "বিবরণ",
+      "uploaded_images": "আপলোড করা ছবি",
+      "email": "ইমেইল"
+    }
+  },
+  "onboarding": {
+    "slide_1": {
+      "title": "আকর্ষণীয়\nনাটক দেখুন",
+      "subtitle": "যেকোনো সময়, যেকোনো জায়গায় ছোট, আবেগময় নাটকের গল্প আবিষ্কার করুন"
+    },
+    "slide_2": {
+      "title": "দেখতে দেখতে\nকয়েন উপার্জন করুন",
+      "subtitle": "নাটক দেখুন এবং প্রতিটি মিনিট উপভোগের জন্য কয়েন উপার্জন করুন"
+    },
+    "slide_3": {
+      "title": "সদস্যতার সাথে\nHD মান উপভোগ করুন",
+      "subtitle": "প্রিমিয়ামে আপগ্রেড করুন এবং আপনার পছন্দের গল্পগুলি HD মানে দেখুন"
+    },
+    "skip": "এড়িয়ে যান",
+    "next": "পরবর্তী",
+    "get_started": "শুরু করুন"
+  },
+  "my_wallet_screen": {
+    "title": "আমার ওয়ালেট",
+    "reward_coins": "রিওয়ার্ড কয়েনের ইতিহাস",
+    "top_up": "টপ আপ",
+    "transaction_history": "লেনদেন ইতিহাস",
+    "consumption_records": "ব্যবহারের রেকর্ড",
+    "autoplay_next_video": "পরবর্তী ভিডিও স্বয়ংক্রিয় চালান"
+  },
+  "rewards_screen": {
+    "header": {
+      "title": "রিওয়ার্ড কয়েন",
+      "balance": "ব্যালেন্স"
+    },
+    "check_in": {
+      "checked_in_text": "আপনি {{count}} দিনের জন্য চেক ইন করেছেন!",
+      "today": "আজ",
+      "day": "দিন",
+      "cta_prefix": "উপার্জন করতে চেক ইন করুন"
+    },
+    "earn_rewards": {
+      "title": "রিওয়ার্ড উপার্জন করুন",
+      "tasks": {
+        "login_google": "Google দিয়ে লগইন করুন",
+        "notifications": "বিজ্ঞপ্তি চালু করুন",
+        "youtube": "YouTube-এ অনুসরণ করুন",
+        "instagram": "Instagram-এ অনুসরণ করুন",
+        "facebook": "Facebook-এ অনুসরণ করুন",
+        "twitter": "Twitter-এ অনুসরণ করুন"
+      },
+      "buttons": {
+        "login": "লগইন",
+        "turn_on": "চালু করুন",
+        "follow": "অনুসরণ করুন"
+      }
+    },
+    "rewards_popup": {
+      "rewards_claimed": "রিওয়ার্ড দাবি করা হয়েছে",
+      "daily_check_in": "আরও উপার্জন করতে প্রতিদিন চেক ইন করুন!"
+    }
+  },
+  "reward_history": {
+    "title": "রিওয়ার্ড কয়েনের ইতিহাস",
+    "total_reward_coins": "মোট রিওয়ার্ড কয়েন",
+    "section_title": "রিওয়ার্ড ইতিহাস",
+    "no_rewards": "কোনো ইতিহাস নেই"
+  },
+  "update_available": {
+    "title": "আপডেট উপলব্ধ",
+    "message": "নতুন সংস্করণ ({{version}}) উপলব্ধ। সেরা অভিজ্ঞতার জন্য এখনই আপডেট করুন।",
+    "update_button": "আপডেট করুন",
+    "later_button": "পরে"
+  },
+  "app_update_popup": {
+    "title": "অ্যাপ আপডেট উপলব্ধ",
+    "description": "মসৃণ অভিজ্ঞতার জন্য এখনই আপডেট করুন।",
+    "update_now": "এখনই আপডেট করুন",
+    "remind_later": "পরে মনে করিয়ে দিন"
+  },
+  "explore_screen": {
+    "loading_trailers": "ট্রেলার লোড হচ্ছে...",
+    "no_trailers_available": "কোনো ট্রেলার উপলব্ধ নেই"
+  },
+  "video_screen": {
+    "share": {
+      "fallback_episode_name": "এই KadhaiShorts এপিসোড",
+      "check_out_prefix": "দেখুন",
+      "episode_label": "এপিসোড",
+      "fallback_title": "KadhaiShorts এপিসোড",
+      "error_title": "শেয়ার",
+      "error_message": "এপিসোড শেয়ার করতে ব্যর্থ।"
+    },
+    "zoom": {
+      "zoomed_to_cover": "কভারে জুম করা হয়েছে",
+      "original": "মূল"
+    },
+    "episode_counter": "এপি.",
+    "loading": "এপিসোড লোড হচ্ছে..."
+  },
+  "show_rating_modal": {
+    "title": "এখন পর্যন্ত নাটক পছন্দ হচ্ছে?",
+    "subtitle": "রেটিং দিতে ট্যাপ করুন এবং আপনার মতামত জানান!",
+    "comment_placeholder": "গল্প, সাবটাইটেল, কণ্ঠ অভিনয় বা অন্য যেকোনো বিষয়ে আপনার মতামত শেয়ার করুন",
+    "submit": "জমা দিন",
+    "submitting": "জমা দেওয়া হচ্ছে...",
+    "submit_success": "আপনার মতামতের জন্য ধন্যবাদ!"
+  },
+  "bottom_sheet_rating": {
+    "title": "এই নাটক রেট করতে তারা ট্যাপ করুন",
+    "comment_placeholder": "গল্প, সাবটাইটেল, কণ্ঠ অভিনয় বা অন্য যেকোনো বিষয়ে আপনার মতামত শেয়ার করুন",
+    "submit": "জমা দিন",
+    "star_1": "খুব খারাপ",
+    "star_2": "মোটামুটি",
+    "star_3": "ভালো",
+    "star_4": "প্রস্তাবিত",
+    "star_5": "অবশ্যই দেখুন"
+  },
+  "video_player": {
+    "speed_playing": ">> ২.০x গতিতে চলছে",
+    "new_badge": "নতুন"
+  },
+  "unlock_tooltip": {
+    "title": "আগে আগের এপিসোড আনলক করুন",
+    "description": "মাঝের গল্পগুলিও অনেক আকর্ষণীয়, মিস করবেন না!"
+  },
+  "error_boundary": {
+    "title": "কিছু একটা ভুল হয়েছে",
+    "message": "একটি অপ্রত্যাশিত ত্রুটি হয়েছে। চিন্তা করবেন না, আমাদের জানানো হয়েছে এবং আমরা এটি ঠিক করছি।",
+    "debug_info": "ডিবাগ তথ্য:",
+    "try_again": "আবার চেষ্টা করুন",
+    "help_text": "সমস্যা অব্যাহত থাকলে, অ্যাপ পুনরায় চালু করুন।"
+  },
+  "initialization_error": {
+    "connection_issue": "সংযোগ সমস্যা",
+    "session_error": "সেশন ত্রুটি",
+    "storage_error": "স্টোরেজ ত্রুটি",
+    "loading_error": "লোডিং ত্রুটি",
+    "service_error": "সার্ভিস ত্রুটি",
+    "something_went_wrong": "কিছু একটা ভুল হয়েছে",
+    "debug_info": "ডিবাগ তথ্য:",
+    "retrying": "পুনরায় চেষ্টা হচ্ছে...",
+    "try_again": "আবার চেষ্টা করুন",
+    "restart_app": "চালিয়ে যেতে অ্যাপ পুনরায় চালু করুন"
+  },
+  "network_error_fallback": {
+    "message": "নেটওয়ার্ক সংযোগ ত্রুটি। আপনার নেটওয়ার্ক সেটিংস পরীক্ষা করুন এবং আবার চেষ্টা করুন",
+    "retrying": "পুনরায় চেষ্টা হচ্ছে...",
+    "try_again": "আবার চেষ্টা করুন"
+  },
+  "network_connectivity_popup": {
+    "title": "কোনো ইন্টারনেট সংযোগ নেই",
+    "message": "আপনার ইন্টারনেট সংযোগ পরীক্ষা করুন এবং আবার চেষ্টা করুন।",
+    "try_again": "আবার চেষ্টা করুন"
+  },
+  "daily_check_in_popup": {
+    "title": "দৈনিক চেক ইন",
+    "subtitle": "আপনি {{count}} দিনের জন্য চেক ইন করেছেন!",
+    "subtitle_plural": "আপনি {{count}} দিনের জন্য চেক ইন করেছেন!",
+    "today": "আজ",
+    "day_2": "দিন ২",
+    "day_3": "দিন ৩",
+    "day_4": "দিন ৪",
+    "day_5": "দিন ৫",
+    "day_6": "দিন ৬",
+    "day_7": "দিন ৭",
+    "check_in_button": "চেক ইন করুন"
+  },
+  "season_picker_view": {
+    "title": "সিজন",
+    "season_number": "সিজন {{number}}"
+  },
+  "episodes_tab": {
+    "season_fallback": "সিজন {{number}}",
+    "no_image": "কোনো ছবি নেই",
+    "episode_title": "এপি. {{number}} - \"{{name}}\"",
+    "coins_to_unlock": "এখনই আনলক করতে {{cost}} কয়েন",
+    "loading": "এপিসোড লোড হচ্ছে...",
+    "please_wait": "অনুগ্রহ করে অপেক্ষা করুন",
+    "failed_to_load": "এপিসোড লোড হয়নি",
+    "retry": "আবার চেষ্টা করুন",
+    "no_episodes": "কোনো এপিসোড উপলব্ধ নেই",
+    "no_episodes_description": "এই সিজনে এখনও কোনো এপিসোড নেই"
+  },
+  "episode_modal": {
+    "synopsis": "সারসংক্ষেপ",
+    "episodes": "এপিসোড",
+    "episodes_count": "{{count}} এপিসোড",
+    "no_image": "কোনো ছবি নেই",
+    "rated": "{{rating}} ({{total}}) রেটেড",
+    "rating_gate_message": "রেটিং দেওয়ার আগে কমপক্ষে ৩টি এপিসোড দেখুন।"
+  },
+  "synopsis_tab": {
+    "more_like_this": "এরকম আরও",
+    "no_image": "কোনো ছবি নেই",
+    "unknown": "অজানা"
+  },
+  "entry_screen": {
+    "redirecting": "পুনর্নির্দেশ হচ্ছে…",
+    "show_unavailable_title": "শো পাওয়া যাচ্ছে না",
+    "show_unavailable_message": "এই শোটি আর পাওয়া যাচ্ছে না। আপনাকে হোম স্ক্রিনে নিয়ে যাওয়া হবে।",
+    "go_home": "হোমে যান"
+  },
+  "video_loading_screen": {
+    "loading_video": "ভিডিও লোড হচ্ছে...",
+    "episode_number": "এপিসোড {{number}}"
+  },
+  "membership_list": {
+    "active": "সক্রিয়",
+    "no_tips_available": "কোনো টিপস উপলব্ধ নেই"
+  },
+  "season": {
+    "default_title": "সিজন {{number}}"
+  },
+  "referral_screen": {
+    "title": "বন্ধুকে রেফার করুন",
+    "hero_text": "বন্ধুকে আমন্ত্রণ জানান এবং পান",
+    "hero_suffix": "প্রতি মাসে!",
+    "card_subtitle": "বন্ধুদের আমন্ত্রণ জানান এবং কয়েন উপার্জন করুন — প্রতি মাসে সর্বোচ্চ ৫টি রেফারেল!",
+    "no_referrals": "আপনি এই মাসে এখনও কোনো বন্ধুকে আমন্ত্রণ জানাননি ({{current}}/{{total}})",
+    "share_hint": "১০ কয়েন উপার্জন করতে প্রথম বন্ধুর সাথে শেয়ার করুন",
+    "invite_button": "আমন্ত্রণ জানান এবং কয়েন উপার্জন করুন",
+    "how_to_title": "কয়েন কীভাবে উপার্জন করবেন?",
+    "step_1_title": "ধাপ ১",
+    "step_1_desc": "বন্ধুদের আপনার আমন্ত্রণ লিংক পাঠান",
+    "step_2_title": "ধাপ ২",
+    "step_2_desc": "বন্ধুরা অ্যাপ খুলুন এবং ইনস্টল করুন",
+    "step_3_title": "ধাপ ৩",
+    "step_3_desc": "কার্যকলাপ পৃষ্ঠায় আপনার পুরস্কার দাবি করুন",
+    "rewards_reset": "রিওয়ার্ড {{days}} দিনে রিসেট হবে",
+    "completed_subtitle": "আপনার মাসিক রেফারেল",
+    "completed_title": "{{current}}/{{total}} আমন্ত্রণ সম্পন্ন",
+    "unlocked_message": "আপনি এই মাসের সর্বোচ্চ রিওয়ার্ড আনলক করেছেন",
+    "can_invite": "আপনি এখনও আপনার বন্ধুদের আমন্ত্রণ জানাতে পারেন",
+    "new_rewards_hint": "রিসেটের পরে নতুন রিওয়ার্ড উপলব্ধ হবে"
+  },
+  "referral_success_popup": {
+    "title": "অভিনন্দন!",
+    "description": "আপনি সফলভাবে বন্ধুদের আমন্ত্রণ জানিয়েছেন এবং {{coins}} কয়েন উপার্জন করেছেন!",
+    "claim_button": "রিওয়ার্ড দাবি করুন"
+  },
+  "genre_screen": {
+    "tab_trending": "ট্রেন্ডিং",
+    "tab_latest": "সর্বশেষ"
+  },
+  "festival_offer_screen": {
+    "back": "পিছনে",
+    "hero_title": "বড়দিন স্পেশাল",
+    "hero_subtitle": "সেরা দামে কয়েন পান!",
+    "auto_refill": "স্বয়ংক্রিয় রিফিল উপলব্ধ",
+    "cancel_anytime": "যেকোনো সময় বাতিল করুন",
+    "choose_plan": "আপনার পরিকল্পনা নির্বাচন করুন",
+    "plan_subtitle": "এই বড়দিনে নিজেকে সীমাহীন বিনোদনের উপহার দিন",
+    "feature_unlimited": "সীমাহীন দেখা",
+    "feature_download": "অফলাইন ডাউনলোড",
+    "feature_hd": "1080p মান",
+    "feature_daily_points": "দৈনিক পয়েন্ট রিওয়ার্ড",
+    "percent_off": "{{percentage}}% ছাড়",
+    "coins": "{{count}} কয়েন",
+    "bonus": "+{{count}} বোনাস",
+    "processing": "প্রক্রিয়া হচ্ছে…",
+    "select_package": "প্যাকেজ নির্বাচন করুন",
+    "terms_title": "নিয়ম ও শর্তাবলী",
+    "term_1": "সদস্যতার মেয়াদ শেষ হওয়ার ২৪ ঘণ্টা আগে বাতিল না করলে স্বয়ংক্রিয়ভাবে নবায়ন হয়।",
+    "term_2": "কেনাকাটা নিশ্চিতের সময় আপনার অ্যাকাউন্টে চার্জ করা হবে।",
+    "term_3": "সদস্যতা অ্যাকাউন্ট সেটিংসে পরিচালনা করা যাবে এবং স্বয়ংক্রিয় নবায়ন বন্ধ করা যাবে।",
+    "term_4": "অব্যবহৃত সদস্যতার অংশের জন্য কোনো ফেরত দেওয়া হবে না।",
+    "term_5": "কন্টেন্টের প্রাপ্যতা অঞ্চলভেদে ভিন্ন হতে পারে এবং পরিবর্তনের অধীন।",
+    "term_6": "কাহাই শর্টস যেকোনো সময় মূল্য ও পরিকল্পনা পরিবর্তনের অধিকার সংরক্ষণ করে।"
+  },
+  "weekend_pass": {
+    "back": "পিছনে",
+    "title_line1": "আপনার চূড়ান্ত",
+    "title_line2": "উইকেন্ড বিঞ্জ আনলক করুন!",
+    "subtitle_prefix": "অন্তর্ভুক্ত ",
+    "subtitle_bonus": "৫০০ বোনাস কয়েন",
+    "subtitle_suffix": ", আপনার প্রিয় সিরিজে খরচ করতে।",
+    "offer_expires": "অফার শেষ হচ্ছে",
+    "hrs": "ঘণ্টা",
+    "min": "মিনিট",
+    "sec": "সেকেন্ড",
+    "card_title": "উইকেন্ড পাস",
+    "card_desc": "এই উইকেন্ডে স্বাধীনভাবে দেখুন — আপনার কয়েন অস্পর্শিত থাকবে",
+    "validity_label": "বৈধ",
+    "validity_days": "শুক্রবার - রবিবার",
+    "discount": "৬০% ছাড়",
+    "feature_series": "সীমাহীন সিরিজ অ্যাক্সেস",
+    "feature_coins_prefix": "অন্তর্ভুক্ত ",
+    "feature_coins_bonus": "৫০ বোনাস",
+    "feature_coins_suffix": " কয়েন",
+    "feature_adfree": "বিজ্ঞাপন-মুক্ত অভিজ্ঞতা",
+    "popular_dramas": "জনপ্রিয় নাটক",
+    "popular_suffix": " এই উইকেন্ডে দেখতে",
+    "cta": "উইকেন্ড পাস সক্রিয় করুন",
+    "disclaimer": "রবিবারের পরে স্বয়ংক্রিয়ভাবে বাতিল। কোনো প্রতিশ্রুতি নেই"
+  },
+  "membership_success_modal": {
+    "heading": "কেনাকাটা সফল!",
+    "sub_heading": "আপনার সদস্যপদ এখন সক্রিয়",
+    "start_watching": "দেখা শুরু করুন"
+  },
+  "buycoins_membership": {
+    "binge_deal_title": "উইকেন্ড বিঞ্জ ডিল!",
+    "off": "ছাড়",
+    "see_details": "বিস্তারিত দেখুন",
+    "from": "থেকে"
+  }
+}

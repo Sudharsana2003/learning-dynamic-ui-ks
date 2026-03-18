@@ -188,6 +188,25 @@ urlpatterns = [
     path("users/search/", views.user_search, name="user_search"),
     path("users/bulk-actions/", views.user_bulk_actions, name="user_bulk_actions"),
     path("notifications/", views.notification_center, name="notification_center"),
+    path(
+        "notifications/queue/", views.notification_queue_list, name="notification_queue"
+    ),
+    path(
+        "notifications/queue/<int:queue_id>/cancel/",
+        views.notification_cancel,
+        name="notification_cancel",
+    ),
+    path("notifications/log/", views.notification_log, name="notification_log"),
+    path(
+        "ajax/notification-shows/",
+        views.notification_shows_api,
+        name="notification_shows_api",
+    ),
+    path(
+        "ajax/notification-users-from-excel/",
+        views.notification_users_from_excel,
+        name="notification_users_from_excel",
+    ),
     # Purchase & Revenue Management
     path("purchases/", views.purchase_list, name="purchase_list"),
     path(
@@ -274,6 +293,22 @@ urlpatterns = [
         "subscriptions/guidelines/",
         views.subscription_management_guidelines,
         name="subscription_management_guidelines",
+    ),
+    # Weekend Pass Management
+    path(
+        "weekend-passes/",
+        views.weekend_pass_management,
+        name="weekend_pass_management",
+    ),
+    path(
+        "weekend-passes/<int:offer_id>/toggle-active/",
+        views.weekend_pass_toggle_active,
+        name="weekend_pass_toggle_active",
+    ),
+    path(
+        "weekend-passes/purchases/",
+        views.weekend_pass_purchases,
+        name="weekend_pass_purchases",
     ),
     path("analytics/", views.analytics_dashboard, name="analytics_dashboard"),
     # Analytics endpoints
@@ -660,7 +695,6 @@ urlpatterns = [
     path("faqs/<int:faq_id>/delete/", faq_views.delete_faq, name="delete_faq"),
     # App Version Management (Super Admin only)
     path("app-versions/", views.app_version_list, name="app_version_list"),
-    path("app-versions/create/", views.app_version_create, name="app_version_create"),
     path(
         "app-versions/<int:config_id>/edit/",
         views.app_version_edit,
@@ -670,10 +704,5 @@ urlpatterns = [
         "app-versions/<int:config_id>/toggle/",
         views.app_version_toggle,
         name="app_version_toggle",
-    ),
-    path(
-        "app-versions/<int:config_id>/delete/",
-        views.app_version_delete,
-        name="app_version_delete",
     ),
 ]
