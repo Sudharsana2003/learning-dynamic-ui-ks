@@ -48,17 +48,16 @@ export const useDailyCheckInPopup = () => {
 
       const { has_checked_in_today, can_checkin, last_checkin_date } = response.data.data;
 
-      const lastShownDate = await AsyncStorage.getItem(DAILY_CHECKIN_POPUP_KEY);
+      // Use today's date string (from server) as the dismiss key
+      const todayDate = last_checkin_date || new Date().toISOString().split('T')[0];
+      const lastDismissedDate = await AsyncStorage.getItem(DAILY_CHECKIN_POPUP_KEY);
 
-      if (lastShownDate === last_checkin_date && has_checked_in_today) {
-        console.log('[DailyCheckIn] Popup already shown for today (server date)');
+      // Already dismissed or checked in today — don't show again
+      if (lastDismissedDate === todayDate) {
+        console.log('[DailyCheckIn] Popup already dismissed for today');
         return;
       }
 
-      // Show popup only if:
-      // 1. User hasn't checked in today (per server timezone)
-      // 2. User can check in
-      // 3. Popup hasn't been shown for this check-in cycle
       if (!has_checked_in_today && can_checkin) {
         console.log('[DailyCheckIn] Showing popup - user has not checked in today');
         setShouldShowPopup(true);
@@ -80,21 +79,22 @@ export const useDailyCheckInPopup = () => {
   const hidePopup = async () => {
     setShouldShowPopup(false);
     try {
-      const response = await getCheckInStatus();
-      if (response.data.success) {
-        const { last_checkin_date } = response.data.data;
-        if (last_checkin_date) {
-          await AsyncStorage.setItem(DAILY_CHECKIN_POPUP_KEY, last_checkin_date);
-          console.log(`[DailyCheckIn] Marked as shown for server date: ${last_checkin_date}`);
-        }
-      }
+      // Store today's date so popup won't show again today (even if unclaimed)
+      const today = new Date().toISOString().split('T')[0];
+      await AsyncStorage.setItem(DAILY_CHECKIN_POPUP_KEY, today);
+      console.log(`[DailyCheckIn] Popup dismissed for today: ${today}`);
     } catch (error) {
-      console.error('[DailyCheckIn] Error marking popup as shown:', error);
+      console.error('[DailyCheckIn] Error marking popup as dismissed:', error);
     }
+  };
+
+  const forceShowPopup = () => {
+    setShouldShowPopup(true);
   };
 
   return {
     shouldShowPopup,
     hidePopup,
+    forceShowPopup,
   };
 };

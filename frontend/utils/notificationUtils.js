@@ -56,6 +56,18 @@ if (Platform.OS === "ios") {
   ]).catch((error) => {
     console.warn("[Notifications] Failed to set GENERAL_NOTIFICATION category:", error);
   });
+
+  Notifications.setNotificationCategoryAsync("CHECKIN_REMINDER", [
+    {
+      identifier: "CLAIM_REWARD",
+      buttonTitle: "Claim Now",
+      options: {
+        opensAppToForeground: true,
+      },
+    },
+  ]).catch((error) => {
+    console.warn("[Notifications] Failed to set CHECKIN_REMINDER category:", error);
+  });
 }
 
 export async function registerForPushNotificationsAsync() {

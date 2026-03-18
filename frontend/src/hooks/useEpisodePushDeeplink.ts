@@ -196,6 +196,15 @@ export function useEpisodePushDeeplink({
     (data: any) => {
       if (!data) return;
 
+      // Handle daily check-in reminder notification tap
+      if (data.type === 'daily_checkin_reminder') {
+        log('Check-in reminder tapped — navigating to home');
+        if (isAuthenticated && navReady) {
+          navigationRef.current?.navigate('HomeTab' as never);
+        }
+        return;
+      }
+
       const path = data.deeplink_path || data.universal_link || data.link;
       let deeplinkInfo = extractDeeplinkInfo(path, data);
 

@@ -85,4 +85,15 @@ feature_flag_records = [
         "scope": "global",
         "allow_posthog_override": False,
     },
+    {
+        "key": "enable_checkin_reminder_notifications",
+        "enabled": False,
+        "description": (
+            "Enable daily check-in reminder push notifications. "
+            "When enabled, users who haven't claimed their daily check-in "
+            "receive a reminder at 6 PM IST via the active notification provider."
+        ),
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
 ]
