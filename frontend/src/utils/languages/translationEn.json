@@ -104,7 +104,9 @@
     "get_package": "Get {{name}}",
     "try_premium_hint": "Try Premium content for just {{currency}}{{price}}!",
     "active_plan": "Active: {{name}}",
-    "days_remaining": "{{count}} days remaining"
+    "days_remaining": "{{count}} days remaining",
+    "unlock_rest": "Unlock Rest of the Episodes",
+    "bonus_coins_label": "Bonus Coins"
   },
   "episodes_modal": {
     "accessibility_label": "Episodes modal",
@@ -675,6 +677,10 @@
     "loading": "Loading episode...",
     "auto_bookmarked_toast": "Added to My Following"
   },
+  "video_network_banner": {
+    "no_internet": "No internet connection",
+    "slow_internet": "Slow connection — video may buffer"
+  },
   "show_rating_modal": {
     "title": "Loving the drama so far?",
     "subtitle": "Tap to rate and tell us what you think!",
@@ -765,7 +771,7 @@
     "episodes_count": "{{count}} episodes",
     "no_image": "No Image",
     "rated": "{{rating}} ({{total}}) Rated",
-    "rating_gate_message": "Please watch at least 3 episodes before rating."
+    "rating_gate_message": "Discover 3 episodes before you rate."
   },
   "synopsis_tab": {
     "more_like_this": "More Like this",
@@ -773,7 +779,10 @@
     "unknown": "Unknown"
   },
   "entry_screen": {
-    "redirecting": "Redirecting…"
+    "redirecting": "Redirecting…",
+    "show_unavailable_title": "Show Unavailable",
+    "show_unavailable_message": "This show is no longer available. You'll be taken to the home screen.",
+    "go_home": "Go to Home"
   },
   "video_loading_screen": {
     "loading_video": "Loading video...",
@@ -847,25 +856,50 @@
     "title_line1": "Unlock Your Ultimate",
     "title_line2": "Weekend Binge!",
     "subtitle_prefix": "Includes ",
-    "subtitle_bonus": "500 bonus coins",
+    "subtitle_bonus": "{{bonusCoins}} bonus coins",
     "subtitle_suffix": ", to spend on your\nfavourite series.",
     "offer_expires": "Offer expires in",
     "hrs": "HRS",
     "min": "MIN",
     "sec": "SEC",
     "card_title": "Weekend Pass",
-    "card_desc": "Watch freely this weekend — your coins stay untouched",
+    "card_desc": "Watch freely this weekend - your coins stay untouched",
     "validity_label": "Valid",
     "validity_days": "Friday - Sunday",
-    "discount": "60% OFF",
+    "discount": "{{discount}}% OFF",
     "feature_series": "Unlimited series access",
     "feature_coins_prefix": "Includes ",
-    "feature_coins_bonus": "50 bonus",
+    "feature_coins_bonus": "bonus",
     "feature_coins_suffix": " coins",
     "feature_adfree": "Ad-free experience",
     "popular_dramas": "Popular Dramas",
     "popular_suffix": " to Watch This Weekend",
     "cta": "Activate Weekend Pass",
-    "disclaimer": "Auto-cancels after Sunday. No commitment"
+    "subtitle_with_bonus": "Get {{bonusCoins}} bonus coins with unlimited access",
+    "subtitle_no_bonus": "Unlimited access all weekend",
+    "cta_with_price": "Activate for {{price}}",
+    "already_active": "Already Active",
+    "active_desc": "Unlimited access until {{endDay}}",
+    "purchase_error": "Purchase Failed",
+    "success_message": "Weekend Pass Activated!",
+    "disclaimer": "Auto-cancels after {{endDay}}. No commitment",
+    "day_0": "Monday",
+    "day_1": "Tuesday",
+    "day_2": "Wednesday",
+    "day_3": "Thursday",
+    "day_4": "Friday",
+    "day_5": "Saturday",
+    "day_6": "Sunday"
+  },
+  "membership_success_modal": {
+    "heading": "Purchase Successful!",
+    "sub_heading": "Your membership is now active",
+    "start_watching": "Start Watching"
+  },
+  "buycoins_membership": {
+    "binge_deal_title": "Weekend Binge Deal!",
+    "off": "OFF",
+    "see_details": "See Details",
+    "from": "From"
   }
 }

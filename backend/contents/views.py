@@ -48,7 +48,7 @@ def get_rating_statistics(show, user=None):
         "total_ratings": stats["total_ratings"],
     }
 
-    # Get user's rating and completed episodes count if requested
+    # Get user's rating and opened episodes count if requested
     if user:
         user_rating_obj = Rating.objects.filter(show=show, user=user).first()
         if user_rating_obj:
@@ -60,8 +60,8 @@ def get_rating_statistics(show, user=None):
             result["user_comment"] = None
             result["popup_shown"] = False
 
-        result["completed_episodes_count"] = EpisodeResumeState.objects.filter(
-            user=user, episode__show=show, is_completed=True
+        result["opened_episodes_count"] = EpisodeResumeState.objects.filter(
+            user=user, episode__show=show
         ).count()
 
     return result

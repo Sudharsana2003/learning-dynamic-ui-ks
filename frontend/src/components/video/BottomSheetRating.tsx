@@ -10,6 +10,7 @@ import {
   Platform,
   Animated,
   Dimensions,
+  Modal,
 } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import CloseIcon from '@assets/CloseIcon';
@@ -52,40 +53,43 @@ const BottomSheetRating: React.FC<BottomSheetRatingProps> = ({
   const [submitted, setSubmitted] = useState(false);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+  const scaleAnim = useRef(new Animated.Value(0.95)).current;
   const translateY = useRef(new Animated.Value(0)).current;
 
-  // Slide in / out animation
+  // Fade + scale in on visible
   useEffect(() => {
     if (visible) {
       Animated.parallel([
         Animated.timing(fadeAnim, {
           toValue: 1,
-          duration: 250,
+          duration: 220,
           useNativeDriver: true,
         }),
-        Animated.spring(slideAnim, {
-          toValue: 0,
+        Animated.spring(scaleAnim, {
+          toValue: 1,
           useNativeDriver: true,
-          damping: 20,
-          stiffness: 150,
+          damping: 18,
+          stiffness: 160,
         }),
       ]).start();
     } else {
       fadeAnim.setValue(0);
-      slideAnim.setValue(SCREEN_HEIGHT);
+      scaleAnim.setValue(0.95);
     }
-  }, [visible, fadeAnim, slideAnim]);
+  }, [visible, fadeAnim, scaleAnim]);
 
-  // Keyboard shift to prevent overlap
+  // Keyboard shift — move modal up enough so it clears keyboard on both platforms
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
     const onKeyboardShow = (e: any) => {
       const keyboardHeight = e.endCoordinates.height;
+      // Shift modal up by half keyboard height so content clears the keyboard.
+      // Capped at 40% of screen to avoid going off the top.
+      const shift = Math.min(keyboardHeight * 0.5, SCREEN_HEIGHT * 0.4);
       Animated.spring(translateY, {
-        toValue: -keyboardHeight,
+        toValue: -shift,
         useNativeDriver: true,
         damping: 20,
         stiffness: 150,
@@ -147,9 +151,8 @@ const BottomSheetRating: React.FC<BottomSheetRatingProps> = ({
       setSubmitting(false);
       setSubmitted(false);
       translateY.setValue(0);
-      slideAnim.setValue(SCREEN_HEIGHT);
     }
-  }, [visible, translateY, slideAnim]);
+  }, [visible, translateY]);
 
   const handleClose = useCallback(() => {
     Keyboard.dismiss();
@@ -185,174 +188,177 @@ const BottomSheetRating: React.FC<BottomSheetRatingProps> = ({
   if (!visible) return null;
 
   return (
-    <View style={styles.overlay}>
-      {/* Backdrop */}
-      <Animated.View style={[styles.backdrop, { opacity: fadeAnim }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
-      </Animated.View>
+    <Modal
+      visible={visible}
+      transparent={true}
+      animationType="none"
+      statusBarTranslucent={true}
+      onRequestClose={handleClose}
+    >
+      <View style={styles.overlay}>
+        {/* Backdrop */}
+        <Animated.View style={[styles.backdrop, { opacity: fadeAnim }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
+        </Animated.View>
 
-      {/* Bottom sheet container */}
-      <Animated.View
-        style={[
-          styles.bottomContainer,
-          {
-            opacity: fadeAnim,
-            transform: [{ translateY: Animated.add(slideAnim, translateY) }],
-          },
-        ]}
-      >
-        <LinearGradient
-          colors={
-            [
-              isDark ? '#3D1A1A' : '#F5E0E0',
-              colors.background.primary,
-              colors.background.primary,
-            ] as [string, string, string]
-          }
-          locations={[0, 0.3, 1]}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
+        {/* Centered card */}
+        <Animated.View
           style={[
-            styles.container,
+            styles.centerWrap,
             {
-              borderColor: colors.border.secondary,
-              borderWidth: 1.5,
-              borderBottomWidth: 0,
+              opacity: fadeAnim,
+              transform: [{ translateY }, { scale: scaleAnim }],
             },
           ]}
         >
-          {/* Header: X (left) | Title (center) | Submit (right) */}
-          <View style={styles.headerRow}>
+          <LinearGradient
+            colors={
+              [
+                isDark ? '#3D1A1A' : '#F5E0E0',
+                colors.background.primary,
+                colors.background.primary,
+              ] as [string, string, string]
+            }
+            locations={[0, 0.3, 1]}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={[styles.container, { borderColor: colors.border.secondary, borderWidth: 1.5 }]}
+          >
+            {/* Close button */}
             <TouchableOpacity
+              style={styles.closeButton}
               onPress={handleClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={styles.headerButton}
             >
-              <CloseIcon size={22} color={colors.text.muted} />
+              <CloseIcon size={20} color={colors.text.muted} />
             </TouchableOpacity>
 
-            <View style={styles.headerCenter} />
+            {/* Title */}
+            <GlobalText style={[styles.title, { color: colors.text.primary }]}>
+              {t('bottom_sheet_rating.title', 'Tap the stars to rate this Drama')}
+            </GlobalText>
 
+            {/* Star label (appears after selection) */}
+            {selectedRating > 0 && (
+              <GlobalText style={[styles.starLabel, { color: colors.text.secondary }]}>
+                {t(STAR_LABELS[selectedRating], '')}
+              </GlobalText>
+            )}
+
+            {/* Star rating */}
+            <View style={styles.starsRow}>
+              {Array.from({ length: STAR_COUNT }, (_, i) => {
+                const starNumber = i + 1;
+                const isFilled = starNumber <= selectedRating;
+                return (
+                  <Pressable
+                    key={starNumber}
+                    onPress={() => setSelectedRating(starNumber)}
+                    style={styles.starPressable}
+                  >
+                    <GlobalText style={[styles.starIcon, isFilled && styles.starFilled]}>
+                      {isFilled ? '\u2605' : '\u2606'}
+                    </GlobalText>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Comment input */}
+            <TextInput
+              style={[
+                styles.commentInput,
+                {
+                  backgroundColor: colors.background.input,
+                  borderColor: colors.border.primary,
+                  color: colors.text.primary,
+                },
+              ]}
+              placeholder={t(
+                'bottom_sheet_rating.comment_placeholder',
+                'Share your thoughts on the story, subtitles, voice acting, or anything else'
+              )}
+              placeholderTextColor={colors.text.disabled}
+              value={comment}
+              onChangeText={setComment}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+              maxLength={500}
+              returnKeyType="done"
+              onSubmitEditing={Keyboard.dismiss}
+            />
+
+            {/* Submit button */}
             <TouchableOpacity
               onPress={handleSubmit}
+              activeOpacity={0.8}
               disabled={submitting || submitted}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={[styles.headerButton, { alignItems: 'flex-end' }]}
             >
-              {submitting ? (
-                <ActivityIndicator size="small" color={colors.ui.accent} />
-              ) : submitted ? (
-                <View style={styles.submittedRow}>
-                  <GlobalText
-                    style={[typography.bodyText, { color: colors.text.primary, fontWeight: '600' }]}
-                  >
-                    {t('bottom_sheet_rating.submitted', 'Submitted')}
-                  </GlobalText>
-                  <View style={styles.greenTick}>
-                    <GlobalText style={styles.tickText}>{'\u2713'}</GlobalText>
+              <LinearGradient
+                colors={['#CF2E4E', '#FF6B35']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={[styles.submitButton, submitting && styles.disabledButton]}
+              >
+                {submitting ? (
+                  <View style={styles.submitRow}>
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <GlobalText
+                      style={[
+                        typography.bodyText,
+                        { color: '#FFFFFF', fontWeight: '600', marginLeft: scaleSize(8) },
+                      ]}
+                    >
+                      {t('show_rating_modal.submitting', 'Submitting...')}
+                    </GlobalText>
                   </View>
-                </View>
-              ) : (
-                <GlobalText
-                  style={[typography.bodyText, { color: colors.ui.accent, fontWeight: '600' }]}
-                >
-                  {t('bottom_sheet_rating.submit', 'Submit')}
-                </GlobalText>
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {/* Title */}
-          <GlobalText style={[styles.title, { color: colors.text.primary }]}>
-            {t('bottom_sheet_rating.title', 'Tap the stars to rate this Drama')}
-          </GlobalText>
-
-          {/* Star Rating Label */}
-          {selectedRating > 0 && (
-            <GlobalText style={[styles.starLabel, { color: colors.text.secondary }]}>
-              {t(STAR_LABELS[selectedRating], '')}
-            </GlobalText>
-          )}
-
-          {/* Star Rating */}
-          <View style={styles.starsRow}>
-            {Array.from({ length: STAR_COUNT }, (_, i) => {
-              const starNumber = i + 1;
-              const isFilled = starNumber <= selectedRating;
-              return (
-                <Pressable
-                  key={starNumber}
-                  onPress={() => setSelectedRating(starNumber)}
-                  style={styles.starPressable}
-                >
-                  <GlobalText style={[styles.starIcon, isFilled && styles.starFilled]}>
-                    {isFilled ? '\u2605' : '\u2606'}
+                ) : submitted ? (
+                  <GlobalText
+                    style={[typography.bodyText, { color: '#FFFFFF', fontWeight: '600' }]}
+                  >
+                    {t('show_rating_modal.submit_success', 'Thanks for your feedback!')}
                   </GlobalText>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* Comment Input */}
-          <TextInput
-            style={[
-              styles.commentInput,
-              {
-                backgroundColor: colors.background.input,
-                borderColor: colors.border.primary,
-                color: colors.text.primary,
-              },
-            ]}
-            placeholder={t(
-              'bottom_sheet_rating.comment_placeholder',
-              'Share your thoughts on the story, subtitles, voice acting, or anything else'
-            )}
-            placeholderTextColor={colors.text.disabled}
-            value={comment}
-            onChangeText={setComment}
-            multiline
-            numberOfLines={3}
-            textAlignVertical="top"
-            maxLength={500}
-          />
-        </LinearGradient>
-      </Animated.View>
-    </View>
+                ) : (
+                  <GlobalText
+                    style={[typography.bodyText, { color: '#FFFFFF', fontWeight: '600' }]}
+                  >
+                    {t('bottom_sheet_rating.submit', 'Submit')}
+                  </GlobalText>
+                )}
+              </LinearGradient>
+            </TouchableOpacity>
+          </LinearGradient>
+        </Animated.View>
+      </View>
+    </Modal>
   );
 };
 
 const styles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'flex-end',
-    zIndex: 9999,
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
   },
-  bottomContainer: {
-    width: '100%',
-    paddingHorizontal: scaleSize(6),
+  centerWrap: {
+    width: '85%',
+    maxWidth: scaleSize(340),
   },
   container: {
-    borderTopLeftRadius: scaleSize(20),
-    borderTopRightRadius: scaleSize(20),
-    padding: scaleSize(20),
-    paddingTop: scaleSize(16),
-    paddingBottom: scaleSize(32),
+    borderRadius: scaleSize(16),
+    padding: scaleSize(24),
+    paddingTop: scaleSize(32),
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: scaleSize(16),
-  },
-  headerButton: {
-    minWidth: scaleSize(50),
-  },
-  headerCenter: {
-    flex: 1,
+  closeButton: {
+    position: 'absolute',
+    top: scaleSize(12),
+    right: scaleSize(12),
+    zIndex: 1,
   },
   title: {
     fontSize: scaleSize(18),
@@ -360,56 +366,53 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: scaleSize(4),
   },
+  starLabel: {
+    fontSize: scaleSize(16),
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: scaleSize(6),
+    marginBottom: scaleSize(2),
+  },
   starsRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: scaleSize(10),
+    gap: scaleSize(8),
+    marginTop: scaleSize(12),
     marginBottom: scaleSize(20),
   },
   starPressable: {
     padding: scaleSize(4),
   },
   starIcon: {
-    fontSize: scaleSize(34),
+    fontSize: scaleSize(32),
     color: '#5C5C5C',
   },
   starFilled: {
     color: '#ffcc00eb',
   },
-  submittedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  greenTick: {
-    width: scaleSize(20),
-    height: scaleSize(20),
-    borderRadius: scaleSize(10),
-    backgroundColor: '#22C55E',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: scaleSize(8),
-  },
-  tickText: {
-    color: '#FFFFFF',
-    fontSize: scaleSize(12),
-    fontWeight: '700',
-  },
-  starLabel: {
-    fontSize: scaleSize(18),
-    fontWeight: '600',
-    textAlign: 'center' as const,
-    marginTop: scaleSize(8),
-    marginBottom: scaleSize(4),
-  },
   commentInput: {
     borderWidth: 1,
     borderRadius: scaleSize(8),
     paddingHorizontal: scaleSize(14),
-    paddingVertical: scaleSize(10),
-    fontSize: scaleSize(13),
+    paddingVertical: scaleSize(12),
+    fontSize: scaleSize(14),
     fontFamily: 'Roboto_400Regular',
-    minHeight: scaleSize(70),
-    maxHeight: scaleSize(90),
+    minHeight: scaleSize(90),
+    marginBottom: scaleSize(20),
+  },
+  submitButton: {
+    borderRadius: scaleSize(25),
+    paddingVertical: scaleSize(12),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+  submitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 

@@ -92,33 +92,35 @@
     "add_comment_placeholder": "ഒരു അഭിപ്രായം ചേർക്കുക..."
   },
   "buy_coins_modal": {
-    "accessibility_label": "Purchase coin modal",
-    "title": "Buy Coins",
-    "this_episode": "This Episode:",
-    "balance": "Balance:",
-    "loading": "Loading...",
-    "failed_to_load_packages": "Failed to load packages",
-    "verification_failed": "Verification failed: {{error}}",
-    "purchase_failed": "Purchase failed",
-    "order_creation_failed": "Failed to create purchase order. Please try again.",
-    "dev_mode_error": "Purchases are not available in development mode. Please test on a production build.",
-    "package_not_available": "Selected coin package is not available for purchase.",
-    "invalid_transaction": "Could not get valid transaction ID. Please contact support.",
-    "coin_grant_failed": "Failed to grant coins. Please contact support.",
-    "network_error": "Network error. Please check your connection and try again.",
-    "purchase_cancelled": "Purchase was cancelled.",
-    "billing_error": "Billing error. Please check your payment method.",
-    "welcome_title": "Welcome Offer! Get bonus coins on your first purchase",
-    "welcome_hint": "Special deals for new users only",
-    "first_time_offers": "First-Time Offers",
-    "coins_count": "{{count}} Coins",
-    "limited_time": "Limited Time",
-    "bonus_coins": "+{{count}} Bonus Coins",
-    "first_7_days": "Only for first 7 days",
-    "get_package": "Get {{name}}",
-    "try_premium_hint": "Try Premium content for just {{currency}}{{price}}!",
-    "active_plan": "Active: {{name}}",
-    "days_remaining": "{{count}} days remaining"
+    "accessibility_label": "കോയിൻ വാങ്ങൽ മോഡൽ",
+    "title": "കോയിനുകൾ വാങ്ങുക",
+    "this_episode": "ഈ എപ്പിസോഡ്:",
+    "balance": "ബാലൻസ്:",
+    "loading": "ലോഡ് ആകുന്നു...",
+    "failed_to_load_packages": "പ്യാക്കേജുകൾ ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല",
+    "verification_failed": "സ്ഥിരീകരണം പരാജയപ്പെട്ടു: {{error}}",
+    "purchase_failed": "വാങ്ങൽ പരാജയപ്പെട്ടു",
+    "order_creation_failed": "വാങ്ങൽ ഓർഡർ ഉണ്ടാക്കാൻ കഴിഞ്ഞില്ല. ദയവായി വീണ്ടും ശ്രമിക്കുക.",
+    "dev_mode_error": "ഡെവലപ്‌മെന്റ് മോഡിൽ വാങ്ങൽ ലഭ്യമല്ല. ദയവായി പ്രൊഡക്ഷൻ ബിൽഡിൽ പരീക്ഷിക്കുക.",
+    "package_not_available": "തിരഞ്ഞെടുത്ത കോയിൻ പ്യാക്കേജ് വാങ്ങാൻ ലഭ്യമല്ല.",
+    "invalid_transaction": "സാധുവായ ഇടപാട് ID ലഭിക്കാൻ കഴിഞ്ഞില്ല. ദയവായി സപ്പോർട്ട് ബന്ധപ്പെടുക.",
+    "coin_grant_failed": "കോയിനുകൾ നൽകാൻ കഴിഞ്ഞില്ല. ദയവായി സപ്പോർട്ട് ബന്ധപ്പെടുക.",
+    "network_error": "നെറ്റ്‌വർക്ക് പിശക്. നിങ്ങളുടെ കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.",
+    "purchase_cancelled": "വാങ്ങൽ റദ്ദാക്കി.",
+    "billing_error": "ബില്ലിംഗ് പിശക്. നിങ്ങളുടെ പേയ്‌മെന്റ് രീതി പരിശോധിക്കുക.",
+    "welcome_title": "സ്വാഗത ഓഫർ! ആദ്യ വാങ്ങലിൽ ബോണസ് കോയിനുകൾ നേടുക",
+    "welcome_hint": "പുതിയ ഉപയോക്താക്കൾക്ക് മാത്രം പ്രത്യേക ഡീലുകൾ",
+    "first_time_offers": "ആദ്യ തവണ ഓഫറുകൾ",
+    "coins_count": "{{count}} കോയിനുകൾ",
+    "limited_time": "പരിമിത സമയം",
+    "bonus_coins": "+{{count}} ബോണസ് കോയിനുകൾ",
+    "first_7_days": "ആദ്യ 7 ദിവസങ്ങൾക്ക് മാത്രം",
+    "get_package": "{{name}} നേടുക",
+    "try_premium_hint": "വെറും {{currency}}{{price}} ന് പ്രീമിയം ഉള്ളടക്കം പരീക്ഷിക്കുക!",
+    "active_plan": "സജീവം: {{name}}",
+    "days_remaining": "{{count}} ദിവസം ബാക്കി",
+    "unlock_rest": "ബാക്കി എപ്പിസോഡുകൾ അൺലോക്ക് ചെയ്യുക",
+    "bonus_coins_label": "ബോണസ് നാണയങ്ങൾ"
   },
   "profile_screen": {
     "default_user_name": "ഉപയോക്താവ്",
@@ -650,6 +652,10 @@
     "loading": "എപ്പിസോഡ് ലോഡ് ചെയ്യുന്നു...",
     "auto_bookmarked_toast": "മൈ ഫോളോയിങ്ങിൽ ചേർക്കപ്പെട്ടു"
   },
+  "video_network_banner": {
+    "no_internet": "ഇന്റർനെറ്റ് കണക്ഷൻ ഇല്ല",
+    "slow_internet": "മന്ദഗതിയിലുള്ള കണക്ഷൻ — വീഡിയോ ബഫർ ചെയ്തേക്കാം"
+  },
   "show_rating_modal": {
     "title": "ഇതുവരെ നാടകം ഇഷ്ടപ്പെട്ടോ?",
     "subtitle": "നിങ്ങളുടെ അഭിപ്രായം റേറ്റ് ചെയ്ത് പറയൂ!",
@@ -740,7 +746,7 @@
     "episodes_count": "{{count}} എപ്പിസോഡുകൾ",
     "no_image": "ചിത്രമില്ല",
     "rated": "{{rating}} ({{total}}) റേറ്റുചെയ്‌തത്",
-    "rating_gate_message": "റേറ്റ് ചെയ്യുന്നതിന് മുമ്പ് കുറഞ്ഞത് 3 എപ്പിസോഡുകൾ കാണുക."
+    "rating_gate_message": "റേറ്റ് ചെയ്യുന്നതിന് മുമ്പ് 3 എപ്പിസോഡുകൾ കണ്ടെത്തൂ."
   },
   "synopsis_tab": {
     "more_like_this": "ഇതുപോലെയുള്ളവ",
@@ -748,7 +754,10 @@
     "unknown": "അറിയില്ല"
   },
   "entry_screen": {
-    "redirecting": "റീഡയറക്‌ട് ചെയ്യുന്നു…"
+    "redirecting": "റീഡയറക്‌ട് ചെയ്യുന്നു…",
+    "show_unavailable_title": "ഷോ ലഭ്യമല്ല",
+    "show_unavailable_message": "ഈ ഷോ ഇനി ലഭ്യമല്ല. നിങ്ങളെ ഹോം സ്ക്രീനിലേക്ക് കൊണ്ടുപോകും.",
+    "go_home": "ഹോം സ്ക്രീനിലേക്ക് പോകൂ"
   },
   "video_loading_screen": {
     "loading_video": "വീഡിയോ ലോഡ് ചെയ്യുന്നു...",
@@ -822,7 +831,7 @@
     "title_line1": "നിങ്ങളുടെ അൾട്ടിമേറ്റ്",
     "title_line2": "വീക്കെൻഡ് ബിഞ്ച്!",
     "subtitle_prefix": "ഉൾപ്പെടെ ",
-    "subtitle_bonus": "500 ബോണസ് നാണയങ്ങൾ",
+    "subtitle_bonus": "{{bonusCoins}} ബോണസ് നാണയങ്ങൾ",
     "subtitle_suffix": ", നിങ്ങളുടെ പ്രിയപ്പെട്ട സീരീസിൽ ചെലവഴിക്കാൻ.",
     "offer_expires": "ഓഫർ കഴിയുന്നതിന്",
     "hrs": "മണി",
@@ -832,15 +841,40 @@
     "card_desc": "ഈ വാരാന്ത്യത്തിൽ സ്വതന്ത്രമായി കാണൂ — നിങ്ങളുടെ നാണയങ്ങൾ സുരക്ഷിതം",
     "validity_label": "സാധുവാണ്",
     "validity_days": "വെള്ളി - ഞായർ",
-    "discount": "60% ഓഫ്",
+    "discount": "{{discount}}% ഓഫ്",
     "feature_series": "പരിധിയില്ലാത്ത സീരീസ് ആക്സസ്",
     "feature_coins_prefix": "ഉൾപ്പെടെ ",
-    "feature_coins_bonus": "50 ബോണസ്",
+    "feature_coins_bonus": "ബോണസ്",
     "feature_coins_suffix": " നാണയങ്ങൾ",
     "feature_adfree": "പരസ്യരഹിത അനുഭവം",
     "popular_dramas": "ജനപ്രിയ നാടകങ്ങൾ",
     "popular_suffix": " ഈ വാരാന്ത്യത്തിൽ കാണാൻ",
     "cta": "വീക്കെൻഡ് പാസ് സജീവമാക്കുക",
-    "disclaimer": "ഞായറാഴ്ചയ്ക്ക് ശേഷം സ്വയം റദ്ദാകും. പ്രതിബദ്ധതയില്ല"
+    "subtitle_with_bonus": "പരിധിയില്ലാത്ത ആക്സസ്സിനൊപ്പം {{bonusCoins}} ബോണസ് നാണയങ്ങൾ നേടൂ",
+    "subtitle_no_bonus": "വാരാന്ത്യം മുഴുവൻ പരിധിയില്ലാത്ത ആക്സസ്",
+    "cta_with_price": "{{price}} ന് സജീവമാക്കുക",
+    "already_active": "ഇതിനകം സജീവം",
+    "active_desc": "{{endDay}} വരെ പരിധിയില്ലാത്ത ആക്സസ്",
+    "purchase_error": "വാങ്ങൽ പരാജയപ്പെട്ടു",
+    "success_message": "വീക്കെൻഡ് പാസ് സജീവമാക്കി!",
+    "disclaimer": "{{endDay}} ശേഷം സ്വയം റദ്ദാകും. പ്രതിബദ്ധതയില്ല",
+    "day_0": "തിങ്കൾ",
+    "day_1": "ചൊവ്വ",
+    "day_2": "ബുധൻ",
+    "day_3": "വ്യാഴം",
+    "day_4": "വെള്ളി",
+    "day_5": "ശനി",
+    "day_6": "ഞായർ"
+  },
+  "membership_success_modal": {
+    "heading": "വാങ്ങൽ വിജയകരമായി!",
+    "sub_heading": "നിങ്ങളുടെ അംഗത്വം ഇപ്പോൾ സജീവമാണ്",
+    "start_watching": "കാണൽ ആരംഭിക്കുക"
+  },
+  "buycoins_membership": {
+    "binge_deal_title": "വീക്കെൻഡ് ബിഞ്ച് ഡീൽ!",
+    "off": "കിഴിവ്",
+    "see_details": "വിശദാംശങ്ങൾ കാണുക",
+    "from": "മുതൽ"
   }
 }

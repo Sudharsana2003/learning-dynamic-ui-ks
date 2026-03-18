@@ -1,10 +1,20 @@
-import React, { useEffect, useRef } from 'react';
-import { View, ActivityIndicator, Text, Platform } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  View,
+  ActivityIndicator,
+  Text,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TouchableOpacity,
+} from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { getEpisodeDetail } from 'api/video';
 import { trackEvent } from '@/services/posthog';
 import { useTheme } from '../contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
+import { LinearGradient } from 'expo-linear-gradient';
+import CancelIcon from '@/assets/buyCoins/Cancel Icon.svg';
 
 /**
  * This lightweight gate screen is the deep link target for paths like /video/:episodeId.
@@ -28,6 +38,7 @@ const EpisodeEntryScreen: React.FC = () => {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const hasNavigated = useRef(false);
+  const [showUnavailableModal, setShowUnavailableModal] = useState(false);
 
   useEffect(() => {
     if (hasNavigated.current) return;
@@ -86,7 +97,8 @@ const EpisodeEntryScreen: React.FC = () => {
         console.warn('Failed to resolve showId for episode', episodeId, e);
 
         if (e?.response?.status === 403) {
-          console.log('Show is not available (inactive or coming soon)');
+          setShowUnavailableModal(true);
+          return;
         }
 
         navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
@@ -122,8 +134,162 @@ const EpisodeEntryScreen: React.FC = () => {
           {t('entry_screen.redirecting')}
         </Text>
       )}
+
+      {/* Show Unavailable Modal */}
+      {showUnavailableModal && (
+        <View style={styles.overlay}>
+          <Pressable
+            style={styles.backdrop}
+            onPress={() => {
+              setShowUnavailableModal(false);
+              navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+            }}
+          />
+          <View style={[styles.container, { backgroundColor: colors.background.secondary }]}>
+            {/* Close button */}
+            <TouchableOpacity
+              style={styles.closeBtn}
+              onPress={() => {
+                setShowUnavailableModal(false);
+                navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+              }}
+              hitSlop={8}
+            >
+              <CancelIcon width={28} height={28} />
+            </TouchableOpacity>
+
+            {/* Icon */}
+            <View style={styles.iconWrapper}>
+              <View style={styles.iconCircleOuter}>
+                <View style={styles.iconCircleInner}>
+                  <Text style={styles.iconExclaim}>!</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Title */}
+            <Text style={[styles.title, { color: colors.text.primary }]}>
+              {t('entry_screen.show_unavailable_title')}
+            </Text>
+
+            {/* Message */}
+            <Text style={[styles.message, { color: colors.text.muted }]}>
+              {t('entry_screen.show_unavailable_message')}
+            </Text>
+
+            {/* CTA Button */}
+            <TouchableOpacity
+              style={styles.ctaWrapper}
+              activeOpacity={0.85}
+              onPress={() => {
+                setShowUnavailableModal(false);
+                navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+              }}
+            >
+              <LinearGradient
+                colors={[colors.brand.gradientStart, colors.brand.gradientEnd]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.ctaBtn}
+              >
+                <Text style={styles.ctaBtnText}>{t('entry_screen.go_home')}</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 300,
+    elevation: 300,
+  },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+  },
+  container: {
+    width: '85%',
+    borderRadius: 20,
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 32,
+    alignItems: 'center',
+  },
+  closeBtn: {
+    alignSelf: 'flex-end',
+    marginBottom: 4,
+  },
+  iconWrapper: {
+    marginTop: 8,
+    marginBottom: 20,
+    alignItems: 'center',
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  message: {
+    fontSize: 14,
+    fontWeight: '400',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 28,
+    paddingHorizontal: 8,
+  },
+  ctaWrapper: {
+    width: '100%',
+    borderRadius: 37,
+    overflow: 'hidden',
+  },
+  ctaBtn: {
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ctaBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+    fontSize: 15,
+  },
+  iconCircleOuter: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: 'rgba(207, 46, 78, 0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconCircleInner: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#CF2E4E',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconExclaim: {
+    color: '#FFFFFF',
+    fontSize: 28,
+    fontWeight: '700',
+    lineHeight: 32,
+  },
+});
 
 export default EpisodeEntryScreen;

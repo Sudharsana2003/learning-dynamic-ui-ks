@@ -104,7 +104,9 @@
     "get_package": "{{name}} পান",
     "try_premium_hint": "মাত্র {{currency}}{{price}}-এ প্রিমিয়াম কন্টেন্ট চেষ্টা করুন!",
     "active_plan": "সক্রিয়: {{name}}",
-    "days_remaining": "{{count}} দিন বাকি"
+    "days_remaining": "{{count}} দিন বাকি",
+    "unlock_rest": "বাকি এপিসোডগুলো আনলক করুন",
+    "bonus_coins_label": "বোনাস কয়েন"
   },
   "episodes_modal": {
     "accessibility_label": "এপিসোড মডাল",
@@ -673,6 +675,10 @@
     "episode_counter": "এপি.",
     "loading": "এপিসোড লোড হচ্ছে..."
   },
+  "video_network_banner": {
+    "no_internet": "ইন্টারনেট সংযোগ নেই",
+    "slow_internet": "ধীর সংযোগ — ভিডিও বাফার হতে পারে"
+  },
   "show_rating_modal": {
     "title": "এখন পর্যন্ত নাটক পছন্দ হচ্ছে?",
     "subtitle": "রেটিং দিতে ট্যাপ করুন এবং আপনার মতামত জানান!",
@@ -848,7 +854,7 @@
     "title_line1": "আপনার চূড়ান্ত",
     "title_line2": "উইকেন্ড বিঞ্জ আনলক করুন!",
     "subtitle_prefix": "অন্তর্ভুক্ত ",
-    "subtitle_bonus": "৫০০ বোনাস কয়েন",
+    "subtitle_bonus": "{{bonusCoins}} বোনাস কয়েন",
     "subtitle_suffix": ", আপনার প্রিয় সিরিজে খরচ করতে।",
     "offer_expires": "অফার শেষ হচ্ছে",
     "hrs": "ঘণ্টা",
@@ -858,15 +864,40 @@
     "card_desc": "এই উইকেন্ডে স্বাধীনভাবে দেখুন — আপনার কয়েন অস্পর্শিত থাকবে",
     "validity_label": "বৈধ",
     "validity_days": "শুক্রবার - রবিবার",
-    "discount": "৬০% ছাড়",
+    "discount": "{{discount}}% ছাড়",
     "feature_series": "সীমাহীন সিরিজ অ্যাক্সেস",
     "feature_coins_prefix": "অন্তর্ভুক্ত ",
-    "feature_coins_bonus": "৫০ বোনাস",
+    "feature_coins_bonus": "বোনাস",
     "feature_coins_suffix": " কয়েন",
     "feature_adfree": "বিজ্ঞাপন-মুক্ত অভিজ্ঞতা",
     "popular_dramas": "জনপ্রিয় নাটক",
     "popular_suffix": " এই উইকেন্ডে দেখতে",
     "cta": "উইকেন্ড পাস সক্রিয় করুন",
-    "disclaimer": "রবিবারের পরে স্বয়ংক্রিয়ভাবে বাতিল। কোনো প্রতিশ্রুতি নেই"
+    "subtitle_with_bonus": "সীমাহীন অ্যাক্সেসের সাথে {{bonusCoins}} বোনাস কয়েন পান",
+    "subtitle_no_bonus": "সারা উইকেন্ড সীমাহীন অ্যাক্সেস",
+    "cta_with_price": "{{price}} তে সক্রিয় করুন",
+    "already_active": "ইতিমধ্যে সক্রিয়",
+    "active_desc": "{{endDay}} পর্যন্ত সীমাহীন অ্যাক্সেস",
+    "purchase_error": "ক্রয় ব্যর্থ হয়েছে",
+    "success_message": "উইকেন্ড পাস সক্রিয় হয়েছে!",
+    "disclaimer": "{{endDay}} পরে স্বয়ংক্রিয়ভাবে বাতিল। কোনো প্রতিশ্রুতি নেই",
+    "day_0": "সোমবার",
+    "day_1": "মঙ্গলবার",
+    "day_2": "বুধবার",
+    "day_3": "বৃহস্পতিবার",
+    "day_4": "শুক্রবার",
+    "day_5": "শনিবার",
+    "day_6": "রবিবার"
+  },
+  "membership_success_modal": {
+    "heading": "কেনাকাটা সফল!",
+    "sub_heading": "আপনার সদস্যপদ এখন সক্রিয়",
+    "start_watching": "দেখা শুরু করুন"
+  },
+  "buycoins_membership": {
+    "binge_deal_title": "উইকেন্ড বিঞ্জ ডিল!",
+    "off": "ছাড়",
+    "see_details": "বিস্তারিত দেখুন",
+    "from": "থেকে"
   }
 }

@@ -11,6 +11,7 @@ import {
   StyleSheet,
   Platform,
   KeyboardAvoidingView,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +21,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as AppleAuthentication from 'expo-apple-authentication';
 
-import { checkUserExists, sendOtp, appleSignIn } from '@/api/auth';
+import { checkUserExists, sendOtp, appleSignIn, googleSignIn } from '@/api/auth';
 import { phoneNumberSchema } from '@/schemas/validationSchemas';
 import { useAuthAnalytics } from '@/hooks/useAnalytics';
 import AnalyticsService from '@/services/AnalyticsService';
@@ -152,6 +153,58 @@ const LoginPage: React.FC = () => {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    try {
+      const { GoogleSignin } = require('@react-native-google-signin/google-signin');
+
+      GoogleSignin.configure({
+        webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+        iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+      });
+
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      await GoogleSignin.signOut();
+      const response = await GoogleSignin.signIn();
+
+      if (response.type !== 'success') return;
+
+      const { idToken, user: googleUser } = response.data;
+      if (!idToken) {
+        setErrors({ phone: 'Google Sign In failed. Please try again.' });
+        return;
+      }
+
+      const fullName = googleUser.name ?? undefined;
+
+      const deviceInfo = {
+        ...(await getDeviceInfo()),
+        ...(await getNetworkInfo()),
+      };
+
+      setLoading(true);
+      const res = await googleSignIn(idToken, fullName, googleUser.email ?? undefined, deviceInfo);
+
+      if (res?.data?.access) {
+        await SecureStore.setItemAsync('accessToken', res.data.access);
+        await SecureStore.setItemAsync('refreshToken', res.data.refresh);
+        await SecureStore.setItemAsync('userId', String(res.data.user));
+        await identifyUser(String(res.data.user), { login_method: 'google' });
+        await trackEvent('user_logged_in_mobile', {
+          login_method: 'google',
+          platform: Platform.OS,
+        });
+        resetAuthErrorHandling();
+        navigation.navigate('VerificationPage', { accessToken: res.data.access });
+      }
+    } catch (err: any) {
+      if (err.code === 'SIGN_IN_CANCELLED') return;
+      console.error('[Google Sign-In] Error:', err);
+      setErrors({ phone: 'Google Sign In failed. Please try again.' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleAppleSignIn = async () => {
     try {
       const credential = await AppleAuthentication.signInAsync({
@@ -261,12 +314,20 @@ const LoginPage: React.FC = () => {
             />
 
             <TouchableOpacity
-              style={[styles.arrowButton, isValidLength && !loading && styles.arrowButtonActive]}
+              style={[
+                styles.arrowButton,
+                isValidLength && !loading && styles.arrowButtonActive,
+                loading && styles.arrowButtonLoading,
+              ]}
               onPress={handleContinue}
               disabled={loading}
               activeOpacity={0.8}
             >
-              <ArrowSvg width={scaleSize(42)} height={scaleSize(42)} />
+              {loading ? (
+                <ActivityIndicator size="small" color="#CF2E4E" />
+              ) : (
+                <ArrowSvg width={scaleSize(42)} height={scaleSize(42)} />
+              )}
             </TouchableOpacity>
           </View>
 
@@ -283,11 +344,15 @@ const LoginPage: React.FC = () => {
           <View style={styles.socialRow}>
             {/* <TouchableOpacity style={styles.socialButton} activeOpacity={0.7}>
               <MailSvg width={scaleSize(56)} height={scaleSize(56)} />
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.socialButton} activeOpacity={0.7}>
-              <GoogleSvg width={scaleSize(56)} height={scaleSize(56)} />
             </TouchableOpacity> */}
+            <TouchableOpacity
+              style={styles.socialButton}
+              activeOpacity={0.7}
+              onPress={handleGoogleSignIn}
+              disabled={loading}
+            >
+              <GoogleSvg width={scaleSize(56)} height={scaleSize(56)} />
+            </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.socialButton}
@@ -423,6 +488,10 @@ const styles = StyleSheet.create({
   },
   arrowButtonActive: {
     backgroundColor: '#CF2E4E',
+  },
+  arrowButtonLoading: {
+    backgroundColor: '#FFFFFFFF',
+    opacity: 0.7,
   },
   errorText: {
     color: '#FF4D6A',

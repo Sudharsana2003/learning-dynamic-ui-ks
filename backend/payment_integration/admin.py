@@ -3,12 +3,15 @@ from django.utils.html import format_html
 
 from .models import (
     CoinPackage,
+    CoinSystemConfig,
     PaymentMethod,
     PurchaseOrder,
     RefundRequest,
     RevenueCatWebhook,
     SubscriptionPlan,
     UserSubscription,
+    UserWeekendPass,
+    WeekendPassOffer,
 )
 
 
@@ -22,10 +25,11 @@ class CoinPackageAdmin(admin.ModelAdmin):
         "price",
         "currency",
         "coins_per_unit",
+        "for_new_users_only",
         "is_active",
         "display_order",
     ]
-    list_filter = ["is_active", "currency", "created_at"]
+    list_filter = ["is_active", "for_new_users_only", "currency", "created_at"]
     search_fields = ["name", "revenuecat_product_id", "platform_store_id"]
     ordering = ["display_order", "price"]
     list_editable = ["is_active", "display_order"]
@@ -49,7 +53,10 @@ class CoinPackageAdmin(admin.ModelAdmin):
             "Store Integration",
             {"fields": ("revenuecat_product_id", "platform_store_id")},
         ),
-        ("Display Settings", {"fields": ("is_active", "display_order")}),
+        (
+            "Display Settings",
+            {"fields": ("is_active", "for_new_users_only", "display_order")},
+        ),
         (
             "Timestamps",
             {"fields": ("created_at", "updated_at"), "classes": ("collapse",)},
@@ -180,3 +187,105 @@ class RevenueCatWebhookAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         # Allow changing only processing status
         return True
+
+
+@admin.register(WeekendPassOffer)
+class WeekendPassOfferAdmin(admin.ModelAdmin):
+    list_display = [
+        "name",
+        "price",
+        "original_price",
+        "currency",
+        "discount_percentage",
+        "bonus_coins",
+        "is_active",
+        "display_order",
+    ]
+    list_editable = ["is_active", "display_order"]
+    list_filter = ["is_active", "currency", "created_at"]
+    search_fields = ["name", "revenuecat_product_id", "platform_store_id"]
+    ordering = ["display_order", "price"]
+
+    fieldsets = (
+        (
+            "Offer Information",
+            {
+                "fields": (
+                    "name",
+                    "description",
+                    "title_line1",
+                    "title_line2",
+                    "icon",
+                    "price",
+                    "original_price",
+                    "currency",
+                    "discount_percentage",
+                )
+            },
+        ),
+        ("Benefits", {"fields": ("bonus_coins", "unlimited_access", "ad_free")}),
+        (
+            "Store Integration",
+            {"fields": ("revenuecat_product_id", "platform_store_id")},
+        ),
+        (
+            "Availability Window",
+            {
+                "fields": ("availability_start_day", "availability_end_day"),
+                "description": "Configure which days the pass is available for purchase and when it expires.",
+            },
+        ),
+        ("Display Settings", {"fields": ("is_active", "display_order")}),
+        (
+            "Timestamps",
+            {"fields": ("created_at", "updated_at"), "classes": ("collapse",)},
+        ),
+    )
+    readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(CoinSystemConfig)
+class CoinSystemConfigAdmin(admin.ModelAdmin):
+    """Singleton admin — only one row (pk=1) should ever exist."""
+
+    fieldsets = (
+        (
+            "New User Settings",
+            {
+                "fields": ("new_user_validity_days",),
+                "description": (
+                    "Number of days from account creation during which a user is shown "
+                    "new-user coin packages instead of regular ones."
+                ),
+            },
+        ),
+        ("Timestamps", {"fields": ("updated_at",), "classes": ("collapse",)}),
+    )
+    readonly_fields = ["updated_at"]
+
+    def has_add_permission(self, request):
+        return not CoinSystemConfig.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(UserWeekendPass)
+class UserWeekendPassAdmin(admin.ModelAdmin):
+    list_display = [
+        "user",
+        "offer",
+        "status",
+        "started_at",
+        "expires_at",
+        "coins_credited",
+        "platform",
+    ]
+    list_filter = ["status", "platform", "started_at", "expires_at"]
+    search_fields = [
+        "user__email",
+        "store_transaction_id",
+        "revenuecat_transaction_id",
+    ]
+    readonly_fields = ["created_at", "updated_at"]
+    raw_id_fields = ["user", "offer"]

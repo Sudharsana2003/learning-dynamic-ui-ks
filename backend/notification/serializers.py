@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from rest_framework import serializers
 
 from django.utils import timezone
@@ -92,18 +94,6 @@ class ExpoTokenSerializer(serializers.ModelSerializer):
         return expo_token
 
 
-class SendReservedUserNotificationSerializer(serializers.Serializer):
-    """Serializer for sending notifications to users who reserved a show"""
-
-    show_id = serializers.IntegerField(min_value=1)
-
-    def validate_show_id(self, value):
-        """Validate that the show exists"""
-        if not Show.objects.filter(id=value).exists():
-            raise serializers.ValidationError("Show with this ID does not exist.")
-        return value
-
-
 class SendGeneralNotificationSerializer(serializers.Serializer):
     """General notification: title (required), optional subtitle, image_link, episode_id (adds deeplink_path)."""
 
@@ -111,6 +101,19 @@ class SendGeneralNotificationSerializer(serializers.Serializer):
     subtitle = serializers.CharField(max_length=500, required=False, allow_blank=True)
     image_link = serializers.URLField(required=False, allow_blank=True)
     episode_id = serializers.IntegerField(min_value=1, required=False)
+    scheduled_at = serializers.DateTimeField(required=False, allow_null=True)
+
+    def validate_scheduled_at(self, value):
+        if value is None:
+            return value
+        now = timezone.now()
+        if value <= now:
+            raise serializers.ValidationError("Scheduled time must be in the future.")
+        if value > now + timedelta(days=7):
+            raise serializers.ValidationError(
+                "Cannot schedule more than 7 days in advance."
+            )
+        return value
 
     def validate_episode_id(self, value):
         if value in (None, ""):
@@ -119,28 +122,76 @@ class SendGeneralNotificationSerializer(serializers.Serializer):
             raise serializers.ValidationError("Episode with this ID does not exist.")
         return value
 
-    def to_fcm_payload(self):
-        """Return FCM payload (string values) incl. optional episode deeplink_path."""
-        data = {
-            "type": "general",
-            "title": self.validated_data["title"],
-        }
 
-        subtitle = self.validated_data.get("subtitle")
-        if subtitle:
-            data["subtitle"] = subtitle
+class ConditionalNotificationSerializer(serializers.Serializer):
+    """
+    Condition-based notification.
+    condition_type determines which audience to resolve:
+      - watched_show    : users who watched ≥1 episode of show_id
+      - completed_show  : users who completed all active episodes of show_id
+      - following_show  : users who bookmarked show_id
+      - user_list       : explicit list of user_ids
+    """
 
-        image_link = self.validated_data.get("image_link")
-        if image_link:
-            data["image_link"] = image_link
+    CONDITION_CHOICES = [
+        ("watched_show", "Watched a Show"),
+        ("completed_show", "Completed a Show"),
+        ("following_show", "Following a Show"),
+        ("user_list", "Specific Users"),
+    ]
 
-        episode_id = self.validated_data.get("episode_id")
-        if episode_id:
-            # Add episode deeplink
-            data["episode_id"] = str(episode_id)
-            data["deeplink_path"] = f"video/{episode_id}"
+    condition_type = serializers.ChoiceField(choices=CONDITION_CHOICES)
+    show_id = serializers.IntegerField(min_value=1, required=False)
+    user_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        required=False,
+        allow_empty=False,
+    )
+    title = serializers.CharField(max_length=255)
+    subtitle = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    image_link = serializers.URLField(required=False, allow_blank=True)
+    scheduled_at = serializers.DateTimeField(required=False, allow_null=True)
 
+    def validate(self, data):
+        condition = data.get("condition_type")
+        if condition in ("watched_show", "completed_show", "following_show"):
+            if not data.get("show_id"):
+                raise serializers.ValidationError(
+                    {"show_id": "show_id is required for this condition type."}
+                )
+            if not Show.objects.filter(id=data["show_id"]).exists():
+                raise serializers.ValidationError({"show_id": "Show not found."})
+        elif condition == "user_list":
+            if not data.get("user_ids"):
+                raise serializers.ValidationError(
+                    {"user_ids": "user_ids is required for user_list condition."}
+                )
+            from django.contrib.auth import get_user_model
+
+            User = get_user_model()
+            existing_ids = set(
+                User.objects.filter(id__in=data["user_ids"]).values_list(
+                    "id", flat=True
+                )
+            )
+            missing = set(data["user_ids"]) - existing_ids
+            if missing:
+                raise serializers.ValidationError(
+                    {"user_ids": f"Users not found: {sorted(missing)}"}
+                )
         return data
+
+    def validate_scheduled_at(self, value):
+        if value is None:
+            return value
+        now = timezone.now()
+        if value <= now:
+            raise serializers.ValidationError("Scheduled time must be in the future.")
+        if value > now + timedelta(days=7):
+            raise serializers.ValidationError(
+                "Cannot schedule more than 7 days in advance."
+            )
+        return value
 
 
 class BulkNotificationSerializer(serializers.Serializer):

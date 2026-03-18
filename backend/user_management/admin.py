@@ -8,6 +8,7 @@ from .models import (
     AppVersionConfig,
     CustomUser,
     DemoAccount,
+    GoogleAuthProfile,
     LoginHistory,
     UserPreference,
 )
@@ -38,11 +39,29 @@ class AppleAuthProfileInline(admin.StackedInline):
         return False
 
 
+class GoogleAuthProfileInline(admin.StackedInline):
+    model = GoogleAuthProfile
+    can_delete = False
+    verbose_name = "Google Auth Profile"
+    readonly_fields = (
+        "google_id",
+        "email",
+        "full_name",
+        "picture_url",
+        "created_at",
+        "updated_at",
+    )
+    extra = 0
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(CustomUser)
 class CustomUserAdmin(RestrictedHistoryAdmin, UserAdmin):
     """Enhanced admin interface for CustomUser"""
 
-    inlines = [UserPreferenceInline, AppleAuthProfileInline]
+    inlines = [UserPreferenceInline, AppleAuthProfileInline, GoogleAuthProfileInline]
 
     history_list_display = [
         "username",

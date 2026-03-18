@@ -13,6 +13,7 @@ import {
   TouchableOpacity,
   Text,
   Keyboard,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -341,12 +342,20 @@ const OTPPage: React.FC = () => {
               onSubmitEditing={handleVerify}
             />
             <TouchableOpacity
-              style={[styles.arrowButton, isValidLength && !loading && styles.arrowButtonActive]}
+              style={[
+                styles.arrowButton,
+                isValidLength && !loading && styles.arrowButtonActive,
+                loading && styles.arrowButtonLoading,
+              ]}
               onPress={handleVerify}
               disabled={loading}
               activeOpacity={0.8}
             >
-              <ArrowSvg width={scaleSize(42)} height={scaleSize(42)} />
+              {loading ? (
+                <ActivityIndicator size="small" color="#CF2E4E" />
+              ) : (
+                <ArrowSvg width={scaleSize(42)} height={scaleSize(42)} />
+              )}
             </TouchableOpacity>
           </View>
 
@@ -449,6 +458,10 @@ const styles = StyleSheet.create({
   },
   arrowButtonActive: {
     backgroundColor: '#CF2E4E',
+  },
+  arrowButtonLoading: {
+    backgroundColor: '#FFFFFF',
+    opacity: 0.7,
   },
   pasteTimerRow: {
     flexDirection: 'row',

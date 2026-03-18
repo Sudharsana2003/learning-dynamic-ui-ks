@@ -1,4 +1,3 @@
-import base64
 import logging
 
 import requests
@@ -18,41 +17,26 @@ class MessageCentralProvider(OTPProviderBase):
     Documentation: https://www.messagecentral.com/en-in/product/verify-now/api
 
     Required settings:
-    - MSG_CENTRAL_CUSTOMER_ID: Message Central customer ID
-    - MSG_CENTRAL_PASSWORD: Message Central password (base64-encoded before sending)
+    - MSG_CENTRAL_AUTH_TOKEN: Pre-configured auth token
     """
 
     BASE_URL = "https://cpaas.messagecentral.com"
 
     def __init__(self):
-        self.customer_id = getattr(settings, "MSG_CENTRAL_CUSTOMER_ID", "")
-        self.password = getattr(settings, "MSG_CENTRAL_PASSWORD", "")
+        self.auth_token = getattr(settings, "MSG_CENTRAL_AUTH_TOKEN", "")
 
     @property
     def provider_name(self) -> str:
         return "message_central"
 
-    def _generate_token(self) -> str:
-        """Generate auth token for Message Central API."""
-        if not self.password:
-            logger.error(f"[{self.provider_name}] MSG_CENTRAL_PASSWORD not configured")
-            return None
-
-        base64_string = base64.b64encode(self.password.encode("utf-8")).decode("utf-8")
-        url = f"{self.BASE_URL}/auth/v1/authentication/token"
-        params = {"customerId": self.customer_id, "key": base64_string, "scope": "NEW"}
-
-        try:
-            response = requests.get(url, params=params, timeout=30)
-            if response.status_code == 200:
-                return response.json().get("token")
+    def _get_auth_token(self) -> str:
+        """Return the pre-configured auth token."""
+        if not self.auth_token:
             logger.error(
-                f"[{self.provider_name}] Failed to generate token: {response.text}"
+                f"[{self.provider_name}] MSG_CENTRAL_AUTH_TOKEN not configured"
             )
             return None
-        except requests.RequestException as e:
-            logger.exception(f"[{self.provider_name}] Error generating token: {e}")
-            return None
+        return self.auth_token
 
     def _extract_country_code(self, phone_number: str) -> tuple:
         """
@@ -88,7 +72,7 @@ class MessageCentralProvider(OTPProviderBase):
 
     def send_otp(self, phone_number: str, country_code: str = None) -> OTPSendResponse:
         """Send OTP via Message Central."""
-        auth_token = self._generate_token()
+        auth_token = self._get_auth_token()
         if not auth_token:
             return OTPSendResponse(
                 success=False,
@@ -194,7 +178,7 @@ class MessageCentralProvider(OTPProviderBase):
         self, verification_id: str, otp_code: str, phone_number: str = None
     ) -> OTPVerifyResponse:
         """Verify OTP via Message Central."""
-        auth_token = self._generate_token()
+        auth_token = self._get_auth_token()
         if not auth_token:
             return OTPVerifyResponse(
                 success=False,

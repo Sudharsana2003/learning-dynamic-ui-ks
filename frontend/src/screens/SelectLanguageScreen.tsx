@@ -222,10 +222,10 @@ export default function SelectLanguageScreen() {
                     imageStyle={{ borderRadius: 12 }}
                   >
                     <View>
-                      <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                      <GlobalText style={[typography.bodyText, { color: '#FFFFFF' }]}>
                         {lang.name}
                       </GlobalText>
-                      <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
+                      <GlobalText style={[typography.smallText, { color: '#CCCCCC' }]}>
                         {lang.native_name}
                       </GlobalText>
                     </View>

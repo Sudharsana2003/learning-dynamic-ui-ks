@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { View, StyleSheet, Pressable, Switch, Platform } from 'react-native';
+import React, { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import { View, StyleSheet, Pressable, Switch, Platform, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -21,7 +21,6 @@ import AutoScrollIcon from '@/assets/settingsPage/autoscroll.svg';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import { useLanguages } from '../contexts/LanguagesContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { useLiveNotification } from '../contexts/LiveNotificationContext';
 import AppLanguageSelectionModal from '@/components/settings/AppLanguageSelectionModal';
 import { getSystemLanguageCode } from '@/utils/systemLanguage';
 import openExternalLink from '@/utils/externalLinking';
@@ -43,6 +42,10 @@ import { ThemeColors } from '../theme/colors';
 import ClearCacheModal from '@/components/settingsScreen/ClearCacheModal';
 import DeleteAccountModal from '@/components/settingsScreen/DeleteAccountModal';
 import ThemeSelectionModal from '@/components/settingsScreen/ThemeSelectionModal';
+import { useMultiTap } from '../hooks/useMultiTap';
+import { useEnvironmentSwitch } from '../contexts/EnvironmentSwitchContext';
+import EnvironmentSwitchSheet from '../components/EnvironmentSwitchSheet';
+import { AuthContext } from '../contexts/AuthContext';
 type SettingsScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
@@ -56,6 +59,20 @@ const SettingsScreen = () => {
   const [themeModalVisible, setThemeModalVisible] = useState(false);
   const [cacheSize, setCacheSize] = useState<string>('568 MB');
   const [appLanguageModalVisible, setAppLanguageModalVisible] = useState(false);
+  const [envSheetVisible, setEnvSheetVisible] = useState(false);
+  const { environment, setEnvironment } = useEnvironmentSwitch();
+  const { signOut } = useContext(AuthContext);
+
+  const handleVersionTap = useMultiTap({
+    targetTaps: 5,
+    intervalMs: 3000,
+    onComplete: () => setEnvSheetVisible(true),
+  });
+
+  const handleEnvironmentChange = async (env: typeof environment) => {
+    await setEnvironment(env);
+    await signOut();
+  };
 
   // Get cached language data from contexts
   const {
@@ -68,7 +85,6 @@ const SettingsScreen = () => {
   } = useUserPreferences();
   const { languages } = useLanguages();
   const { themeMode, setThemeMode, colors } = useTheme();
-  const { stopNotification } = useLiveNotification();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Get system language info
@@ -201,9 +217,6 @@ const SettingsScreen = () => {
     try {
       const result = await toggleNotificationPreference(value);
       // API call succeeded
-      if (!value) {
-        stopNotification();
-      }
 
       // Track notification preference change
       await trackEvent('notification_preference_changed', {
@@ -447,9 +460,20 @@ const SettingsScreen = () => {
           selectedTheme={themeMode}
           onSelectTheme={handleThemeSelect}
         />
-        <View style={styles.versionContainer}>
+        <TouchableOpacity
+          style={styles.versionContainer}
+          onPress={handleVersionTap}
+          activeOpacity={1}
+        >
           <GlobalText style={styles.versionText}>App Version {APP_VERSION}</GlobalText>
-        </View>
+        </TouchableOpacity>
+
+        <EnvironmentSwitchSheet
+          isVisible={envSheetVisible}
+          onClose={() => setEnvSheetVisible(false)}
+          onEnvironmentConfirm={handleEnvironmentChange}
+          defaultEnvironment={environment}
+        />
       </SafeAreaView>
     </ErrorBoundary>
   );

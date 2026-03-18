@@ -3,7 +3,6 @@ import logging
 from datetime import timedelta
 
 from azure.storage.queue import QueueClient
-from firebase_admin import messaging
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -13,20 +12,39 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
-from utils.firebase import get_firebase_app, is_firebase_initialized
+from user_progress.models import EpisodeResumeState, SavedShow, VideoWatchHistory
 
-from .expo_service import ExpoPushService
-from .models import ExpoDeviceToken, FCMDeviceToken
+from .models import ExpoDeviceToken, FCMDeviceToken, NotificationLog, NotificationQueue
 from .permissions import IsAzureFunctionRequest
+from .providers import get_notification_provider
+from .queue_utils import queue_notification_batch
 from .serializers import (
     BulkNotificationSerializer,
+    ConditionalNotificationSerializer,
     ExpoTokenSerializer,
     FCMTokenSerializer,
     SendGeneralNotificationSerializer,
-    SendReservedUserNotificationSerializer,
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _delete_azure_queue_handles(queue_handles):
+    """Best-effort deletion of Azure Queue messages by handle. Used to clean up on scheduling failure."""
+    connection_string = getattr(settings, "AZURE_STORAGE_CONNECTION_STRING", None)
+    if not connection_string or not queue_handles:
+        return
+    try:
+        qc = QueueClient.from_connection_string(
+            connection_string, queue_name="notification-queue"
+        )
+        for handle in queue_handles:
+            try:
+                qc.delete_message(handle["message_id"], handle["pop_receipt"])
+            except Exception:
+                pass
+    except Exception:
+        pass
 
 
 class NotificationViewSet(viewsets.ViewSet):
@@ -92,7 +110,8 @@ class NotificationViewSet(viewsets.ViewSet):
         title = serializer.validated_data["title"]
         body = serializer.validated_data["body"]
         data = serializer.validated_data.get("data")
-        notification_type = serializer.validated_data["notification_type"]
+
+        provider = get_notification_provider()
 
         try:
             # Get Azure Storage connection string
@@ -106,7 +125,7 @@ class NotificationViewSet(viewsets.ViewSet):
                     f"Value from settings: {connection_string}"
                 )
                 # Fallback to synchronous sending for small deployments
-                return self._send_synchronously(title, body, data, notification_type)
+                return self._send_synchronously(title, body, data)
 
             logger.info(
                 f"Using Azure Queue with connection string: {connection_string[:50]}..."
@@ -120,23 +139,8 @@ class NotificationViewSet(viewsets.ViewSet):
             # Ensure queue exists
             queue_client.create_queue()
 
-            # Get all active users to split into batches
-            if notification_type == "expo":
-                from .models import ExpoDeviceToken
-
-                user_ids = list(
-                    ExpoDeviceToken.objects.filter(is_active=True)
-                    .values_list("user_id", flat=True)
-                    .distinct()
-                )
-            else:  # fcm
-                from .models import FCMDeviceToken
-
-                user_ids = list(
-                    FCMDeviceToken.objects.filter(is_active=True)
-                    .values_list("user_id", flat=True)
-                    .distinct()
-                )
+            # Get all active users for current provider to split into batches
+            user_ids = provider.get_notifiable_user_ids()
 
             if not user_ids:
                 return Response(
@@ -161,10 +165,10 @@ class NotificationViewSet(viewsets.ViewSet):
                 message = {
                     "title": title,
                     "body": body,
-                    "notification_type": notification_type,
+                    "notification_type": provider.provider_name,
                     "data": data or {},
-                    "batch_size": 500,  # Expo API batch size
-                    "user_ids": batch_user_ids,  # Specific users for this batch
+                    "batch_size": 500,
+                    "user_ids": batch_user_ids,
                 }
 
                 queue_client.send_message(json.dumps(message))
@@ -179,7 +183,7 @@ class NotificationViewSet(viewsets.ViewSet):
                 {
                     "status": "queued",
                     "message": f"Notifications queued in {messages_queued} batches for parallel processing",
-                    "notification_type": notification_type,
+                    "notification_type": provider.provider_name,
                     "total_users": len(user_ids),
                     "batches": messages_queued,
                     "estimated_processing_time": "30-60 seconds",  # Much faster with parallelization
@@ -190,241 +194,39 @@ class NotificationViewSet(viewsets.ViewSet):
         except Exception as e:
             logger.error(f"Failed to queue notification: {str(e)}", exc_info=True)
             # Fallback to synchronous sending
-            return self._send_synchronously(title, body, data, notification_type)
+            return self._send_synchronously(title, body, data)
 
-    def _send_synchronously(self, title, body, data, notification_type):
+    def _send_synchronously(self, title, body, data):
         """
-        Fallback method for synchronous notification sending.
+        Fallback for synchronous notification sending.
         Used when Azure Queue is not configured or fails.
         """
         logger.warning("Falling back to synchronous notification sending")
 
-        if notification_type == "expo":
-            result = ExpoPushService.send_to_all_users(
-                title=title, body=body, data=data
-            )
+        provider = get_notification_provider()
+        result = provider.send_to_all_users(title=title, body=body, data=data)
 
-            if result["success"]:
-                return Response(
-                    {
-                        "status": "sent_synchronously",
-                        "message": "Notifications sent successfully",
-                        "sent_count": result["sent_count"],
-                        "total_tokens": result["total_tokens"],
-                    },
-                    status=status.HTTP_200_OK,
-                )
-            else:
-                return Response(
-                    {
-                        "status": "failed",
-                        "error": result.get("error", "Unknown error"),
-                        "errors": result.get("errors", []),
-                        "sent_count": result.get("sent_count", 0),
-                        "total_tokens": result.get("total_tokens", 0),
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-        else:  # FCM fallback
+        if result.success:
             return Response(
-                {"error": "FCM bulk sending not yet implemented"},
-                status=status.HTTP_501_NOT_IMPLEMENTED,
+                {
+                    "status": "sent_synchronously",
+                    "message": "Notifications sent successfully",
+                    "sent_count": result.sent_count,
+                    "total_tokens": result.total_tokens,
+                    "provider": result.provider,
+                },
+                status=status.HTTP_200_OK,
             )
-
-    @action(
-        detail=False,
-        methods=["post"],
-        url_path="send-reserved-user",
-        permission_classes=[AllowAny],
-    )
-    def send_reserved_user_notification(self, request):
-        """
-        Send push notifications to users who reserved a specific show.
-        Takes show_id in the request data and uses show's title, description, and image.
-        """
-        serializer = SendReservedUserNotificationSerializer(data=request.data)
-        if serializer.is_valid():
-            show_id = serializer.validated_data["show_id"]
-
-            # Get show data
-            from contents.models import Show
-
-            try:
-                show = Show.objects.get(id=show_id)
-            except Show.DoesNotExist:
-                return Response(
-                    {"error": "Show not found"}, status=status.HTTP_404_NOT_FOUND
-                )
-
-            # Get users who reserved this show
-            from user_progress.models import Reservation
-
-            user_ids = list(
-                Reservation.objects.filter(show_id=show_id)
-                .values_list("user_id", flat=True)
-                .distinct()
+        else:
+            return Response(
+                {
+                    "status": "failed",
+                    "error": result.errors[0] if result.errors else "Unknown error",
+                    "sent_count": result.sent_count,
+                    "total_tokens": result.total_tokens,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
             )
-
-            if not user_ids:
-                return Response(
-                    {"error": "No users have reserved this show"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # Get active FCM tokens for these users
-            from .models import FCMDeviceToken
-
-            tokens = list(
-                FCMDeviceToken.objects.filter(
-                    user_id__in=user_ids,
-                    is_active=True,
-                    user__preference__notifications_enabled=True,
-                ).values_list("token", flat=True)
-            )
-
-            if not tokens:
-                return Response(
-                    {"error": "No active tokens found for reserved users"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            try:
-                # Ensure Firebase is initialized
-                if not is_firebase_initialized():
-                    return Response(
-                        {"error": "Firebase Admin SDK not initialized"},
-                        status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    )
-
-                # Get Firebase app instance
-                firebase_app = get_firebase_app()
-
-                # Create notification with show data
-                notification = messaging.Notification(
-                    title=show.title,
-                    body=show.description or f"Updates available for {show.title}",
-                )
-
-                # Prepare message data
-                message_data = {"show_id": str(show.id)}
-
-                # Create multicast message
-                multicast_message = messaging.MulticastMessage(
-                    notification=notification, data=message_data, tokens=tokens
-                )
-
-                # Add image if available
-                if show.thumbnail:
-                    try:
-                        import logging
-
-                        from django.conf import settings
-
-                        logger = logging.getLogger(__name__)
-
-                        # Get absolute URL for the image
-                        image_url = show.thumbnail
-                        logger.info(f"Original image URL: {image_url}")
-
-                        if not image_url.startswith(("http://", "https://")):
-                            # Convert relative URL to absolute URL
-                            domain = getattr(
-                                settings, "MEDIA_DOMAIN", "http://localhost:8000"
-                            )
-                            image_url = f"{domain.rstrip('/')}{image_url}"
-                            logger.info(f"Converted to absolute URL: {image_url}")
-
-                        # Create new notification with image
-                        notification = messaging.Notification(
-                            title=show.title,
-                            body=show.description
-                            or f"Updates available for {show.title}",
-                            image=image_url,
-                        )
-
-                        # Update multicast message with new notification
-                        multicast_message = messaging.MulticastMessage(
-                            notification=notification, data=message_data, tokens=tokens
-                        )
-
-                        # Add platform-specific configs
-                        multicast_message.android = messaging.AndroidConfig(
-                            notification=messaging.AndroidNotification(
-                                image=image_url, channel_id="default"
-                            )
-                        )
-
-                        multicast_message.apns = messaging.APNSConfig(
-                            payload=messaging.APNSPayload(
-                                aps=messaging.Aps(
-                                    mutable_content=True,
-                                    sound="default",
-                                    badge=0,
-                                    category="SHOW_NOTIFICATION",
-                                    thread_id=f"show_{show.id}",
-                                ),
-                            ),
-                            fcm_options=messaging.APNSFCMOptions(image=image_url),
-                        )
-
-                        logger.info(f"Image added to FCM notification: {image_url}")
-
-                    except Exception as e:
-                        # Log the error for debugging but continue without image
-                        import logging
-
-                        logger = logging.getLogger(__name__)
-                        logger.error(f"Failed to add image to notification: {e}")
-
-                # Send notifications using the Firebase app instance
-                response = messaging.send_each_for_multicast(
-                    multicast_message, app=firebase_app
-                )
-
-                # Handle invalid tokens
-                if response.failure_count > 0:
-                    invalid_tokens = []
-                    for i, resp in enumerate(response.responses):
-                        if not resp.success:
-                            error_code = (
-                                getattr(resp.exception, "code", None)
-                                if resp.exception
-                                else None
-                            )
-                            if error_code in [
-                                "registration-token-not-registered",
-                                "invalid-registration-token",
-                            ]:
-                                invalid_tokens.append(tokens[i])
-
-                    # Deactivate invalid tokens
-                    if invalid_tokens:
-                        from .models import FCMDeviceToken
-
-                        FCMDeviceToken.objects.filter(token__in=invalid_tokens).update(
-                            is_active=False
-                        )
-
-                return Response(
-                    {
-                        "message": "Notifications sent successfully",
-                        "result": {
-                            "success": response.success_count,
-                            "failure": response.failure_count,
-                            "total_sent": len(tokens),
-                        },
-                    },
-                    status=status.HTTP_200_OK,
-                )
-
-            except Exception as e:
-                return Response(
-                    {"error": f"Failed to send notifications: {str(e)}"},
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                )
-
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     @action(
         detail=False,
@@ -434,141 +236,347 @@ class NotificationViewSet(viewsets.ViewSet):
     )
     def send_general_notification(self, request):
         """
-        Broadcast a general (or episode-specific) notification to all active tokens.
-        Enriches payload with deeplink + universal_link when episode_id present.
+        Broadcast a general (or episode-specific) notification to all users via Expo Push API.
+        Supports immediate delivery and scheduled delivery (up to 7 days via Azure Queue
+        visibility timeout).
         """
         serializer = SendGeneralNotificationSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        # Collect active tokens (dedupe + filter out falsey)
-        from .models import FCMDeviceToken
-
-        tokens_qs = (
-            FCMDeviceToken.objects.filter(
-                is_active=True, user__preference__notifications_enabled=True
-            )
-            .values_list("token", flat=True)
-            .distinct()
-        )
-        tokens = [t for t in tokens_qs if t]
-        if not tokens:
-            return Response(
-                {"error": "No active device tokens available"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if not is_firebase_initialized():
-            return Response(
-                {"error": "Firebase Admin SDK not initialized"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
-        firebase_app = get_firebase_app()
-
-        # Build payload + enrich (strings only for FCM data)
-        data_payload = serializer.to_fcm_payload()
-        episode_id = serializer.validated_data.get("episode_id")
-        if episode_id:
-            data_payload.setdefault("deeplink_path", f"video/{episode_id}")
-            data_payload.setdefault("type", "episode_release")
-            from django.conf import settings
-
-            base_url = getattr(
-                settings,
-                "FRONTEND_BASE_URL",
-                "https://kadhaishorts.com",
-            ).rstrip("/")
-            data_payload["universal_link"] = f"{base_url}/video/{episode_id}"
-        else:
-            data_payload.setdefault("type", "general")
-
         title = serializer.validated_data["title"]
         subtitle = serializer.validated_data.get("subtitle") or title
         image_link = serializer.validated_data.get("image_link") or None
+        episode_id = serializer.validated_data.get("episode_id")
+        scheduled_at = serializer.validated_data.get("scheduled_at")
 
-        notification = messaging.Notification(
+        data_payload = {"type": "general", "title": title}
+        if subtitle and subtitle != title:
+            data_payload["subtitle"] = subtitle
+        if image_link:
+            data_payload["image_link"] = image_link
+        if episode_id:
+            data_payload["episode_id"] = str(episode_id)
+            data_payload["deeplink_path"] = f"video/{episode_id}"
+            data_payload["type"] = "episode_release"
+            base_url = getattr(
+                settings, "FRONTEND_BASE_URL", "https://kadhaishorts.com"
+            ).rstrip("/")
+            data_payload["universal_link"] = f"{base_url}/video/{episode_id}"
+
+        created_by = request.user if request.user.is_authenticated else None
+        provider = get_notification_provider()
+
+        if scheduled_at:
+            user_ids = provider.get_notifiable_user_ids()
+            if not user_ids:
+                return Response(
+                    {"error": "No active device tokens available"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            delay_seconds = max(0, int((scheduled_at - timezone.now()).total_seconds()))
+            queued = NotificationQueue.objects.create(
+                notification_type=NotificationQueue.TYPE_BROADCAST,
+                title=title,
+                body=subtitle,
+                image_link=image_link,
+                target_user_count=len(user_ids),
+                scheduled_at=scheduled_at,
+                created_by=created_by,
+            )
+            try:
+                result = queue_notification_batch(
+                    user_ids=user_ids,
+                    title=title,
+                    body=subtitle,
+                    data={**data_payload, "queue_id": queued.id},
+                    notification_type=provider.provider_name,
+                    visibility_timeout_seconds=delay_seconds,
+                )
+            except Exception as e:
+                queued.delete()
+                logger.error(f"Failed to schedule notification: {e}", exc_info=True)
+                return Response(
+                    {"error": "Failed to schedule notification", "detail": str(e)},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+
+            try:
+                queued.queue_handles = result.get("queue_handles", [])
+                queued.save(update_fields=["queue_handles"])
+            except Exception as e:
+                # Messages are already in Azure — delete them to prevent orphan sends
+                _delete_azure_queue_handles(result.get("queue_handles", []))
+                queued.delete()
+                logger.error(f"Failed to persist queue handles: {e}", exc_info=True)
+                return Response(
+                    {"error": "Failed to schedule notification", "detail": str(e)},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+
+            return Response(
+                {
+                    "status": "scheduled",
+                    "scheduled_at": scheduled_at.isoformat(),
+                    "target_users": result.get("target_users", len(user_ids)),
+                    "batches": result.get("batches", 0),
+                    "provider": provider.provider_name,
+                },
+                status=status.HTTP_202_ACCEPTED,
+            )
+
+        # Immediate send via active provider
+        result = provider.send_to_all_users(
+            title=title, body=subtitle, data=data_payload
+        )
+
+        NotificationLog.objects.create(
+            notification_type=NotificationLog.TYPE_BROADCAST,
             title=title,
             body=subtitle,
-            image=image_link if image_link else None,
+            image_link=image_link,
+            target_user_count=result.total_tokens,
+            sent_count=result.sent_count if result.success else None,
+            status=(
+                NotificationLog.STATUS_SENT
+                if result.success
+                else NotificationLog.STATUS_FAILED
+            ),
+            created_by=created_by,
         )
 
-        # Precompute payload (avoid recomputing each batch)
-        payload_str = {k: str(v) for k, v in data_payload.items()}
-
-        BATCH_SIZE = 500
-        total_success = 0
-        total_failure = 0
-        invalid_tokens = set()
-
-        for start in range(0, len(tokens), BATCH_SIZE):
-            batch_tokens = tokens[start : start + BATCH_SIZE]
-
-            batch_message = messaging.MulticastMessage(
-                notification=notification,
-                data=payload_str,
-                tokens=batch_tokens,
-            )
-
-            if image_link:
-                try:
-                    batch_message.android = messaging.AndroidConfig(
-                        notification=messaging.AndroidNotification(
-                            image=image_link, channel_id="default"
-                        )
-                    )
-                    batch_message.apns = messaging.APNSConfig(
-                        payload=messaging.APNSPayload(
-                            aps=messaging.Aps(
-                                mutable_content=True,
-                                sound="default",
-                                badge=0,
-                                category="GENERAL_NOTIFICATION",
-                            ),
-                        ),
-                        fcm_options=messaging.APNSFCMOptions(image=image_link),
-                    )
-                except Exception:
-                    # Non-critical enrichment failure
-                    pass
-
-            response = messaging.send_each_for_multicast(
-                batch_message, app=firebase_app
-            )
-            total_success += response.success_count
-            total_failure += response.failure_count
-
-            if response.failure_count:
-                for i, resp in enumerate(response.responses):
-                    if not resp.success:
-                        code = (
-                            getattr(resp.exception, "code", None)
-                            if resp.exception
-                            else None
-                        )
-                        if code in {
-                            "registration-token-not-registered",
-                            "invalid-registration-token",
-                        }:
-                            invalid_tokens.add(batch_tokens[i])
-
-        if invalid_tokens:
-            FCMDeviceToken.objects.filter(token__in=invalid_tokens).update(
-                is_active=False
-            )
-
-        return Response(
-            {
-                "message": "General notifications sent",
-                "result": {
-                    "success": total_success,
-                    "failure": total_failure,
-                    "total_sent": len(tokens),
-                    "invalid_deactivated": len(invalid_tokens),
-                    "batches": (len(tokens) + BATCH_SIZE - 1) // BATCH_SIZE,
+        if result.success:
+            return Response(
+                {
+                    "message": "General notifications sent",
+                    "sent_count": result.sent_count,
+                    "total_tokens": result.total_tokens,
+                    "provider": result.provider,
                 },
-            },
-            status=status.HTTP_200_OK,
+                status=status.HTTP_200_OK,
+            )
+        else:
+            return Response(
+                {
+                    "error": (
+                        result.errors[0]
+                        if result.errors
+                        else "Failed to send notifications"
+                    )
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="send-conditional",
+        permission_classes=[AllowAny],
+    )
+    def send_conditional_notification(self, request):
+        """
+        Send or schedule a notification to users matching a condition.
+
+        condition_type choices:
+          - watched_show    : users who watched ≥1 episode of show_id
+          - completed_show  : users who completed all active episodes of show_id
+          - following_show  : users who bookmarked show_id
+          - user_list       : explicit list of user_ids
+        """
+        serializer = ConditionalNotificationSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        condition_type = serializer.validated_data["condition_type"]
+        show_id = serializer.validated_data.get("show_id")
+        explicit_user_ids = serializer.validated_data.get("user_ids", [])
+        title = serializer.validated_data["title"]
+        subtitle = serializer.validated_data.get("subtitle") or title
+        image_link = serializer.validated_data.get("image_link") or None
+        scheduled_at = serializer.validated_data.get("scheduled_at")
+
+        # ── Resolve audience ──────────────────────────────────────────────────
+        if condition_type == "watched_show":
+            audience_ids = list(
+                VideoWatchHistory.objects.filter(episode__show_id=show_id)
+                .values_list("user_id", flat=True)
+                .distinct()
+            )
+
+        elif condition_type == "completed_show":
+            from django.db.models import Count
+
+            from contents.models import Episode as EpisodeModel
+
+            total_active = EpisodeModel.objects.filter(
+                show_id=show_id, is_active=True
+            ).count()
+            if total_active == 0:
+                return Response(
+                    {"error": "Show has no active episodes"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            audience_ids = list(
+                EpisodeResumeState.objects.filter(
+                    episode__show_id=show_id,
+                    episode__is_active=True,
+                    is_completed=True,
+                )
+                .values("user_id")
+                .annotate(completed_count=Count("id"))
+                .filter(completed_count=total_active)
+                .values_list("user_id", flat=True)
+            )
+
+        elif condition_type == "following_show":
+            audience_ids = list(
+                SavedShow.objects.filter(show_id=show_id)
+                .values_list("user_id", flat=True)
+                .distinct()
+            )
+
+        else:  # user_list
+            audience_ids = explicit_user_ids
+
+        if not audience_ids:
+            return Response(
+                {"error": "No users found matching the condition"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # ── Filter to users with active tokens + notifications enabled ────────
+        provider = get_notification_provider()
+        notifiable_ids = provider.get_notifiable_user_ids(user_ids=audience_ids)
+
+        if not notifiable_ids:
+            return Response(
+                {"error": "None of the matched users have notifications enabled"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # ── Build data payload ────────────────────────────────────────────────
+        data_payload = {"type": "general", "title": title}
+        if subtitle and subtitle != title:
+            data_payload["subtitle"] = subtitle
+        if image_link:
+            data_payload["image_link"] = image_link
+
+        created_by = request.user if request.user.is_authenticated else None
+
+        # Snapshot show title for the log
+        show_title = None
+        if show_id:
+            from contents.models import Show as ShowModel
+
+            show_title = (
+                ShowModel.objects.filter(id=show_id)
+                .values_list("title", flat=True)
+                .first()
+            )
+
+        # ── Send / Schedule ───────────────────────────────────────────────────
+        if scheduled_at:
+            delay_seconds = max(0, int((scheduled_at - timezone.now()).total_seconds()))
+            queued = NotificationQueue.objects.create(
+                notification_type=NotificationQueue.TYPE_CONDITIONAL,
+                condition_type=condition_type,
+                title=title,
+                body=subtitle,
+                image_link=image_link,
+                show_id=show_id,
+                show_title=show_title,
+                target_user_count=len(notifiable_ids),
+                scheduled_at=scheduled_at,
+                created_by=created_by,
+            )
+            try:
+                result = queue_notification_batch(
+                    user_ids=notifiable_ids,
+                    title=title,
+                    body=subtitle,
+                    data={**data_payload, "queue_id": queued.id},
+                    notification_type=provider.provider_name,
+                    visibility_timeout_seconds=delay_seconds,
+                )
+            except Exception as e:
+                queued.delete()
+                logger.error(
+                    f"Failed to schedule conditional notification: {e}", exc_info=True
+                )
+                return Response(
+                    {"error": "Failed to schedule notification", "detail": str(e)},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+
+            try:
+                queued.queue_handles = result.get("queue_handles", [])
+                queued.save(update_fields=["queue_handles"])
+            except Exception as e:
+                # Messages are already in Azure — delete them to prevent orphan sends
+                _delete_azure_queue_handles(result.get("queue_handles", []))
+                queued.delete()
+                logger.error(f"Failed to persist queue handles: {e}", exc_info=True)
+                return Response(
+                    {"error": "Failed to schedule notification", "detail": str(e)},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+
+            return Response(
+                {
+                    "status": "scheduled",
+                    "scheduled_at": scheduled_at.isoformat(),
+                    "target_users": result.get("target_users", len(notifiable_ids)),
+                    "batches": result.get("batches", 0),
+                    "provider": provider.provider_name,
+                },
+                status=status.HTTP_202_ACCEPTED,
+            )
+
+        # Immediate send via active provider
+        result = provider.send_to_users(
+            user_ids=notifiable_ids, title=title, body=subtitle, data=data_payload
         )
+
+        NotificationLog.objects.create(
+            notification_type=NotificationLog.TYPE_CONDITIONAL,
+            condition_type=condition_type,
+            title=title,
+            body=subtitle,
+            image_link=image_link,
+            show_id=show_id,
+            show_title=show_title,
+            target_user_count=len(notifiable_ids),
+            sent_count=result.sent_count if result.success else None,
+            status=(
+                NotificationLog.STATUS_SENT
+                if result.success
+                else NotificationLog.STATUS_FAILED
+            ),
+            created_by=created_by,
+        )
+
+        if result.success:
+            return Response(
+                {
+                    "message": "Conditional notification sent",
+                    "sent_count": result.sent_count,
+                    "total_tokens": result.total_tokens,
+                    "target_users": len(notifiable_ids),
+                    "provider": result.provider,
+                },
+                status=status.HTTP_200_OK,
+            )
+        else:
+            return Response(
+                {
+                    "error": (
+                        result.errors[0]
+                        if result.errors
+                        else "Failed to send notifications"
+                    )
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
     @action(detail=False, methods=["get", "patch"], url_path="preferences")
     def notification_preferences(self, request):
@@ -576,8 +584,6 @@ class NotificationViewSet(viewsets.ViewSet):
         Get or update user's notification preferences.
         Automatically handles token activation/deactivation based on preference.
         """
-        from .models import ExpoDeviceToken, FCMDeviceToken
-
         user = request.user
 
         if request.method == "GET":
@@ -597,35 +603,27 @@ class NotificationViewSet(viewsets.ViewSet):
             pref.notifications_enabled = notifications_enabled
             pref.save(update_fields=["notifications_enabled"])
 
-            # Automatically activate/deactivate tokens based on preference
+            # Activate/deactivate tokens for all providers
+            expo_updated = ExpoDeviceToken.objects.filter(user=user).update(
+                is_active=notifications_enabled
+            )
+            fcm_updated = FCMDeviceToken.objects.filter(user=user).update(
+                is_active=notifications_enabled
+            )
+            tokens_updated = expo_updated + fcm_updated
+
             if notifications_enabled:
-                # Reactivate all tokens
-                fcm_count = FCMDeviceToken.objects.filter(user=user).update(
-                    is_active=True
-                )
-                expo_count = ExpoDeviceToken.objects.filter(user=user).update(
-                    is_active=True
-                )
-                total_updated = fcm_count + expo_count
-                message = f"Notifications enabled and {total_updated} tokens activated"
+                message = f"Notifications enabled and {tokens_updated} tokens activated"
             else:
-                # Deactivate all tokens
-                fcm_count = FCMDeviceToken.objects.filter(user=user).update(
-                    is_active=False
-                )
-                expo_count = ExpoDeviceToken.objects.filter(user=user).update(
-                    is_active=False
-                )
-                total_updated = fcm_count + expo_count
                 message = (
-                    f"Notifications disabled and {total_updated} tokens deactivated"
+                    f"Notifications disabled and {tokens_updated} tokens deactivated"
                 )
 
             return Response(
                 {
                     "message": message,
                     "notifications_enabled": pref.notifications_enabled,
-                    "tokens_updated": total_updated,
+                    "tokens_updated": tokens_updated,
                 }
             )
 
@@ -782,121 +780,65 @@ def send_bulk_notifications_background(request):
             f"(type: {notification_type}, batch_size: {batch_size})"
         )
 
-        if notification_type == "expo":
-            # Use Expo service for sending
-            result = ExpoPushService.send_to_all_users(
-                title=title, body=body, data=data
+        # Pick provider based on the notification_type embedded in the queue message
+        from .providers import PROVIDER_FCM
+        from .providers.expo import ExpoNotificationProvider
+        from .providers.fcm import FCMNotificationProvider
+
+        provider = (
+            FCMNotificationProvider()
+            if notification_type == PROVIDER_FCM
+            else ExpoNotificationProvider()
+        )
+
+        if user_ids:
+            result = provider.send_to_users(
+                user_ids=user_ids, title=title, body=body, data=data
             )
-
-            return Response(
-                {
-                    "status": "success" if result["success"] else "partial",
-                    "total_success": result.get("sent_count", 0),
-                    "total_failure": result.get("total_tokens", 0)
-                    - result.get("sent_count", 0),
-                    "total_sent": result.get("total_tokens", 0),
-                    "notification_type": "expo",
-                },
-                status=status.HTTP_200_OK,
-            )
-
-        elif notification_type == "fcm":
-            # Get active FCM tokens
-            if user_ids:
-                tokens_qs = FCMDeviceToken.objects.filter(
-                    user_id__in=user_ids, is_active=True
-                ).values_list("token", flat=True)
-            else:
-                tokens_qs = FCMDeviceToken.objects.filter(is_active=True).values_list(
-                    "token", flat=True
-                )
-
-            tokens = [t for t in tokens_qs if t]
-
-            if not tokens:
-                return Response(
-                    {"error": "No active FCM tokens found"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # Check Firebase initialization
-            if not is_firebase_initialized():
-                return Response(
-                    {"error": "Firebase Admin SDK not initialized"},
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                )
-
-            firebase_app = get_firebase_app()
-
-            # Create notification
-            notification = messaging.Notification(title=title, body=body)
-            data_payload = {k: str(v) for k, v in data.items()} if data else {}
-
-            # Process in batches
-            total_success = 0
-            total_failure = 0
-            invalid_tokens = set()
-            batches_processed = 0
-
-            for start in range(0, len(tokens), batch_size):
-                batch_tokens = tokens[start : start + batch_size]
-
-                batch_message = messaging.MulticastMessage(
-                    notification=notification, data=data_payload, tokens=batch_tokens
-                )
-
-                response = messaging.send_each_for_multicast(
-                    batch_message, app=firebase_app
-                )
-                total_success += response.success_count
-                total_failure += response.failure_count
-                batches_processed += 1
-
-                # Track invalid tokens
-                if response.failure_count:
-                    for i, resp in enumerate(response.responses):
-                        if not resp.success:
-                            code = (
-                                getattr(resp.exception, "code", None)
-                                if resp.exception
-                                else None
-                            )
-                            if code in {
-                                "registration-token-not-registered",
-                                "invalid-registration-token",
-                            }:
-                                invalid_tokens.add(batch_tokens[i])
-
-                logger.info(
-                    f"Batch {batches_processed} completed: "
-                    f"Success: {response.success_count}, Failure: {response.failure_count}"
-                )
-
-            # Deactivate invalid tokens
-            if invalid_tokens:
-                FCMDeviceToken.objects.filter(token__in=invalid_tokens).update(
-                    is_active=False
-                )
-                logger.info(f"Deactivated {len(invalid_tokens)} invalid FCM tokens")
-
-            return Response(
-                {
-                    "status": "success",
-                    "total_success": total_success,
-                    "total_failure": total_failure,
-                    "total_sent": len(tokens),
-                    "batches_processed": batches_processed,
-                    "invalid_deactivated": len(invalid_tokens),
-                    "notification_type": "fcm",
-                },
-                status=status.HTTP_200_OK,
-            )
-
         else:
-            return Response(
-                {"error": f"Unsupported notification type: {notification_type}"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            result = provider.send_to_all_users(title=title, body=body, data=data)
+
+        # Move from NotificationQueue → NotificationLog now that delivery is done
+        queue_id = data.get("queue_id") if isinstance(data, dict) else None
+        if queue_id:
+            try:
+                queued = NotificationQueue.objects.get(id=queue_id)
+                NotificationLog.objects.create(
+                    notification_type=queued.notification_type,
+                    condition_type=queued.condition_type,
+                    title=queued.title,
+                    body=queued.body,
+                    image_link=queued.image_link,
+                    show_id=queued.show_id,
+                    show_title=queued.show_title,
+                    target_user_count=queued.target_user_count,
+                    sent_count=result.sent_count,
+                    status=(
+                        NotificationLog.STATUS_SENT
+                        if result.success
+                        else NotificationLog.STATUS_FAILED
+                    ),
+                    scheduled_at=queued.scheduled_at,
+                    created_by=queued.created_by,
+                )
+                queued.delete()
+            except NotificationQueue.DoesNotExist:
+                logger.warning(
+                    f"NotificationQueue {queue_id} not found — may have been cancelled"
+                )
+            except Exception as log_err:
+                logger.warning(f"Failed to move queue {queue_id} to log: {log_err}")
+
+        return Response(
+            {
+                "status": "success" if result.success else "partial",
+                "total_success": result.sent_count,
+                "total_failure": result.total_tokens - result.sent_count,
+                "total_sent": result.total_tokens,
+                "notification_type": result.provider,
+            },
+            status=status.HTTP_200_OK,
+        )
 
     except Exception as e:
         logger.error(f"Error in background bulk send: {str(e)}", exc_info=True)

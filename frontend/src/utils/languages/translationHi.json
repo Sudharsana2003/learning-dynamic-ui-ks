@@ -104,7 +104,9 @@
     "get_package": "{{name}} पाएं",
     "try_premium_hint": "केवल {{currency}}{{price}} में प्रीमियम कंटेंट आज़माएं!",
     "active_plan": "सक्रिय: {{name}}",
-    "days_remaining": "{{count}} दिन शेष"
+    "days_remaining": "{{count}} दिन शेष",
+    "unlock_rest": "बाकी एपिसोड अनलॉक करें",
+    "bonus_coins_label": "बोनस कॉइन"
   },
   "episodes_modal": {
     "accessibility_label": "एपिसोड मॉडल",
@@ -673,6 +675,10 @@
     "episode_counter": "एप.",
     "loading": "एपिसोड लोड हो रहा है..."
   },
+  "video_network_banner": {
+    "no_internet": "इंटरनेट कनेक्शन नहीं है",
+    "slow_internet": "धीमा कनेक्शन — वीडियो बफ़र हो सकता है"
+  },
   "show_rating_modal": {
     "title": "क्या आप अब तक नाटक पसंद कर रहे हैं?",
     "subtitle": "रेटिंग दें और हमें बताएं आप क्या सोचते हैं!",
@@ -848,7 +854,7 @@
     "title_line1": "अपना अल्टीमेट",
     "title_line2": "वीकेंड बिंज अनलॉक करें!",
     "subtitle_prefix": "शामिल है ",
-    "subtitle_bonus": "500 बोनस कॉइन",
+    "subtitle_bonus": "{{bonusCoins}} बोनस कॉइन",
     "subtitle_suffix": ", अपनी पसंदीदा सीरीज़ पर खर्च करने के लिए।",
     "offer_expires": "ऑफर समाप्त होता है",
     "hrs": "घंटे",
@@ -858,15 +864,40 @@
     "card_desc": "इस वीकेंड स्वतंत्र रूप से देखें — आपके कॉइन अछूते रहेंगे",
     "validity_label": "वैध",
     "validity_days": "शुक्रवार - रविवार",
-    "discount": "60% छूट",
+    "discount": "{{discount}}% छूट",
     "feature_series": "असीमित सीरीज़ एक्सेस",
     "feature_coins_prefix": "शामिल है ",
-    "feature_coins_bonus": "50 बोनस",
+    "feature_coins_bonus": "बोनस",
     "feature_coins_suffix": " कॉइन",
     "feature_adfree": "विज्ञापन-मुक्त अनुभव",
     "popular_dramas": "लोकप्रिय नाटक",
     "popular_suffix": " इस वीकेंड देखने के लिए",
     "cta": "वीकेंड पास सक्रिय करें",
-    "disclaimer": "रविवार के बाद स्वतः रद्द। कोई प्रतिबद्धता नहीं"
+    "subtitle_with_bonus": "असीमित एक्सेस के साथ {{bonusCoins}} बोनस कॉइन पाएं",
+    "subtitle_no_bonus": "पूरे वीकेंड असीमित एक्सेस",
+    "cta_with_price": "{{price}} में सक्रिय करें",
+    "already_active": "पहले से सक्रिय",
+    "active_desc": "{{endDay}} तक असीमित एक्सेस",
+    "purchase_error": "खरीदारी विफल",
+    "success_message": "वीकेंड पास सक्रिय हो गया!",
+    "disclaimer": "{{endDay}} के बाद स्वतः रद्द। कोई प्रतिबद्धता नहीं",
+    "day_0": "सोमवार",
+    "day_1": "मंगलवार",
+    "day_2": "बुधवार",
+    "day_3": "गुरुवार",
+    "day_4": "शुक्रवार",
+    "day_5": "शनिवार",
+    "day_6": "रविवार"
+  },
+  "membership_success_modal": {
+    "heading": "खरीद सफल!",
+    "sub_heading": "आपकी सदस्यता अब सक्रिय है",
+    "start_watching": "देखना शुरू करें"
+  },
+  "buycoins_membership": {
+    "binge_deal_title": "वीकेंड बिंज डील!",
+    "off": "छूट",
+    "see_details": "विवरण देखें",
+    "from": "से"
   }
 }

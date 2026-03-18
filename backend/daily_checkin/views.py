@@ -15,7 +15,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from core.posthog_client import capture_event
+from notification.permissions import IsAzureFunctionRequest
 
+from .notification_service import CheckInReminderService
 from .services import DailyCheckInService
 
 logger = logging.getLogger(__name__)
@@ -203,5 +205,27 @@ def get_reward_config(request):
                 "message": "Failed to retrieve reward configuration",
                 "error": "SERVER_ERROR",
             },
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+
+
+@api_view(["POST"])
+@permission_classes([IsAzureFunctionRequest])
+def send_checkin_reminders(request):
+    """
+    Trigger daily check-in reminder notifications.
+
+    Called by Azure Timer Function at 6:00 PM IST (12:30 PM UTC).
+    Authentication: X-Azure-Function-Key header.
+
+    Endpoint: POST /daily-checkin/send-reminders/
+    """
+    try:
+        result = CheckInReminderService.send_checkin_reminders()
+        return Response(result, status=status.HTTP_200_OK)
+    except Exception as e:
+        logger.error(f"Error sending check-in reminders: {e}", exc_info=True)
+        return Response(
+            {"status": "error", "error": str(e)},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )

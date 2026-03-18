@@ -247,6 +247,48 @@ class DailyCheckInService:
         }
 
     @staticmethod
+    def get_unclaimed_users_today(max_inactive_days: int = 7) -> list:
+        """
+        Find users who have NOT checked in today but have checked in
+        within the last `max_inactive_days` days (to avoid spamming long-gone users).
+
+        Returns:
+            List of dicts with user_id, current_streak, next_day_number, next_reward
+        """
+        today = timezone.now().date()
+        cutoff_date = today - timezone.timedelta(days=max_inactive_days)
+
+        unclaimed_streaks = (
+            CheckInStreak.objects.filter(
+                last_checkin_date__isnull=False,
+                last_checkin_date__gte=cutoff_date,
+            )
+            .exclude(last_checkin_date=today)
+            .select_related("user")
+        )
+
+        reward_config = DailyCheckInService.get_reward_config()
+        results = []
+
+        for streak in unclaimed_streaks:
+            if streak.should_reset_streak():
+                next_day, current_streak = 1, 0
+            else:
+                next_day = ((streak.current_streak) % 7) + 1
+                current_streak = streak.current_streak
+
+            results.append(
+                {
+                    "user_id": streak.user_id,
+                    "current_streak": current_streak,
+                    "next_day_number": next_day,
+                    "next_reward": reward_config.get(next_day, 10),
+                }
+            )
+
+        return results
+
+    @staticmethod
     def initialize_default_rewards():
         """
         Initialize default reward configuration.

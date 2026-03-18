@@ -221,7 +221,7 @@ class NotificationServiceTest(TestCase):
         self.assertEqual(call_kwargs["data"]["episode_id"], str(self.episode_1.id))
 
     @patch("notification.services.queue_notification_batch")
-    @patch("notification.services.ExpoPushService.send_to_users")
+    @patch("notification.expo_service.ExpoPushService.send_to_users")
     def test_notify_reserved_show_released_fallback_sync(
         self, mock_send, mock_queue_batch
     ):

@@ -469,12 +469,6 @@ POSTHOG_API_KEY = os.environ.get("POSTHOG_API_KEY", "")
 POSTHOG_HOST = os.environ.get("POSTHOG_HOST", "https://us.i.posthog.com")
 
 MSG_CENTRAL_AUTH_TOKEN = os.environ.get("MSG_CENTRAL_AUTH_TOKEN", "")
-MSG_CENTRAL_CUSTOMER_ID = os.environ.get(
-    "CUSTOMCONNSTR_MSG_CENTRAL_CUSTOMER_ID"
-) or os.environ.get("MSG_CENTRAL_CUSTOMER_ID", "")
-MSG_CENTRAL_PASSWORD = os.environ.get(
-    "CUSTOMCONNSTR_MSG_CENTRAL_PASSWORD"
-) or os.environ.get("MSG_CENTRAL_PASSWORD", "")
 
 # Google Service Account Configuration
 GOOGLE_SERVICE_ACCOUNT_CREDENTIALS_JSON = os.environ.get(
@@ -525,6 +519,7 @@ IOS_TEAM_ID = os.getenv("IOS_TEAM_ID", "")
 IOS_APP_ID = os.getenv("IOS_APP_ID", "")
 APPLE_BUNDLE_ID = os.getenv("APPLE_BUNDLE_ID", "")
 APPLE_SERVICE_ID = os.getenv("APPLE_SERVICE_ID", "")
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 # App Integrity is enabled only when GOOGLE_CLOUD_PROJECT_NUMBER is configured
 APP_INTEGRITY_ENABLED = bool(GOOGLE_CLOUD_PROJECT_NUMBER)
 

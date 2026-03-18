@@ -331,6 +331,25 @@ class EpisodeUnlockService:
                 "coin_system_enabled": coin_system_enabled,
             }
 
+        # Check if user has active weekend pass (feature-flag gated)
+        if is_feature_enabled("enable_weekend_pass"):
+            from payment_integration.services import WeekendPassService
+
+            active_weekend_pass = WeekendPassService().get_active_weekend_pass(user)
+            if active_weekend_pass:
+                return {
+                    "has_access": True,
+                    "access_reason": "Weekend pass active",
+                    "coin_cost": episode.coin_cost or 0,
+                    "user_balance": 0,
+                    "can_afford": True,
+                    "already_unlocked": False,
+                    "has_subscription": False,
+                    "has_weekend_pass": True,
+                    "weekend_pass_expires_at": active_weekend_pass.expires_at.isoformat(),
+                    "coin_system_enabled": coin_system_enabled,
+                }
+
         # Check if already unlocked with valid unlock
         existing_unlock = UserEpisodeUnlock.objects.filter(
             user=user, episode=episode

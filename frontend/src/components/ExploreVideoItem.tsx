@@ -21,6 +21,7 @@ import { useCacheScope } from '../hooks/useCacheScope';
 import { myListCacheService } from '../services/cache/MyListCacheService';
 import { useShowActions } from '../contexts/ShowActionsContext';
 
+import VideoNetworkBanner from './video/VideoNetworkBanner';
 import ShareIcon from '@assets/exploreScreen/ShareIcon.svg';
 import LikeIcon from '@assets/exploreScreen/LikeIcon.svg';
 import FilledLikeIcon from '@assets/exploreScreen/FilledLikeIcon.svg';
@@ -475,6 +476,15 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
           </View>
         )}
       </View>
+
+      {/* Non-intrusive network status banner */}
+      <VideoNetworkBanner
+        playerStatus={status}
+        isPlaying={hasStartedPlaying && !isPaused}
+        videoStarted={hasStartedPlaying}
+        isActive={isActive && isFocused}
+        skipSafeAreaTop
+      />
 
       {/* Gradient Overlay */}
       <LinearGradient
