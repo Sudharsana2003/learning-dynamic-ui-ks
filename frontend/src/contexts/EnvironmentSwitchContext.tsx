@@ -28,9 +28,7 @@ export const EnvironmentSwitchProvider = ({ children }: { children: ReactNode })
           updateApiClientBaseUrl(getApiBaseUrlForEnv(saved));
         } else {
           await AsyncStorage.setItem(ENV_STORAGE_KEY, DEFAULT_ENV);
-          if (DEFAULT_ENV !== 'local') {
-            updateApiClientBaseUrl(getApiBaseUrlForEnv(DEFAULT_ENV));
-          }
+          updateApiClientBaseUrl(getApiBaseUrlForEnv(DEFAULT_ENV));
         }
       } catch (e) {
         console.error('[EnvSwitch] Failed to load environment', e);
