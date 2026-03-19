@@ -53,7 +53,7 @@ export default function BottomTabNavigator() {
           backgroundColor: colors.background.primary,
           borderBlockStartColor: colors.background.primary,
         },
-        tabBarIcon: ({ focused }) => {
+        tabBarIcon: ({ focused, color }) => {
           let Icon;
           if (route.name === 'Home') {
             Icon = focused ? HomeFilled : HomeOutlined;
@@ -67,7 +67,7 @@ export default function BottomTabNavigator() {
 
           return (
             <View style={{ width: iconSize, height: iconSize }}>
-              {Icon ? <Icon width={iconSize} height={iconSize} /> : null}
+              {Icon ? <Icon width={iconSize} height={iconSize} color={color} /> : null}
             </View>
           );
         },

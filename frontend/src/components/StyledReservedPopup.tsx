@@ -77,7 +77,11 @@ const StyledReservedPopup: React.FC<StyledReservedPopupProps> = ({
             activeOpacity={0.8}
           >
             <LinearGradient
-              colors={['#CF2E4E', '#FF6B35']}
+              colors={[
+                colors.brand.gradientStart,
+                colors.brand.gradientMid,
+                colors.brand.gradientEnd,
+              ]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.logoutButton}

@@ -7,10 +7,11 @@ import {
   Keyboard,
   TouchableWithoutFeedback,
   Modal,
+  Image,
 } from 'react-native';
 import StyledSolidButton from '../components/StyledSolidButton';
 import { useNavigation } from '@react-navigation/native';
-import KSLogo from '@assets/KS Logo.svg';
+import { KS_HORIZONTAL_LOGO } from '@/constants/logos';
 import { typography } from 'theme/typography';
 import { checkUserExists, sendOtp } from '../api/auth';
 import { phoneNumberSchema } from '../schemas/validationSchemas';
@@ -194,7 +195,10 @@ const PhoneNumberVerifyScreen: React.FC = () => {
       <View style={{ justifyContent: 'space-between' }}>
         <View>
           <View style={{ marginBottom: 8, alignItems: 'center' }}>
-            <KSLogo width={750} height={150} color={isDark ? '#FFFFFF' : '#000000'} />
+            <Image
+              source={KS_HORIZONTAL_LOGO}
+              style={{ width: 200, height: 60, resizeMode: 'contain' }}
+            />
           </View>
 
           <View

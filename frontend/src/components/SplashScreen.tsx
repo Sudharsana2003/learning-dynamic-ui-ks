@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { View, Image, StyleSheet } from 'react-native';
 import { useTheme } from '@/contexts/ThemeContext';
+import { KS_LOGO } from '@/constants/logos';
 
 type Props = {
   onAnimationFinish: () => void;
@@ -20,15 +21,7 @@ const SplashScreen = ({ onAnimationFinish }: Props) => {
   return (
     <View style={styles.container}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background.primary }]} />
-      <Image
-        source={
-          isDark
-            ? require('../assets/splash/ks_splash_dark.png')
-            : require('../assets/splash/ks_splash_light.png')
-        }
-        style={styles.logo}
-        resizeMode="contain"
-      />
+      <Image source={KS_LOGO} style={styles.logo} resizeMode="contain" />
     </View>
   );
 };

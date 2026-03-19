@@ -11,13 +11,15 @@ import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import { AuthContext } from '@/contexts/AuthContext';
 import { getNavigationRef } from '@/utils/sessionUtils';
 
-import LogoSvg from '@assets/login/Logo.svg';
 import VerifiedLogo from '@assets/loginVerification/Verified-shield-icon.svg';
+import { KS_HORIZONTAL_LOGO } from '@/constants/logos';
+import { useTheme } from '@/contexts/ThemeContext';
 
 const COVER_IMAGE = require('@assets/login/CoverImage.png');
 
 const VerificationPage: React.FC = () => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { setSelectedLanguage } = useUserPreferences();
@@ -78,7 +80,10 @@ const VerificationPage: React.FC = () => {
         <View style={[styles.content, { paddingBottom: insets.bottom + scaleSize(48) }]}>
           {/* Logo */}
           <View style={styles.logoContainer}>
-            <LogoSvg width={scaleSize(280)} height={scaleSize(110)} />
+            <Image
+              source={KS_HORIZONTAL_LOGO}
+              style={{ width: scaleSize(280), height: scaleSize(110), resizeMode: 'contain' }}
+            />
           </View>
 
           {/* Shield icon */}
@@ -99,7 +104,11 @@ const VerificationPage: React.FC = () => {
             style={styles.buttonWrapper}
           >
             <LinearGradient
-              colors={['#CF2E4E', '#E8823A']}
+              colors={[
+                colors.brand.gradientStart,
+                colors.brand.gradientMid,
+                colors.brand.gradientEnd,
+              ]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.button}

@@ -97,6 +97,16 @@ def sample_coin_package():
 
 
 @pytest.fixture(autouse=True, scope="function")
+def clear_cache():
+    """Clear Django cache between tests to prevent stale cached responses."""
+    from django.core.cache import cache
+
+    cache.clear()
+    yield
+    cache.clear()
+
+
+@pytest.fixture(autouse=True, scope="function")
 def enable_coin_system(db):
     """
     Enable coin system feature flag for all tests by default.

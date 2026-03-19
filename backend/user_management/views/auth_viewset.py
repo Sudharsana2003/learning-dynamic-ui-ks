@@ -118,6 +118,12 @@ def apple_auth_view(request):
     # Apple only sends email on first sign-in; prefer token value
     resolved_email = email or apple_payload.get("email") or ""
 
+    # real_user_status: 0=unsupported, 1=unknown, 2=likely real person
+    raw_real_user_status = apple_payload.get("real_user_status")
+    real_user_status_str = (
+        str(raw_real_user_status) if raw_real_user_status is not None else ""
+    )
+
     with transaction.atomic():
         try:
             apple_profile = AppleAuthProfile.objects.select_related("user").get(
@@ -125,9 +131,15 @@ def apple_auth_view(request):
             )
             user = apple_profile.user
             is_new_user = False
+            update_fields = ["updated_at"]
             if full_name and not apple_profile.full_name:
                 apple_profile.full_name = full_name
-                apple_profile.save(update_fields=["full_name", "updated_at"])
+                update_fields.append("full_name")
+            if real_user_status_str and not apple_profile.real_user_status:
+                apple_profile.real_user_status = real_user_status_str
+                update_fields.append("real_user_status")
+            if len(update_fields) > 1:
+                apple_profile.save(update_fields=update_fields)
             if full_name and not user.full_name:
                 user.full_name = full_name
                 user.save(update_fields=["full_name"])
@@ -150,6 +162,7 @@ def apple_auth_view(request):
                 apple_id=apple_user_id,
                 email=resolved_email,
                 full_name=full_name or "",
+                real_user_status=real_user_status_str,
             )
             is_new_user = True
 
@@ -188,6 +201,9 @@ def apple_auth_view(request):
         {
             "user": user.id,
             "verified": True,
+            "is_new_user": is_new_user,
+            "full_name": user.full_name or "",
+            "email": resolved_email,
             "message": "Apple authentication successful.",
             "access": tokens["access"],
             "refresh": tokens["refresh"],
@@ -349,6 +365,7 @@ def google_auth_view(request):
         {
             "user": user.id,
             "verified": True,
+            "is_new_user": is_new_user,
             "message": "Google authentication successful.",
             "access": tokens["access"],
             "refresh": tokens["refresh"],
@@ -1419,3 +1436,257 @@ def token_refresh_view(request):
     except Exception as e:
         logger.error(f"Token refresh error: {str(e)}")
         return JsonResponse({"error": "Token refresh failed."}, status=400)
+
+
+# =========================================================================
+# Email Authentication (ZeptoMail OTP)
+# =========================================================================
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@parser_classes([JSONParser])
+def check_email_exists_view(request):
+    """Check if a user with the given email exists (email login_by only)."""
+    email = request.data.get("email")
+    if not email:
+        return JsonResponse({"error": "Email is required"}, status=400)
+
+    email = email.lower().strip()
+    try:
+        user = User.objects.get(email=email, login_by="email")
+        if not user.is_active:
+            return JsonResponse(
+                {
+                    "exists": True,
+                    "is_active": False,
+                    "error": "This account has been deactivated.",
+                    "code": "account_deactivated",
+                },
+                status=403,
+            )
+        return JsonResponse({"exists": True, "is_active": True})
+    except User.DoesNotExist:
+        return JsonResponse({"exists": False})
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@parser_classes([JSONParser])
+def send_email_otp_view(request):
+    """Send OTP to email via ZeptoMail. Creates user if new (requires name + DOB)."""
+    import re
+
+    from wrappers.email_otp import generate_and_send_email_otp
+
+    email = request.data.get("email")
+    full_name = request.data.get("full_name")
+    date_of_birth = request.data.get("date_of_birth")
+
+    if not email:
+        return JsonResponse({"error": "Email is required."}, status=400)
+
+    email = email.lower().strip()
+
+    # Validate email format
+    if not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", email):
+        return JsonResponse(
+            {"error": "Please enter a valid email address."}, status=400
+        )
+
+    # Check if user exists with email login
+    user_exists = User.objects.filter(email=email, login_by="email").exists()
+
+    # New user: validate name and DOB, then create
+    if not user_exists:
+        if not full_name or not date_of_birth:
+            return JsonResponse(
+                {"error": "Full name and date of birth are required for new users."},
+                status=400,
+            )
+
+        full_name = full_name.strip()
+        if len(full_name) < 2:
+            return JsonResponse(
+                {"error": "Please enter your full name (at least 2 characters)."},
+                status=400,
+            )
+
+        from datetime import date, datetime
+
+        try:
+            dob = datetime.strptime(date_of_birth, "%d/%m/%Y").date()
+        except ValueError:
+            return JsonResponse(
+                {"error": "Invalid date format. Please use DD/MM/YYYY."}, status=400
+            )
+
+        if dob > date.today():
+            return JsonResponse(
+                {"error": "Date of birth cannot be in the future."}, status=400
+            )
+
+        age = (date.today() - dob).days // 365
+        if age < 13:
+            return JsonResponse(
+                {"error": "You must be at least 13 years old to create an account."},
+                status=400,
+            )
+
+        try:
+            User.objects.create(
+                email=email,
+                username=email,
+                full_name=full_name,
+                date_of_birth=dob,
+                login_by="email",
+            )
+            logger.info(f"New email user created: {email}")
+        except Exception:
+            # Race condition: user was created between exists() check and create()
+            if not User.objects.filter(email=email, login_by="email").exists():
+                logger.error(f"Failed to create email user: {email}")
+                return JsonResponse(
+                    {
+                        "error": "Unable to create account. Please try again.",
+                    },
+                    status=500,
+                )
+
+    # Generate and send OTP
+    verification_id, error = generate_and_send_email_otp(email)
+    if error:
+        return JsonResponse(
+            {"error": "We couldn't send the verification email. Please try again."},
+            status=500,
+        )
+
+    return JsonResponse(
+        {
+            "status": "success",
+            "data": {
+                "verificationId": verification_id,
+            },
+        }
+    )
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@parser_classes([JSONParser])
+def verify_email_otp_view(request):
+    """Verify email OTP and return JWT tokens."""
+    from wrappers.email_otp import validate_email_otp
+
+    verification_id = request.data.get("verificationId")
+    otp_code = request.data.get("otp_code")
+    email = request.data.get("email")
+    device_info = request.data.get("device_info")
+    referral_code = request.data.get("referral_code")
+
+    if not verification_id or not otp_code or not email:
+        return JsonResponse(
+            {"error": "Please enter the verification code sent to your email."},
+            status=400,
+        )
+
+    email = email.lower().strip()
+
+    # Validate OTP
+    result = validate_email_otp(verification_id, otp_code, email)
+
+    if result.get("responseCode") != 200:
+        code = result.get("responseCode")
+        # Map codes to user-friendly messages
+        _email_otp_errors = {
+            702: ("The code you entered is incorrect. Please try again.", 400),
+            705: (
+                "Too many incorrect attempts. Please request a new code.",
+                429,
+            ),
+            505: (
+                "This code has expired. Please request a new one.",
+                400,
+            ),
+        }
+        user_message, http_status = _email_otp_errors.get(
+            code, (result["message"], 400)
+        )
+        return JsonResponse(
+            {"status": code, "message": user_message}, status=http_status
+        )
+
+    # OTP validated — find user
+    try:
+        user = User.objects.get(email=email, login_by="email")
+    except User.DoesNotExist:
+        return JsonResponse(
+            {"error": "No account found with this email address."}, status=404
+        )
+
+    if not user.is_active:
+        return JsonResponse(
+            {
+                "error": "Your account has been deactivated. Please contact support.",
+                "code": "account_deactivated",
+            },
+            status=403,
+        )
+
+    return _handle_successful_email_verification(
+        request, user, device_info, referral_code
+    )
+
+
+def _handle_successful_email_verification(
+    request, user, device_info, referral_code=None
+):
+    """Handle successful email OTP verification — mirrors phone OTP post-verify logic."""
+    is_new_user = user.last_login is None
+
+    ReferralService.ensure_user_has_code(user)
+
+    if is_new_user and referral_code:
+        success, message = ReferralService.process_signup_referral(
+            referred_user=user, referral_code=referral_code, request=request
+        )
+        if success:
+            logger.info(f"Referral processed for email user {user.id}: {message}")
+        else:
+            logger.warning(f"Referral failed for email user {user.id}: {message}")
+
+    track_api_login(request, user, device_info)
+    user_logged_in.send(sender=user.__class__, request=request, user=user)
+
+    identify_user(
+        user.id,
+        {
+            "email": user.email,
+            "full_name": user.full_name,
+            "date_of_birth": (
+                user.date_of_birth.isoformat() if user.date_of_birth else None
+            ),
+            "signup_date": user.date_joined.isoformat(),
+        },
+    )
+
+    capture_event(
+        "user_registered" if is_new_user else "user_logged_in",
+        user.id,
+        {"login_method": "email_otp", "platform": "email"},
+    )
+
+    tokens = get_tokens_for_user(user)
+
+    return JsonResponse(
+        {
+            "user": user.id,
+            "verified": True,
+            "message": "Email verified successfully.",
+            "access": tokens["access"],
+            "refresh": tokens["refresh"],
+        }
+    )

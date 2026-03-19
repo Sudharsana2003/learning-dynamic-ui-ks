@@ -251,7 +251,11 @@ export default function DailyCheckInPopUp({
                           !checkInStatus?.has_checked_in_today &&
                           (!checkInStatus?.can_checkin || isCheckingIn)
                             ? ['#666', '#888']
-                            : ['#CF2E4E', '#FF9500']
+                            : [
+                                colors.brand.gradientStart,
+                                colors.brand.gradientMid,
+                                colors.brand.gradientEnd,
+                              ]
                         }
                         start={{ x: 0, y: 0.5 }}
                         end={{ x: 1, y: 0.5 }}

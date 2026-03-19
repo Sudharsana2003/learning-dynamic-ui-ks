@@ -133,10 +133,14 @@ const ThemeSelectionModal: React.FC<ThemeSelectionModalProps> = ({
             </Pressable>
             <Pressable onPress={handleConfirm}>
               <LinearGradient
-                colors={['#CF2E4E', '#FF9500']}
+                colors={[
+                  colors.brand.gradientStart,
+                  colors.brand.gradientMid,
+                  colors.brand.gradientEnd,
+                ]}
                 start={{ x: 0.5, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={styles.confirmButton}
+                style={[styles.confirmButton, { borderColor: colors.brand.primary }]}
               >
                 <GlobalText style={[typography.bodyText, { color: colors.text.inverse }]}>
                   {t('common.ok', 'OK')}
@@ -216,7 +220,6 @@ const styles = StyleSheet.create({
     paddingVertical: scaleSize(8),
     paddingHorizontal: scaleSize(30),
     borderWidth: 1,
-    borderColor: '#CF2E4E',
     borderRadius: scaleSize(25),
     alignItems: 'center',
     justifyContent: 'center',

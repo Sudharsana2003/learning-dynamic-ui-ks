@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect, useContext } from 'react';
-import { View, TextInput, Alert, AppState, Pressable, Clipboard } from 'react-native';
+import { View, TextInput, Alert, AppState, Pressable, Clipboard, Image } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import StyledSolidButton from '../components/StyledSolidButton';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import KSLogo from '@assets/KS Logo.svg';
+import { KS_HORIZONTAL_LOGO } from '@/constants/logos';
 import MobileIcon from '@assets/loginVerification/Mobile-Illustration-OTP.svg';
 import { typography } from 'theme/typography';
 import { verifyOtp, verifyOtpWithIntegrity, sendOtp } from 'api/auth';
@@ -361,7 +361,10 @@ const OtpVerificationScreen: React.FC = () => {
     >
       <View>
         <View style={{ marginBottom: 8, alignItems: 'center' }}>
-          <KSLogo width={750} height={150} color={isDark ? '#FFFFFF' : '#000000'} />
+          <Image
+            source={KS_HORIZONTAL_LOGO}
+            style={{ width: 200, height: 60, resizeMode: 'contain' }}
+          />
         </View>
 
         <View

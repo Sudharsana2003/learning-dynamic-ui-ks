@@ -34,8 +34,6 @@ type ReferralScreenNavigationProp = NativeStackNavigationProp<RootStackParamList
 
 // Brand colors specific to this referral feature (not in the theme palette)
 const BRAND = {
-  inviteGradientStart: '#CF2E4E',
-  inviteGradientEnd: '#FF9500',
   goldGradient: ['#EBBA4A', '#FDF7CA', '#EFB858'] as const,
   goldGradientAlpha: [
     'rgba(235, 186, 74, 0.08)',
@@ -220,7 +218,11 @@ const ReferralScreen: React.FC = () => {
                     onPress={handleInvite}
                   >
                     <LinearGradient
-                      colors={[BRAND.inviteGradientStart, BRAND.inviteGradientEnd]}
+                      colors={[
+                        colors.brand.gradientStart,
+                        colors.brand.gradientMid,
+                        colors.brand.gradientEnd,
+                      ]}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={styles.inviteButton}
@@ -297,7 +299,11 @@ const ReferralScreen: React.FC = () => {
                     onPress={handleInvite}
                   >
                     <LinearGradient
-                      colors={[BRAND.inviteGradientStart, BRAND.inviteGradientEnd]}
+                      colors={[
+                        colors.brand.gradientStart,
+                        colors.brand.gradientMid,
+                        colors.brand.gradientEnd,
+                      ]}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={styles.inviteButton}
@@ -568,7 +574,7 @@ const createStyles = (colors: ThemeColors) => {
       borderRadius: scaleSize(12),
       paddingHorizontal: scaleSize(6),
       paddingVertical: scaleSize(3),
-      backgroundColor: BRAND.inviteGradientStart,
+      backgroundColor: colors.brand.primary,
       zIndex: 2,
     },
     coinBadgeText: {
@@ -601,7 +607,7 @@ const createStyles = (colors: ThemeColors) => {
       width: '100%',
       borderRadius: scaleSize(37),
       borderWidth: 1,
-      borderColor: BRAND.inviteGradientStart,
+      borderColor: colors.brand.primary,
       overflow: 'hidden',
     },
     inviteButton: {

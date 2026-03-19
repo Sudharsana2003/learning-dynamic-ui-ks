@@ -1,13 +1,14 @@
 import GlobalText from '../components/common/GlobalText';
 import React, { useState } from 'react';
-import { View, TextInput, TouchableOpacity } from 'react-native';
+import { View, TextInput, TouchableOpacity, Image } from 'react-native';
+import { KS_HORIZONTAL_LOGO } from '@/constants/logos';
 
 import StyledSolidButton from '../components/StyledSolidButton';
 import KeyboardAwareContainer from '../components/KeyboardAwareContainer';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import KSLogo from '@assets/KS Logo.svg';
 import { typography } from 'theme/typography';
-import { sendOtp } from 'api/auth';
+import { sendOtp, sendEmailOtp } from 'api/auth';
+import { updateUserProfile } from '../api/user';
 import { getErrorMessage } from 'utils/error.';
 import { addUserInfoSchema } from '../schemas/validationSchemas';
 import InfoIcon from '@assets/videoPlayer/episodeDrawerIcons/InfoIcon';
@@ -22,7 +23,8 @@ import { useTheme } from '../contexts/ThemeContext';
 const AddUserInfoScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { phoneNumber, countryCode } = route.params;
+  const { phoneNumber, countryCode, email, accessToken, prefillName } = route.params;
+  const isSocialFlow = !!accessToken;
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
 
@@ -31,10 +33,10 @@ const AddUserInfoScreen: React.FC = () => {
   const [apiError, setApiError] = useState<string | null>(null);
 
   // Initialize analytics
-  useScreenAnalytics('AddUserInfoScreen', { from_phone_verification: true });
-  const { logRegistration } = useAuthAnalytics();
+  useScreenAnalytics('AddUserInfoScreen', { from_phone_verification: !isSocialFlow });
+  useAuthAnalytics();
 
-  const [fullName, setFullName] = useState('');
+  const [fullName, setFullName] = useState(prefillName || '');
   const [dob, setDob] = useState('');
   const [calendarVisible, setCalendarVisible] = useState(false);
 
@@ -57,23 +59,33 @@ const AddUserInfoScreen: React.FC = () => {
 
     setLoading(true);
     try {
-      // Track registration info completion
       AnalyticsService.logEvent('registration_info_completed', {
-        registration_method: 'phone',
+        registration_method: isSocialFlow ? 'social' : 'phone',
         has_name: !!fullName,
         has_dob: !!dob,
         flow_step: 'user_info_collection',
       });
 
-      // Backend request
-      const SendOTPRes = await sendOtp(countryCode.replace('+', ''), phoneNumber, fullName, dob);
-      navigation.navigate('OTPPage', {
-        verificationId: String(SendOTPRes?.data?.verificationId),
-        phoneNumber,
-        countryCode,
-      });
+      if (isSocialFlow) {
+        const [d, m, y] = dob.split('/');
+        await updateUserProfile({ full_name: fullName, date_of_birth: `${y}-${m}-${d}` });
+        navigation.navigate('VerificationPage', { accessToken });
+      } else if (email) {
+        const SendOTPRes = await sendEmailOtp(email, fullName, dob);
+        navigation.navigate('OTPPage', {
+          verificationId: String(SendOTPRes?.data?.data?.verificationId),
+          email,
+          loginMethod: 'email',
+        });
+      } else {
+        const SendOTPRes = await sendOtp(countryCode.replace('+', ''), phoneNumber, fullName, dob);
+        navigation.navigate('OTPPage', {
+          verificationId: String(SendOTPRes?.data?.verificationId),
+          phoneNumber,
+          countryCode,
+        });
+      }
     } catch (err) {
-      // API error displayed above the button
       setApiError(getErrorMessage(err) || t('add_user_info_screen.something_went_wrong'));
     } finally {
       setLoading(false);
@@ -119,7 +131,10 @@ const AddUserInfoScreen: React.FC = () => {
       <View>
         <View>
           <View style={{ marginBottom: 8, alignItems: 'center' }}>
-            <KSLogo width={750} height={150} color={isDark ? '#FFFFFF' : '#000000'} />
+            <Image
+              source={KS_HORIZONTAL_LOGO}
+              style={{ width: scaleSize(200), height: scaleSize(100) }}
+            />
           </View>
 
           <View

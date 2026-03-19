@@ -72,11 +72,15 @@ const MyWalletScreen: React.FC = () => {
 
         <TouchableOpacity
           activeOpacity={0.8}
-          style={styles.btnContainer}
+          style={[styles.btnContainer, { borderColor: colors.brand.primary }]}
           onPress={() => navigation.navigate('MembershipScreen')}
         >
           <LinearGradient
-            colors={['#CF2E4E', '#FF9500']}
+            colors={[
+              colors.brand.gradientStart,
+              colors.brand.gradientMid,
+              colors.brand.gradientEnd,
+            ]}
             start={{ x: 0.5395, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.gradientBtn}
@@ -116,7 +120,7 @@ const MyWalletScreen: React.FC = () => {
             onValueChange={setAutoUnlockEnabled}
             trackColor={{
               false: '#929596',
-              true: '#CF2E4E',
+              true: colors.brand.primary,
             }}
             thumbColor={autoUnlockEnabled ? '#FFFFFF' : '#f4f3f4'}
           />
@@ -202,7 +206,6 @@ const styles = StyleSheet.create({
     borderRadius: scaleSize(25),
     overflow: 'hidden',
     borderWidth: scaleSize(1),
-    borderColor: '#CF2E4E',
   },
   gradientBtn: {
     flex: 1,

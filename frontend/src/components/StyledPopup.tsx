@@ -39,8 +39,8 @@ const StyledPopup: React.FC<StyledPopupProps> = ({
   const { t } = useTranslation();
   const { colors } = useTheme();
 
-  const getGradientColors = (): [string, string] => {
-    return ['#CF2E4E', '#FF6B35'];
+  const getGradientColors = (): [string, string, string] => {
+    return [colors.brand.gradientStart, colors.brand.gradientMid, colors.brand.gradientEnd];
   };
 
   const handleBackdropPress = () => {

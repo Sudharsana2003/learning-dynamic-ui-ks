@@ -601,7 +601,11 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
                   activeOpacity={0.85}
                 >
                   <LinearGradient
-                    colors={[colors.brand.gradientStart, colors.brand.gradientEnd]}
+                    colors={[
+                      colors.brand.gradientStart,
+                      colors.brand.gradientMid,
+                      colors.brand.gradientEnd,
+                    ]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={styles.ctaBtn}
@@ -787,7 +791,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     limitedBadge: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: isDark ? '#CF2E4E4D' : '#CF2E4ECC',
+      backgroundColor: isDark ? '#E71F2C4D' : '#E71F2CCC',
       paddingTop: scaleSize(8),
       paddingBottom: scaleSize(8),
       paddingLeft: scaleSize(16),
@@ -889,7 +893,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     weekendPassCardOfferWrapper: {
       borderRadius: scaleSize(8),
       borderWidth: scaleSize(2),
-      borderColor: '#CF2E4E',
+      borderColor: colors.brand.primary,
       overflow: 'hidden',
     },
     // Inner gradient
@@ -1046,7 +1050,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       position: 'absolute',
       top: scaleSize(-12),
       right: scaleSize(12),
-      backgroundColor: '#CF2E4E',
+      backgroundColor: colors.brand.primary,
       borderRadius: 9999,
       paddingHorizontal: scaleSize(10),
       height: scaleSize(24),

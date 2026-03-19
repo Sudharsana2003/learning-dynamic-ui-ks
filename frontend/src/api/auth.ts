@@ -169,6 +169,48 @@ export const googleSignIn = (
     ...(device_info && { device_info }),
   });
 
+// Email authentication
+export const checkEmailExists = (email: string) =>
+  apiClient.post('/user/check_email_exists/', { email });
+
+export const sendEmailOtp = (email: string, full_name?: string, date_of_birth?: string) =>
+  apiClient.post('/user/send_email_otp/', {
+    email,
+    ...(full_name && { full_name }),
+    ...(date_of_birth && { date_of_birth }),
+  });
+
+export const verifyEmailOtp = async (
+  verificationId: string,
+  email: string,
+  otp_code: string,
+  referral_code?: string | null
+) => {
+  try {
+    const deviceInfo = await getDeviceInfo();
+    const networkInfo = await getNetworkInfo();
+    const device_info = { ...deviceInfo, ...networkInfo };
+
+    return apiClient.post('/user/verify_email_otp/', {
+      verificationId,
+      otp_code,
+      email,
+      device_info,
+      ...(referral_code ? { referral_code } : {}),
+    });
+  } catch (error) {
+    console.error('[Auth] Failed to collect device info:', error);
+    return apiClient.post('/user/verify_email_otp/', {
+      verificationId,
+      otp_code,
+      email,
+      ...(referral_code ? { referral_code } : {}),
+    });
+  }
+};
+
+export const resendEmailOtp = (email: string) => apiClient.post('/user/send_email_otp/', { email });
+
 // Token validation - checks if the stored token is still valid
 export const validateToken = () => apiClient.get('/user/validate_token/');
 

@@ -457,7 +457,7 @@ const SearchScreen = () => {
           autoCorrect={false}
           autoCapitalize="none"
           autoFocus={true}
-          selectionColor="#CF2E4E"
+          selectionColor={colors.brand.primary}
         />
       </View>
     </View>

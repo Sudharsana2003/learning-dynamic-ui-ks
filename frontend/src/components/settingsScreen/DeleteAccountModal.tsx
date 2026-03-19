@@ -93,10 +93,14 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({ visible, onClos
             </Pressable>
             <Pressable onPress={handleDeleteAccount} disabled={isLoading}>
               <LinearGradient
-                colors={['#CF2E4E', '#FF9500']}
+                colors={[
+                  colors.brand.gradientStart,
+                  colors.brand.gradientMid,
+                  colors.brand.gradientEnd,
+                ]}
                 start={{ x: 0.5, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={styles.confirmButton}
+                style={[styles.confirmButton, { borderColor: colors.brand.primary }]}
               >
                 {isLoading ? (
                   <ActivityIndicator size="small" color={colors.text.inverse} />
@@ -155,7 +159,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 40,
     borderWidth: 1,
-    borderColor: '#CF2E4E',
     borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',

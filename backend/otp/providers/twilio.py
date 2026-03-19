@@ -159,7 +159,7 @@ class TwilioVerifyProvider(OTPProviderBase):
                 success=False,
                 verification_id="",
                 phone_number=normalized_phone,
-                message=f"Network error: {str(e)}",
+                message="Unable to send OTP. Please check your connection and try again.",
                 error_code="NETWORK_ERROR",
             )
         except Exception as e:
@@ -168,7 +168,7 @@ class TwilioVerifyProvider(OTPProviderBase):
                 success=False,
                 verification_id="",
                 phone_number=normalized_phone,
-                message=str(e),
+                message="Something went wrong. Please try again.",
                 error_code="EXCEPTION",
             )
 
@@ -332,7 +332,7 @@ class TwilioVerifyProvider(OTPProviderBase):
                 success=False,
                 status="failed",
                 phone_number=phone_number or "",
-                message=f"Network error: {str(e)}",
+                message="Unable to verify OTP. Please check your connection and try again.",
                 error_code="NETWORK_ERROR",
             )
         except Exception as e:
@@ -341,6 +341,6 @@ class TwilioVerifyProvider(OTPProviderBase):
                 success=False,
                 status="failed",
                 phone_number=phone_number or "",
-                message=str(e),
+                message="Something went wrong. Please try again.",
                 error_code="EXCEPTION",
             )
