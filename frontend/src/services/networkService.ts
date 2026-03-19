@@ -1,5 +1,6 @@
 import axios from 'axios';
-import { API_BASE_URL } from '../config/apiConfig';
+import { API_BASE_URL, getApiBaseUrlForEnv } from '../config/apiConfig';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Create a separate axios instance for network checking without auth interceptors
 const networkClient = axios.create({
@@ -9,6 +10,23 @@ const networkClient = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+/**
+ * Update networkClient base URL to match the saved environment.
+ * Called before the first ping so we hit the correct backend.
+ */
+const ensureNetworkClientEnv = async () => {
+  try {
+    const envKey = __DEV__ ? 'KS_BACKEND_ENVIRONMENT_DEV' : 'KS_BACKEND_ENVIRONMENT';
+    const savedEnv = await AsyncStorage.getItem(envKey);
+    if (savedEnv === 'local' || savedEnv === 'staging' || savedEnv === 'production') {
+      const url = getApiBaseUrlForEnv(savedEnv);
+      networkClient.defaults.baseURL = `${url.replace(/\/$/, '')}/api`;
+    }
+  } catch {
+    // Fall back to default URL
+  }
+};
 
 export interface NetworkCheckResult {
   isConnected: boolean;
@@ -24,6 +42,9 @@ export const checkNetworkConnectivity = async (
   timeout: number = 5000
 ): Promise<NetworkCheckResult> => {
   try {
+    // Ensure networkClient points to the saved environment (staging/production)
+    await ensureNetworkClientEnv();
+
     console.log(
       `[NetworkService] Attempting to connect to: ${networkClient.defaults.baseURL}/ping/ (timeout: ${timeout}ms)`
     );

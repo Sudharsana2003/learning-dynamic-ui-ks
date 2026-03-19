@@ -31,6 +31,8 @@ import { validateToken } from '../api/auth';
 import { authManager } from '../utils/AuthManager';
 import { performCacheCleanup, getCacheStats } from '../utils/cacheManager';
 import { useNetworkCheck } from './useNetworkCheck';
+import { getApiBaseUrlForEnv } from '../config/apiConfig';
+import { updateApiClientBaseUrl } from '../api/apiClient';
 
 /**
  * Initialization phases for granular progress tracking
@@ -367,13 +369,25 @@ export const useAppInitialization = (options: UseAppInitializationOptions = {}) 
             await performCacheCleanup();
             setState((prev) => ({ ...prev, cacheCleared: true }));
           }
-
-          updatePhase(InitializationPhase.AUTH, 65);
         } catch (error) {
           console.warn('[Cache] Cache management failed, continuing:', error);
-          // Non-critical error, continue initialization
-          updatePhase(InitializationPhase.AUTH, 65);
         }
+
+        // Resolve saved environment before AUTH phase so apiClient points
+        // to the correct backend (e.g. staging) before validateToken() fires.
+        // Without this, a staging token would be validated against production.
+        try {
+          const envKey = __DEV__ ? 'KS_BACKEND_ENVIRONMENT_DEV' : 'KS_BACKEND_ENVIRONMENT';
+          const savedEnv = await AsyncStorage.getItem(envKey);
+          if (savedEnv === 'local' || savedEnv === 'staging' || savedEnv === 'production') {
+            updateApiClientBaseUrl(getApiBaseUrlForEnv(savedEnv));
+            console.log(`[Init] API client URL set to ${savedEnv} before auth check`);
+          }
+        } catch (error) {
+          console.warn('[Init] Failed to resolve saved environment, using default:', error);
+        }
+
+        updatePhase(InitializationPhase.AUTH, 65);
       };
 
       manageCaches();
