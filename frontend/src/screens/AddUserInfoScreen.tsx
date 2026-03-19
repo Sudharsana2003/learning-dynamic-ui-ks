@@ -7,7 +7,7 @@ import StyledSolidButton from '../components/StyledSolidButton';
 import KeyboardAwareContainer from '../components/KeyboardAwareContainer';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { typography } from 'theme/typography';
-import { sendOtp } from 'api/auth';
+import { sendOtp, sendEmailOtp } from 'api/auth';
 import { updateUserProfile } from '../api/user';
 import { getErrorMessage } from 'utils/error.';
 import { addUserInfoSchema } from '../schemas/validationSchemas';
@@ -23,7 +23,7 @@ import { useTheme } from '../contexts/ThemeContext';
 const AddUserInfoScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { phoneNumber, countryCode, accessToken, prefillName } = route.params;
+  const { phoneNumber, countryCode, email, accessToken, prefillName } = route.params;
   const isSocialFlow = !!accessToken;
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
@@ -70,6 +70,13 @@ const AddUserInfoScreen: React.FC = () => {
         const [d, m, y] = dob.split('/');
         await updateUserProfile({ full_name: fullName, date_of_birth: `${y}-${m}-${d}` });
         navigation.navigate('VerificationPage', { accessToken });
+      } else if (email) {
+        const SendOTPRes = await sendEmailOtp(email, fullName, dob);
+        navigation.navigate('OTPPage', {
+          verificationId: String(SendOTPRes?.data?.data?.verificationId),
+          email,
+          loginMethod: 'email',
+        });
       } else {
         const SendOTPRes = await sendOtp(countryCode.replace('+', ''), phoneNumber, fullName, dob);
         navigation.navigate('OTPPage', {

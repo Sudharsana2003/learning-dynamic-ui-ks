@@ -19,7 +19,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import { verifyOtp, verifyOtpWithIntegrity, sendOtp } from 'api/auth';
+import {
+  verifyOtp,
+  verifyOtpWithIntegrity,
+  sendOtp,
+  verifyEmailOtp,
+  resendEmailOtp,
+} from 'api/auth';
 import * as SecureStore from 'expo-secure-store';
 import { otpSchema } from '@/schemas/validationSchemas';
 import { getErrorMessage } from 'utils/error.';
@@ -57,7 +63,8 @@ const OTPPage: React.FC = () => {
   const inputRef = useRef<TextInput>(null);
   const route = useRoute<any>();
 
-  const { verificationId, phoneNumber, countryCode } = route.params;
+  const { verificationId, phoneNumber, countryCode, email, loginMethod } = route.params;
+  const isEmailLogin = loginMethod === 'email';
   const [currentVerificationId, setCurrentVerificationId] = useState(verificationId);
 
   const isVerifyingRef = useRef(false);
@@ -136,54 +143,23 @@ const OTPPage: React.FC = () => {
     setLoading(true);
     try {
       const code = otp;
-      const fullPhoneNumber = `${countryCode.replace('+', '')}${phoneNumber}`;
 
-      try {
-        const device_id = (await Device.getDeviceTypeAsync()).toString();
-        const authWithIntegrity = await prepareAuthWithIntegrity({
-          otp_code: code,
-          verificationId: currentVerificationId,
-          phoneNumber: fullPhoneNumber,
-          device_id,
-        });
-        const validation = validateAuthIntegrity(authWithIntegrity);
-
-        if (!validation.shouldProceed) {
-          Alert.alert(
-            'Security Check Failed',
-            'Unable to verify app integrity. Please try again or contact support if the issue persists.',
-            [{ text: 'OK' }]
-          );
-          setLoading(false);
-          return;
-        }
-
-        if (validation.riskLevel !== 'low') {
-          console.warn(`[Auth] Proceeding with ${validation.riskLevel} risk: ${validation.reason}`);
-        }
-
-        const res = await verifyOtpWithIntegrity(
-          currentVerificationId,
-          fullPhoneNumber,
-          code,
-          device_id
-        );
+      if (isEmailLogin) {
+        // Email OTP verification
+        const res = await verifyEmailOtp(currentVerificationId, email, code);
 
         if (res?.data?.verified && res?.data?.access) {
           await SecureStore.setItemAsync('accessToken', res.data.access);
           await SecureStore.setItemAsync('refreshToken', res.data.refresh);
           await SecureStore.setItemAsync('userId', String(res.data.user));
-          await identifyUser(String(res.data.user), { phone: fullPhoneNumber });
+          await identifyUser(String(res.data.user), { email });
           await trackEvent('user_logged_in_mobile', {
-            login_method: 'phone_otp_with_integrity',
+            login_method: 'email_otp',
             platform: Platform.OS,
-            integrity_supported: authWithIntegrity.integrity_supported,
-            integrity_platform: authWithIntegrity.integrity_platform,
           });
           try {
             const { safePurchases } = await import('@/utils/nativeModuleGuards');
             await safePurchases.logIn(String(res.data.user));
-            console.log('[RevenueCat] User logged in:', res.data.user);
           } catch (error) {
             console.warn('[RevenueCat] Failed to log in user:', error);
           }
@@ -193,34 +169,96 @@ const OTPPage: React.FC = () => {
         } else {
           setErrors({ otp: res?.data?.message || t('otp_verification_screen.invalid_otp') });
         }
-      } catch (integrityError) {
-        console.warn(
-          '[Auth] Integrity-enhanced login failed, falling back to standard login:',
-          integrityError
-        );
+      } else {
+        // Phone OTP verification (existing flow)
+        const fullPhoneNumber = `${countryCode.replace('+', '')}${phoneNumber}`;
 
-        const res = await verifyOtp(currentVerificationId, fullPhoneNumber, code);
-
-        if (res?.data?.verified && res?.data?.access) {
-          await SecureStore.setItemAsync('accessToken', res.data.access);
-          await SecureStore.setItemAsync('refreshToken', res.data.refresh);
-          await SecureStore.setItemAsync('userId', String(res.data.user));
-          await identifyUser(String(res.data.user), { phone: fullPhoneNumber });
-          await trackEvent('user_logged_in_mobile', {
-            login_method: 'phone_otp_fallback',
-            platform: Platform.OS,
+        try {
+          const device_id = (await Device.getDeviceTypeAsync()).toString();
+          const authWithIntegrity = await prepareAuthWithIntegrity({
+            otp_code: code,
+            verificationId: currentVerificationId,
+            phoneNumber: fullPhoneNumber,
+            device_id,
           });
-          try {
-            const { safePurchases } = await import('@/utils/nativeModuleGuards');
-            await safePurchases.logIn(String(res.data.user));
-            console.log('[RevenueCat] User logged in:', res.data.user);
-          } catch (error) {
-            console.warn('[RevenueCat] Failed to log in user:', error);
+          const validation = validateAuthIntegrity(authWithIntegrity);
+
+          if (!validation.shouldProceed) {
+            Alert.alert(
+              'Security Check Failed',
+              'Unable to verify app integrity. Please try again or contact support if the issue persists.',
+              [{ text: 'OK' }]
+            );
+            setLoading(false);
+            return;
           }
-          resetAuthErrorHandling();
-          navigation.navigate('VerificationPage', { accessToken: res.data.access });
-        } else {
-          setErrors({ otp: res?.data?.message || t('otp_verification_screen.invalid_otp') });
+
+          if (validation.riskLevel !== 'low') {
+            console.warn(
+              `[Auth] Proceeding with ${validation.riskLevel} risk: ${validation.reason}`
+            );
+          }
+
+          const res = await verifyOtpWithIntegrity(
+            currentVerificationId,
+            fullPhoneNumber,
+            code,
+            device_id
+          );
+
+          if (res?.data?.verified && res?.data?.access) {
+            await SecureStore.setItemAsync('accessToken', res.data.access);
+            await SecureStore.setItemAsync('refreshToken', res.data.refresh);
+            await SecureStore.setItemAsync('userId', String(res.data.user));
+            await identifyUser(String(res.data.user), { phone: fullPhoneNumber });
+            await trackEvent('user_logged_in_mobile', {
+              login_method: 'phone_otp_with_integrity',
+              platform: Platform.OS,
+              integrity_supported: authWithIntegrity.integrity_supported,
+              integrity_platform: authWithIntegrity.integrity_platform,
+            });
+            try {
+              const { safePurchases } = await import('@/utils/nativeModuleGuards');
+              await safePurchases.logIn(String(res.data.user));
+              console.log('[RevenueCat] User logged in:', res.data.user);
+            } catch (error) {
+              console.warn('[RevenueCat] Failed to log in user:', error);
+            }
+            resetAuthErrorHandling();
+            Keyboard.dismiss();
+            navigation.navigate('VerificationPage', { accessToken: res.data.access });
+          } else {
+            setErrors({ otp: res?.data?.message || t('otp_verification_screen.invalid_otp') });
+          }
+        } catch (integrityError) {
+          console.warn(
+            '[Auth] Integrity-enhanced login failed, falling back to standard login:',
+            integrityError
+          );
+
+          const res = await verifyOtp(currentVerificationId, fullPhoneNumber, code);
+
+          if (res?.data?.verified && res?.data?.access) {
+            await SecureStore.setItemAsync('accessToken', res.data.access);
+            await SecureStore.setItemAsync('refreshToken', res.data.refresh);
+            await SecureStore.setItemAsync('userId', String(res.data.user));
+            await identifyUser(String(res.data.user), { phone: fullPhoneNumber });
+            await trackEvent('user_logged_in_mobile', {
+              login_method: 'phone_otp_fallback',
+              platform: Platform.OS,
+            });
+            try {
+              const { safePurchases } = await import('@/utils/nativeModuleGuards');
+              await safePurchases.logIn(String(res.data.user));
+              console.log('[RevenueCat] User logged in:', res.data.user);
+            } catch (error) {
+              console.warn('[RevenueCat] Failed to log in user:', error);
+            }
+            resetAuthErrorHandling();
+            navigation.navigate('VerificationPage', { accessToken: res.data.access });
+          } else {
+            setErrors({ otp: res?.data?.message || t('otp_verification_screen.invalid_otp') });
+          }
         }
       }
     } catch (err) {
@@ -255,8 +293,13 @@ const OTPPage: React.FC = () => {
     setResending(true);
     setErrors({});
     try {
-      const countryCodeNumber = countryCode?.replace('+', '') || '91';
-      const res = await sendOtp(countryCodeNumber, phoneNumber);
+      let res;
+      if (isEmailLogin) {
+        res = await resendEmailOtp(email);
+      } else {
+        const countryCodeNumber = countryCode?.replace('+', '') || '91';
+        res = await sendOtp(countryCodeNumber, phoneNumber);
+      }
 
       if (res?.data) {
         const newVerificationId = res?.data?.data?.verificationId;
@@ -384,7 +427,11 @@ const OTPPage: React.FC = () => {
           </View>
 
           {/* Helper text */}
-          <Text style={styles.helperText}>{t('otp_verification_screen.info_text')}</Text>
+          <Text style={styles.helperText}>
+            {isEmailLogin
+              ? `We sent a verification code to ${email}`
+              : t('otp_verification_screen.info_text')}
+          </Text>
 
           {/* Resend row */}
           <Text style={styles.resendText}>

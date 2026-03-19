@@ -364,9 +364,14 @@ const LoginPage: React.FC = () => {
 
           {/* Social login buttons */}
           <View style={styles.socialRow}>
-            {/* <TouchableOpacity style={styles.socialButton} activeOpacity={0.7}>
+            <TouchableOpacity
+              style={styles.socialButton}
+              activeOpacity={0.7}
+              onPress={() => navigation.navigate('EmailLoginPage')}
+              disabled={loading}
+            >
               <MailSvg width={scaleSize(56)} height={scaleSize(56)} />
-            </TouchableOpacity> */}
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.socialButton}
               activeOpacity={0.7}
