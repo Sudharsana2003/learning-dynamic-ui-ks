@@ -55,7 +55,11 @@ const StyledLogoutPopup: React.FC<StyledLogoutPopupProps> = ({ isVisible, onCanc
             activeOpacity={0.8}
           >
             <LinearGradient
-              colors={[colors.brand.gradientStart, colors.brand.gradientEnd]}
+              colors={[
+                colors.brand.gradientStart,
+                colors.brand.gradientMid,
+                colors.brand.gradientEnd,
+              ]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.logoutButton}

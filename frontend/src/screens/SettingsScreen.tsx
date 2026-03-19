@@ -321,7 +321,7 @@ const SettingsScreen = () => {
                 onValueChange={handleNotificationToggle}
                 trackColor={{
                   false: '#929596',
-                  true: '#CF2E4E',
+                  true: colors.brand.primary,
                 }}
                 thumbColor={notificationsEnabled ? '#FFFFFF' : '#f4f3f4'}
               />
@@ -342,7 +342,7 @@ const SettingsScreen = () => {
                 onValueChange={setAutoScrollEnabled}
                 trackColor={{
                   false: '#929596',
-                  true: '#CF2E4E',
+                  true: colors.brand.primary,
                 }}
                 thumbColor={autoScrollEnabled ? '#FFFFFF' : '#f4f3f4'}
               />

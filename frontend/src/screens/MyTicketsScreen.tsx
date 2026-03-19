@@ -7,6 +7,7 @@ import {
   StatusBar,
   ActivityIndicator,
   TouchableOpacity,
+  Image,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -21,7 +22,7 @@ import { ThemeColors } from '../theme/colors';
 import { RootStackParamList } from '../types/navigation';
 
 import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
-import Logo from '@/assets/topBar/Logo.svg';
+import { KS_LOGO } from '@/constants/logos';
 
 type MyTicketsScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -112,7 +113,7 @@ const MyTicketsScreen = () => {
           alignItems: 'center',
         }}
       >
-        <ActivityIndicator size="large" color="#CF2E4E" />
+        <ActivityIndicator size="large" color="#E71F2C" />
       </View>
     );
   }
@@ -131,7 +132,15 @@ const MyTicketsScreen = () => {
 
       {/* Logo Section */}
       <View style={styles.logoContainer}>
-        <Logo width={scaleSize(26)} height={scaleSize(36)} />
+        <Image
+          source={KS_LOGO}
+          style={{
+            width: scaleSize(40),
+            height: scaleSize(40),
+            borderRadius: scaleSize(9),
+            overflow: 'hidden',
+          }}
+        />
       </View>
 
       {/* Header Section */}

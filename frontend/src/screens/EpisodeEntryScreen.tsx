@@ -161,7 +161,7 @@ const EpisodeEntryScreen: React.FC = () => {
             {/* Icon */}
             <View style={styles.iconWrapper}>
               <View style={styles.iconCircleOuter}>
-                <View style={styles.iconCircleInner}>
+                <View style={[styles.iconCircleInner, { backgroundColor: colors.brand.primary }]}>
                   <Text style={styles.iconExclaim}>!</Text>
                 </View>
               </View>
@@ -187,7 +187,11 @@ const EpisodeEntryScreen: React.FC = () => {
               }}
             >
               <LinearGradient
-                colors={[colors.brand.gradientStart, colors.brand.gradientEnd]}
+                colors={[
+                  colors.brand.gradientStart,
+                  colors.brand.gradientMid,
+                  colors.brand.gradientEnd,
+                ]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.ctaBtn}
@@ -272,7 +276,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: 'rgba(207, 46, 78, 0.15)',
+    backgroundColor: 'rgba(231, 31, 44, 0.15)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -280,7 +284,6 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#CF2E4E',
     alignItems: 'center',
     justifyContent: 'center',
   },

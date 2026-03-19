@@ -147,7 +147,7 @@ const OnboardingScreen = () => {
           });
           const backgroundColor = scrollX.interpolate({
             inputRange,
-            outputRange: ['#212121', '#CF2E4E', '#212121'],
+            outputRange: ['#212121', colors.brand.primary, '#212121'],
             extrapolate: 'clamp',
           });
           return (
@@ -267,7 +267,7 @@ const createStyles = (colors: any) =>
     nextBtn: {
       flex: 1,
       height: scaleSize(50),
-      backgroundColor: '#CF2E4E',
+      backgroundColor: colors.brand.primary,
       justifyContent: 'center',
       alignItems: 'center',
       borderRadius: scaleSize(6),
@@ -275,7 +275,7 @@ const createStyles = (colors: any) =>
     getStartedBtn: {
       flex: 1,
       height: scaleSize(50),
-      backgroundColor: '#CF2E4E',
+      backgroundColor: colors.brand.primary,
       justifyContent: 'center',
       alignItems: 'center',
       borderRadius: scaleSize(6),

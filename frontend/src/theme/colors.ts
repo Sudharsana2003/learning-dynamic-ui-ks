@@ -68,6 +68,7 @@ export interface ThemeColors {
     primary: string;
     secondary: string;
     gradientStart: string;
+    gradientMid: string;
     gradientEnd: string;
     cta: string;
     tabActive: string;
@@ -152,12 +153,13 @@ export const darkTheme: ThemeColors = {
     loading: '#007AFF',
   },
   brand: {
-    primary: '#CF2E4E',
-    secondary: '#FF6B35',
-    gradientStart: '#CF2E4E',
-    gradientEnd: '#FF6B35',
-    cta: '#FF2D55',
-    tabActive: '#CF2E4E',
+    primary: '#E71F2C',
+    secondary: '#F16623',
+    gradientStart: '#F16623',
+    gradientMid: '#E71F2C',
+    gradientEnd: '#991D4A',
+    cta: '#E71F2C',
+    tabActive: '#E71F2C',
     tabInactive: '#929596',
   },
   premium: {
@@ -233,12 +235,13 @@ export const lightTheme: ThemeColors = {
     loading: '#007AFF',
   },
   brand: {
-    primary: '#CF2E4E',
-    secondary: '#FF6B35',
-    gradientStart: '#CF2E4E',
-    gradientEnd: '#FF6B35',
-    cta: '#FF2D55',
-    tabActive: '#CF2E4E',
+    primary: '#E71F2C',
+    secondary: '#F16623',
+    gradientStart: '#F16623',
+    gradientMid: '#E71F2C',
+    gradientEnd: '#991D4A',
+    cta: '#E71F2C',
+    tabActive: '#E71F2C',
     tabInactive: '#929596',
   },
   premium: {

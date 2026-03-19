@@ -41,7 +41,7 @@ const SearchInput: React.FC<SearchInputProps> = ({
         autoCorrect={false}
         returnKeyType="search"
         onSubmitEditing={onSubmitEditing}
-        selectionColor="#CF2E4E"
+        selectionColor={colors.brand.primary}
       />
     </View>
   );

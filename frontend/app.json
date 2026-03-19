@@ -5,7 +5,7 @@
     "owner": "victopia",
     "version": "0.0.3",
     "orientation": "portrait",
-    "icon": "./src/assets/KadhaishortsAppLogo.png",
+    "icon": "./src/assets/KSNewLogo.png",
     "userInterfaceStyle": "automatic",
     "assetBundlePatterns": [
       "**/*"
@@ -30,7 +30,7 @@
       "edgeToEdgeEnabled": true,
       "package": "com.kadhaishorts.app",
       "adaptiveIcon": {
-        "foregroundImage": "./src/assets/KadhaishortsAppLogo.png",
+        "foregroundImage": "./src/assets/KSNewLogo.png",
         "backgroundColor": "#000000"
       },
       "permissions": [
@@ -62,7 +62,7 @@
       ]
     },
     "web": {
-      "favicon": "./src/assets/KadhaishortsAppLogo.png"
+      "favicon": "./src/assets/KSNewLogo.png"
     },
     "plugins": [
       [
@@ -96,7 +96,7 @@
       ]
     ],
     "notification": {
-      "icon": "./src/assets/KadhaishortsAppLogo.png",
+      "icon": "./src/assets/KSNewLogo.png",
       "color": "#FFFFFF"
     },
     "extra": {

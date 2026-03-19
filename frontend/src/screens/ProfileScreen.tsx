@@ -30,7 +30,6 @@ import { showErrorPopup, showSuccessPopup } from '../utils/popupUtils';
 import StyledPurchaseSuccessfulToast from '../components/common/StyledPurchaseSuccessfulToast';
 import StyledLogoutPopup from '../components/StyledLogoutPopup';
 import StyledAuthCheckPopup from '../components/StyledAuthCheckPopup';
-import Logo from '../assets/topBar/Logo.svg';
 import CoinIcon from '../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import DualCoinIcon from '../assets/profilePage/DualCoinIcon.svg';
 import SingleCoinIcon from '../assets/profilePage/coin.svg';

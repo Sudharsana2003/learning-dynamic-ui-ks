@@ -10,6 +10,7 @@ import {
   Dimensions,
   BackHandler,
   PanResponder,
+  Image,
 } from 'react-native';
 import Modal from 'react-native-modal';
 import GlobalText from '../components/common/GlobalText';
@@ -31,7 +32,7 @@ import { ThemeColors } from '../theme/colors';
 
 // Icons
 import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
-import Logo from '@/assets/topBar/Logo.svg';
+import { KS_LOGO } from '@/constants/logos';
 
 type SupportTicketScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -269,7 +270,15 @@ const SupportTicketScreen = () => {
       >
         {/* Logo */}
         <View style={styles.logoContainer}>
-          <Logo width={scaleSize(26)} height={scaleSize(36)} />
+          <Image
+            source={KS_LOGO}
+            style={{
+              width: scaleSize(40),
+              height: scaleSize(40),
+              borderRadius: scaleSize(9),
+              overflow: 'hidden',
+            }}
+          />
         </View>
 
         {/* Header */}
@@ -352,7 +361,11 @@ const SupportTicketScreen = () => {
             disabled={isSubmitting}
           >
             <LinearGradient
-              colors={['#CF2E4E', '#FF6B35']}
+              colors={[
+                colors.brand.gradientStart,
+                colors.brand.gradientMid,
+                colors.brand.gradientEnd,
+              ]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.submitGradient}
@@ -409,7 +422,11 @@ const SupportTicketScreen = () => {
               </Pressable>
               <Pressable onPress={handleDiscardLeave}>
                 <LinearGradient
-                  colors={['#CF2E4E', '#FF9500']}
+                  colors={[
+                    colors.brand.gradientStart,
+                    colors.brand.gradientMid,
+                    colors.brand.gradientEnd,
+                  ]}
                   start={{ x: 0.5, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.discardConfirmButton}
@@ -498,13 +515,13 @@ const createStyles = (colors: ThemeColors) =>
     errorContainer: {
       marginTop: scaleSize(12),
       padding: scaleSize(12),
-      backgroundColor: 'rgba(207, 46, 78, 0.1)',
+      backgroundColor: 'rgba(231, 31, 44, 0.1)',
       borderRadius: scaleSize(8),
       borderWidth: 1,
-      borderColor: 'rgba(207, 46, 78, 0.3)',
+      borderColor: 'rgba(231, 31, 44, 0.3)',
     },
     errorText: {
-      color: '#CF2E4E',
+      color: colors.brand.primary,
       fontSize: scaleSize(14),
       textAlign: 'center',
     },
@@ -547,7 +564,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: 8,
       paddingHorizontal: 40,
       borderWidth: 1,
-      borderColor: '#CF2E4E',
+      borderColor: colors.brand.primary,
       borderRadius: 25,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,

@@ -32,8 +32,9 @@ import { usePopup } from '@/contexts/PopupContext';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 
-import LogoSvg from '@assets/login/Logo.svg';
 import ArrowSvg from '@assets/login/Arrow.svg';
+import { KS_HORIZONTAL_LOGO } from '@/constants/logos';
+import { useTheme } from '@/contexts/ThemeContext';
 import BackArrowSvg from '@assets/login/BackArrow.svg';
 
 const COVER_IMAGE = require('@assets/login/CoverImage.png');
@@ -41,6 +42,7 @@ const OTP_LENGTH = 6;
 
 const OTPPage: React.FC = () => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const navigation = useNavigation<any>();
   const { showPopupWithAutoClose } = usePopup();
   const insets = useSafeAreaInsets();
@@ -279,7 +281,7 @@ const OTPPage: React.FC = () => {
   const inputBorderColor = errors.otp
     ? '#FF4D6A'
     : isFocused || otp.length > 0
-      ? '#CF2E4E'
+      ? colors.brand.primary
       : 'rgba(255,255,255,0.15)';
 
   return (
@@ -305,7 +307,10 @@ const OTPPage: React.FC = () => {
         >
           {/* Logo */}
           <View style={styles.logoContainer}>
-            <LogoSvg width={scaleSize(280)} height={scaleSize(110)} />
+            <Image
+              source={KS_HORIZONTAL_LOGO}
+              style={{ width: scaleSize(280), height: scaleSize(110), resizeMode: 'contain' }}
+            />
           </View>
 
           {/* Back button */}
@@ -344,7 +349,7 @@ const OTPPage: React.FC = () => {
             <TouchableOpacity
               style={[
                 styles.arrowButton,
-                isValidLength && !loading && styles.arrowButtonActive,
+                isValidLength && !loading && { backgroundColor: colors.brand.primary },
                 loading && styles.arrowButtonLoading,
               ]}
               onPress={handleVerify}
@@ -385,7 +390,11 @@ const OTPPage: React.FC = () => {
           <Text style={styles.resendText}>
             {t('otp_verification_screen.didnt_receive_otp')}{' '}
             <Text
-              style={[styles.resendLink, timer > 0 && styles.resendLinkDisabled]}
+              style={[
+                styles.resendLink,
+                { color: colors.brand.primary },
+                timer > 0 && styles.resendLinkDisabled,
+              ]}
               onPress={handleResendOtp}
             >
               {resending
@@ -456,9 +465,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  arrowButtonActive: {
-    backgroundColor: '#CF2E4E',
-  },
+  arrowButtonActive: {},
   arrowButtonLoading: {
     backgroundColor: '#FFFFFF',
     opacity: 0.7,
@@ -497,9 +504,7 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.5)',
     fontSize: scaleFontSize(12),
   },
-  resendLink: {
-    color: '#CF2E4E',
-  },
+  resendLink: {},
   resendLinkDisabled: {
     color: 'rgba(255,255,255,0.3)',
   },

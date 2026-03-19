@@ -701,7 +701,7 @@ const createStyles = (colors: ThemeColors) =>
     weekendPassCardOfferWrapper: {
       borderRadius: scaleSize(8),
       borderWidth: scaleSize(2),
-      borderColor: '#CF2E4E',
+      borderColor: colors.brand.primary,
       overflow: 'hidden',
     },
     weekendPassCardInner: {

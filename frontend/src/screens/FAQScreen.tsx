@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, Image } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -12,7 +12,7 @@ import SearchInput from '@/components/faq/SearchInput';
 import CategoryTabs from '@/components/faq/CategoryTabs';
 import ExpandableCard from '@/components/faq/ExpandableCard';
 import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
-import Logo from '@/assets/topBar/Logo.svg';
+import { KS_LOGO } from '@/constants/logos';
 import { useTheme } from '../contexts/ThemeContext';
 import { ThemeColors } from '../theme/colors';
 import { getFAQs, FAQCategory as APIFAQCategory } from '@/api/ticket';
@@ -151,7 +151,15 @@ const FAQScreen = () => {
   return (
     <View style={styles.container}>
       <View style={styles.logoContainer}>
-        <Logo width={scaleSize(26)} height={scaleSize(36)} />
+        <Image
+          source={KS_LOGO}
+          style={{
+            width: scaleSize(40),
+            height: scaleSize(40),
+            borderRadius: scaleSize(9),
+            overflow: 'hidden',
+          }}
+        />
       </View>
 
       <Pressable style={styles.header} onPress={handleGoBack}>

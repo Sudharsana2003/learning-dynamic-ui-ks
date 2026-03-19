@@ -8,11 +8,6 @@ import { scaleFontSize, scaleSize } from '../utils/responsiveUtils';
 import GiftIcon from '../assets/ReferralScreen/Gift.svg';
 import FlashIcon from '../assets/ReferralScreen/Flash.svg';
 
-const BRAND = {
-  inviteGradientStart: '#CF2E4E',
-  inviteGradientEnd: '#FF9500',
-};
-
 interface ReferralSuccessPopupProps {
   visible: boolean;
   coinsEarned?: number;
@@ -91,7 +86,11 @@ const ReferralSuccessPopup: React.FC<ReferralSuccessPopupProps> = ({
                 onPress={onClaim}
               >
                 <LinearGradient
-                  colors={[BRAND.inviteGradientStart, BRAND.inviteGradientEnd]}
+                  colors={[
+                    colors.brand.gradientStart,
+                    colors.brand.gradientMid,
+                    colors.brand.gradientEnd,
+                  ]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.claimButton}

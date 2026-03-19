@@ -1,11 +1,11 @@
 import GlobalText from '../components/common/GlobalText';
 import React, { useState } from 'react';
-import { View, TextInput, TouchableOpacity } from 'react-native';
+import { View, TextInput, TouchableOpacity, Image } from 'react-native';
+import { KS_HORIZONTAL_LOGO } from '@/constants/logos';
 
 import StyledSolidButton from '../components/StyledSolidButton';
 import KeyboardAwareContainer from '../components/KeyboardAwareContainer';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import KSLogo from '@assets/KS Logo.svg';
 import { typography } from 'theme/typography';
 import { sendOtp } from 'api/auth';
 import { updateUserProfile } from '../api/user';
@@ -124,7 +124,10 @@ const AddUserInfoScreen: React.FC = () => {
       <View>
         <View>
           <View style={{ marginBottom: 8, alignItems: 'center' }}>
-            <KSLogo width={750} height={150} color={isDark ? '#FFFFFF' : '#000000'} />
+            <Image
+              source={KS_HORIZONTAL_LOGO}
+              style={{ width: scaleSize(200), height: scaleSize(100) }}
+            />
           </View>
 
           <View

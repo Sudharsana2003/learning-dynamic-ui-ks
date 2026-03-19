@@ -1,10 +1,10 @@
 import React from 'react';
-import { View } from 'react-native';
+import { View, Image } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from '@react-navigation/native';
 import StyledSolidButton from '../components/StyledSolidButton';
 import KeyboardAwareContainer from '../components/KeyboardAwareContainer';
-import KSLogo from '@assets/KS Logo.svg';
+import { KS_HORIZONTAL_LOGO } from '@/constants/logos';
 import VerifiedLogo from '@assets/loginVerification/Verified-shield-icon.svg';
 import { typography } from 'theme/typography';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -92,7 +92,10 @@ const VerificationSuccessScreen: React.FC = () => {
       <View style={{ alignItems: 'center' }}>
         {/* Logo */}
         <View style={{ marginBottom: 12, alignItems: 'center' }}>
-          <KSLogo width={750} height={150} color={isDark ? '#FFFFFF' : '#000000'} />
+          <Image
+            source={KS_HORIZONTAL_LOGO}
+            style={{ width: 200, height: 60, resizeMode: 'contain' }}
+          />
         </View>
 
         {/* Horizontal line */}

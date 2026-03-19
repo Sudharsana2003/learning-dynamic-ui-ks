@@ -241,7 +241,9 @@ const RewardsScreen = () => {
                   return (
                     <>
                       <Text>{parts[0]}</Text>
-                      <Text style={{ color: '#FF9500', fontWeight: 'bold' }}>{count}</Text>
+                      <Text style={{ color: colors.brand.gradientStart, fontWeight: 'bold' }}>
+                        {count}
+                      </Text>
                       <Text>{parts[1]}</Text>
                     </>
                   );
@@ -322,7 +324,11 @@ const RewardsScreen = () => {
                   colors={
                     !checkInStatus?.can_checkin || isCheckingIn
                       ? ['#666', '#888']
-                      : ['#CF2E4E', '#FF9500']
+                      : [
+                          colors.brand.gradientStart,
+                          colors.brand.gradientMid,
+                          colors.brand.gradientEnd,
+                        ]
                   }
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
@@ -429,41 +435,48 @@ const TaskItem = ({
   themeTextColor,
   bgColor,
   onPress,
-}: TaskItemProps) => (
-  <View style={[styles.taskContainer, { backgroundColor: bgColor }]}>
-    <View style={styles.taskLeftSection}>
-      <View style={styles.iconContainer}>
-        <Icon width={44} height={44} fill={themeTextColor} color={themeTextColor} />
-      </View>
-      <View>
-        <Text style={[styles.taskTitleText, { color: themeTextColor }]}>{title}</Text>
-        <View style={styles.rewardRow}>
-          <CoinIcon style={styles.rewardCoinIcon} width={16} height={16} />
-          <Text style={[styles.rewardValueText, { color: themeTextColor }]}>{reward}</Text>
+}: TaskItemProps) => {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.taskContainer, { backgroundColor: bgColor }]}>
+      <View style={styles.taskLeftSection}>
+        <View style={styles.iconContainer}>
+          <Icon width={44} height={44} fill={themeTextColor} color={themeTextColor} />
+        </View>
+        <View>
+          <Text style={[styles.taskTitleText, { color: themeTextColor }]}>{title}</Text>
+          <View style={styles.rewardRow}>
+            <CoinIcon style={styles.rewardCoinIcon} width={16} height={16} />
+            <Text style={[styles.rewardValueText, { color: themeTextColor }]}>{reward}</Text>
+          </View>
         </View>
       </View>
-    </View>
 
-    <TouchableOpacity
-      activeOpacity={0.8}
-      onPress={onPress}
-      disabled={isClaiming || (!canClaim && onPress === undefined)}
-    >
-      <LinearGradient
-        colors={canClaim ? ['#CF2E4E', '#FF9500'] : ['#666', '#888']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.actionButton}
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={onPress}
+        disabled={isClaiming || (!canClaim && onPress === undefined)}
       >
-        {isClaiming ? (
-          <ActivityIndicator size="small" color="#fff" />
-        ) : (
-          <Text style={[styles.actionBtnText, { color: themeTextColor }]}>{btnText}</Text>
-        )}
-      </LinearGradient>
-    </TouchableOpacity>
-  </View>
-);
+        <LinearGradient
+          colors={
+            canClaim
+              ? [colors.brand.gradientStart, colors.brand.gradientMid, colors.brand.gradientEnd]
+              : ['#666', '#888']
+          }
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.actionButton}
+        >
+          {isClaiming ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Text style={[styles.actionBtnText, { color: themeTextColor }]}>{btnText}</Text>
+          )}
+        </LinearGradient>
+      </TouchableOpacity>
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   container: { flex: 1 },

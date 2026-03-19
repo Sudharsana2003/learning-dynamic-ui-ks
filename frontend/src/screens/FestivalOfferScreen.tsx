@@ -225,6 +225,7 @@ interface PackageCardProps {
 
 const PackageCard: React.FC<PackageCardProps> = ({ pkg, purchasing, onPurchase, cardStyles }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const sym = currencySymbol(pkg.currency);
   const hasDiscount = !!pkg.original_price && !!pkg.discount_percentage;
 
@@ -245,7 +246,11 @@ const PackageCard: React.FC<PackageCardProps> = ({ pkg, purchasing, onPurchase, 
       >
         {hasDiscount && (
           <LinearGradient
-            colors={['#F98BA1', '#CF2E4E']}
+            colors={[
+              colors.brand.gradientStart,
+              colors.brand.gradientMid,
+              colors.brand.gradientEnd,
+            ]}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
             style={cardStyles.discountBadge}
@@ -329,7 +334,7 @@ const createCardStyles = (colors: ThemeColors) =>
     card: {
       borderRadius: scaleSize(8),
       borderWidth: 0.5,
-      borderColor: '#CF2E4E',
+      borderColor: colors.brand.primary,
       padding: getResponsiveSpacing(24),
       gap: getResponsiveSpacing(24),
     },
@@ -386,7 +391,7 @@ const createCardStyles = (colors: ThemeColors) =>
       flexGrow: 1,
     },
     bonusBadge: {
-      backgroundColor: '#CF2E4E40',
+      backgroundColor: '#E71F2C40',
       borderRadius: scaleSize(16),
       paddingHorizontal: getResponsiveSpacing(16),
       paddingVertical: getResponsiveSpacing(8),

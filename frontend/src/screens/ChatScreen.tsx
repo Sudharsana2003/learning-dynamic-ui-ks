@@ -34,7 +34,7 @@ import {
 import { trackScreenView, trackEvent } from '@/services/posthog';
 
 import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
-import Logo from '@/assets/topBar/Logo.svg';
+import { KS_LOGO } from '@/constants/logos';
 import SendArrowIcon from '@/assets/tickets/arrow.svg';
 import PlusIcon from '@/assets/tickets/plus.svg';
 import UnresolvedIcon from '@/assets/tickets/unResolved.svg';
@@ -365,7 +365,7 @@ const ChatScreen: React.FC = () => {
           },
         ]}
       >
-        <ActivityIndicator size="large" color="#CF2E4E" />
+        <ActivityIndicator size="large" color={colors.brand.primary} />
         <GlobalText style={{ color: colors.text.primary, marginTop: 16 }}>
           {t('chat_screen.loading_messages')}
         </GlobalText>
@@ -378,7 +378,15 @@ const ChatScreen: React.FC = () => {
       {/* ================= HEADER ================= */}
       <View style={[styles.fixedHeader, { backgroundColor: colors.background.primary }]}>
         <View style={styles.logoContainer}>
-          <Logo width={scaleSize(26)} height={scaleSize(36)} />
+          <Image
+            source={KS_LOGO}
+            style={{
+              width: scaleSize(40),
+              height: scaleSize(40),
+              borderRadius: scaleSize(9),
+              overflow: 'hidden',
+            }}
+          />
         </View>
         <Pressable style={styles.header} onPress={() => navigation.goBack()}>
           <View style={styles.headerRow}>
@@ -443,7 +451,7 @@ const ChatScreen: React.FC = () => {
                         {msg.content !== '' && (
                           <View style={styles.userBubbleWrapper}>
                             <LinearGradient
-                              colors={['#161616', '#CF2E4E']}
+                              colors={['#161616', colors.brand.primary]}
                               start={{ x: 0.5, y: 0 }}
                               end={{ x: 0.5, y: 1 }}
                               style={styles.userBubbleGradient}

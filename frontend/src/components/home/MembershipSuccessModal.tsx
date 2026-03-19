@@ -5,6 +5,7 @@ import GlobalText from '../common/GlobalText';
 import { typography } from '../../theme/typography';
 import { useTranslation } from 'react-i18next';
 import { scaleSize, scaleFontSize } from '../../utils/responsiveUtils';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface MembershipSuccessModalProps {
   isVisible: boolean;
@@ -13,6 +14,7 @@ interface MembershipSuccessModalProps {
 
 const MembershipSuccessModal: React.FC<MembershipSuccessModalProps> = ({ isVisible, onClose }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   return (
     <Modal
       isVisible={isVisible}
@@ -32,7 +34,11 @@ const MembershipSuccessModal: React.FC<MembershipSuccessModalProps> = ({ isVisib
         <GlobalText style={styles.subHeading}>
           {t('membership_success_modal.sub_heading', 'Your membership is now active')}
         </GlobalText>
-        <TouchableOpacity style={styles.button} onPress={onClose} activeOpacity={0.2}>
+        <TouchableOpacity
+          style={[styles.button, { backgroundColor: colors.brand.primary }]}
+          onPress={onClose}
+          activeOpacity={0.2}
+        >
           <GlobalText style={styles.buttonText}>
             {t('membership_success_modal.start_watching', 'Start Watching')}
           </GlobalText>
@@ -70,7 +76,6 @@ const styles = StyleSheet.create({
   },
   button: {
     width: scaleSize(274),
-    backgroundColor: '#CF2E4E',
     borderRadius: scaleSize(6),
     paddingVertical: scaleSize(12),
     paddingHorizontal: scaleSize(56),

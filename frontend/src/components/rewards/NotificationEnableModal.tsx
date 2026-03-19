@@ -46,7 +46,7 @@ const NotificationEnableModal: React.FC<NotificationEnableModalProps> = ({ visib
 
         {NOTIFICATION_STEPS.map((step, i) => (
           <View key={i} style={styles.stepRow}>
-            <View style={styles.stepBadge}>
+            <View style={[styles.stepBadge, { backgroundColor: colors.brand.primary }]}>
               <Text style={styles.stepBadgeText}>{i + 1}</Text>
             </View>
             <GlobalText style={[styles.stepText, { color: colors.text.primary }]}>
@@ -62,7 +62,11 @@ const NotificationEnableModal: React.FC<NotificationEnableModalProps> = ({ visib
           }}
         >
           <LinearGradient
-            colors={['#CF2E4E', '#FF9500']}
+            colors={[
+              colors.brand.gradientStart,
+              colors.brand.gradientMid,
+              colors.brand.gradientEnd,
+            ]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.openSettingsBtn}
@@ -114,7 +118,6 @@ const styles = StyleSheet.create({
     width: scaleSize(22),
     height: scaleSize(22),
     borderRadius: scaleSize(11),
-    backgroundColor: '#CF2E4E',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
