@@ -118,6 +118,12 @@ def apple_auth_view(request):
     # Apple only sends email on first sign-in; prefer token value
     resolved_email = email or apple_payload.get("email") or ""
 
+    # real_user_status: 0=unsupported, 1=unknown, 2=likely real person
+    raw_real_user_status = apple_payload.get("real_user_status")
+    real_user_status_str = (
+        str(raw_real_user_status) if raw_real_user_status is not None else ""
+    )
+
     with transaction.atomic():
         try:
             apple_profile = AppleAuthProfile.objects.select_related("user").get(
@@ -125,9 +131,15 @@ def apple_auth_view(request):
             )
             user = apple_profile.user
             is_new_user = False
+            update_fields = ["updated_at"]
             if full_name and not apple_profile.full_name:
                 apple_profile.full_name = full_name
-                apple_profile.save(update_fields=["full_name", "updated_at"])
+                update_fields.append("full_name")
+            if real_user_status_str and not apple_profile.real_user_status:
+                apple_profile.real_user_status = real_user_status_str
+                update_fields.append("real_user_status")
+            if len(update_fields) > 1:
+                apple_profile.save(update_fields=update_fields)
             if full_name and not user.full_name:
                 user.full_name = full_name
                 user.save(update_fields=["full_name"])
@@ -150,6 +162,7 @@ def apple_auth_view(request):
                 apple_id=apple_user_id,
                 email=resolved_email,
                 full_name=full_name or "",
+                real_user_status=real_user_status_str,
             )
             is_new_user = True
 
@@ -188,6 +201,9 @@ def apple_auth_view(request):
         {
             "user": user.id,
             "verified": True,
+            "is_new_user": is_new_user,
+            "full_name": user.full_name or "",
+            "email": resolved_email,
             "message": "Apple authentication successful.",
             "access": tokens["access"],
             "refresh": tokens["refresh"],
@@ -349,6 +365,7 @@ def google_auth_view(request):
         {
             "user": user.id,
             "verified": True,
+            "is_new_user": is_new_user,
             "message": "Google authentication successful.",
             "access": tokens["access"],
             "refresh": tokens["refresh"],

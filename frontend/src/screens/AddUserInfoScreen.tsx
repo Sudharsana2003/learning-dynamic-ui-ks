@@ -8,6 +8,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import KSLogo from '@assets/KS Logo.svg';
 import { typography } from 'theme/typography';
 import { sendOtp } from 'api/auth';
+import { updateUserProfile } from '../api/user';
 import { getErrorMessage } from 'utils/error.';
 import { addUserInfoSchema } from '../schemas/validationSchemas';
 import InfoIcon from '@assets/videoPlayer/episodeDrawerIcons/InfoIcon';
@@ -22,7 +23,8 @@ import { useTheme } from '../contexts/ThemeContext';
 const AddUserInfoScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { phoneNumber, countryCode } = route.params;
+  const { phoneNumber, countryCode, accessToken, prefillName } = route.params;
+  const isSocialFlow = !!accessToken;
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
 
@@ -31,10 +33,10 @@ const AddUserInfoScreen: React.FC = () => {
   const [apiError, setApiError] = useState<string | null>(null);
 
   // Initialize analytics
-  useScreenAnalytics('AddUserInfoScreen', { from_phone_verification: true });
-  const { logRegistration } = useAuthAnalytics();
+  useScreenAnalytics('AddUserInfoScreen', { from_phone_verification: !isSocialFlow });
+  useAuthAnalytics();
 
-  const [fullName, setFullName] = useState('');
+  const [fullName, setFullName] = useState(prefillName || '');
   const [dob, setDob] = useState('');
   const [calendarVisible, setCalendarVisible] = useState(false);
 
@@ -57,23 +59,26 @@ const AddUserInfoScreen: React.FC = () => {
 
     setLoading(true);
     try {
-      // Track registration info completion
       AnalyticsService.logEvent('registration_info_completed', {
-        registration_method: 'phone',
+        registration_method: isSocialFlow ? 'social' : 'phone',
         has_name: !!fullName,
         has_dob: !!dob,
         flow_step: 'user_info_collection',
       });
 
-      // Backend request
-      const SendOTPRes = await sendOtp(countryCode.replace('+', ''), phoneNumber, fullName, dob);
-      navigation.navigate('OTPPage', {
-        verificationId: String(SendOTPRes?.data?.verificationId),
-        phoneNumber,
-        countryCode,
-      });
+      if (isSocialFlow) {
+        const [d, m, y] = dob.split('/');
+        await updateUserProfile({ full_name: fullName, date_of_birth: `${y}-${m}-${d}` });
+        navigation.navigate('VerificationPage', { accessToken });
+      } else {
+        const SendOTPRes = await sendOtp(countryCode.replace('+', ''), phoneNumber, fullName, dob);
+        navigation.navigate('OTPPage', {
+          verificationId: String(SendOTPRes?.data?.verificationId),
+          phoneNumber,
+          countryCode,
+        });
+      }
     } catch (err) {
-      // API error displayed above the button
       setApiError(getErrorMessage(err) || t('add_user_info_screen.something_went_wrong'));
     } finally {
       setLoading(false);

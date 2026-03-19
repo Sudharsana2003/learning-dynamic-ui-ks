@@ -194,7 +194,15 @@ const LoginPage: React.FC = () => {
           platform: Platform.OS,
         });
         resetAuthErrorHandling();
-        navigation.navigate('VerificationPage', { accessToken: res.data.access });
+        if (res.data.is_new_user) {
+          await AsyncStorage.setItem('isNewUser', 'true');
+          navigation.navigate('AddUserInfoScreen', {
+            accessToken: res.data.access,
+            prefillName: fullName || undefined,
+          });
+        } else {
+          navigation.navigate('VerificationPage', { accessToken: res.data.access });
+        }
       }
     } catch (err: any) {
       if (err.code === 'SIGN_IN_CANCELLED') return;
@@ -244,7 +252,16 @@ const LoginPage: React.FC = () => {
         await identifyUser(String(res.data.user), { login_method: 'apple' });
         await trackEvent('user_logged_in_mobile', { login_method: 'apple', platform: Platform.OS });
         resetAuthErrorHandling();
-        navigation.navigate('VerificationPage', { accessToken: res.data.access });
+        const nameToUse = resolvedFullName || res.data.full_name || undefined;
+        if (res.data.is_new_user) {
+          await AsyncStorage.setItem('isNewUser', 'true');
+          navigation.navigate('AddUserInfoScreen', {
+            accessToken: res.data.access,
+            prefillName: nameToUse,
+          });
+        } else {
+          navigation.navigate('VerificationPage', { accessToken: res.data.access });
+        }
       }
     } catch (err: any) {
       if (err.code === 'ERR_REQUEST_CANCELED') return;
