@@ -72,6 +72,9 @@ export type RootStackParamList = {
     };
   };
 
+  // Manage active subscription
+  ManageMembershipScreen: undefined;
+
   // Genre Screen
   GenreScreen: { genreId: number; genreName: string };
 

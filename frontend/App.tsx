@@ -98,6 +98,7 @@ import { extractReferralCodeFromUrl, storePendingReferralCode } from "./src/util
 import { useVersionCheck } from "./src/hooks/useVersionCheck";
 import { openAppStore } from './src/components/AppUpdatePopUp';
 import WeekendPassScreen  from "./src/components/video/WeekendPassScreen";
+import ManageMembershipScreen from "./src/screens/ManageMembershipScreen";
 
 import LoginPage from "./src/screens/LoginFlow/LoginPage";
 import EmailLoginPage from "./src/screens/LoginFlow/EmailLoginPage";
@@ -666,6 +667,10 @@ export default function App() {
                                 <Stack.Screen
                                   name="MembershipScreen"
                                   component={MembershipScreen}
+                                />
+                                <Stack.Screen
+                                  name="ManageMembershipScreen"
+                                  component={ManageMembershipScreen}
                                 />
                                 <Stack.Screen
                                   name="MembershipList"
