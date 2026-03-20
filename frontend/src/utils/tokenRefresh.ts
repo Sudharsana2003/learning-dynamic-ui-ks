@@ -16,6 +16,11 @@ const tokenRefreshClient = axios.create({
   },
 });
 
+/** Update tokenRefreshClient base URL at runtime. */
+export const updateTokenRefreshClientBaseUrl = (baseUrl: string): void => {
+  tokenRefreshClient.defaults.baseURL = baseUrl;
+};
+
 /**
  * Refresh access token using refresh token
  * This is a standalone function that doesn't use the main apiClient to avoid circular dependencies

@@ -31,8 +31,6 @@ import { validateToken } from '../api/auth';
 import { authManager } from '../utils/AuthManager';
 import { performCacheCleanup, getCacheStats } from '../utils/cacheManager';
 import { useNetworkCheck } from './useNetworkCheck';
-import { getApiBaseUrlForEnv } from '../config/apiConfig';
-import { updateApiClientBaseUrl } from '../api/apiClient';
 
 /**
  * Initialization phases for granular progress tracking
@@ -153,11 +151,19 @@ export const useAppInitialization = (options: UseAppInitializationOptions = {}) 
   const [retryTrigger, setRetryTrigger] = useState(0); // Trigger for retries
 
   // Load fonts
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Roboto_600SemiBold,
     Roboto_400Regular,
     Roboto_700Bold,
   });
+
+  // Log font loading issues for debugging
+  useEffect(() => {
+    if (fontError) {
+      console.error('[Init] Font loading error:', fontError);
+    }
+    console.log('[Init] Fonts loaded:', fontsLoaded, 'Error:', fontError?.message || 'none');
+  }, [fontsLoaded, fontError]);
 
   // Network connectivity
   const { isChecking: isCheckingNetwork, checkNetwork } = useNetworkCheck();
@@ -268,16 +274,31 @@ export const useAppInitialization = (options: UseAppInitializationOptions = {}) 
   }, [state.showSplash, opts.maxSplashDuration]);
 
   /**
-   * Phase 2: Font Loading
+   * Phase 2: Font Loading (with 5s timeout to prevent indefinite stall)
    */
   useEffect(() => {
-    if (state.currentPhase === InitializationPhase.FONTS) {
-      if (fontsLoaded) {
-        setState((prev) => ({ ...prev, fontsLoaded: true }));
-        updatePhase(InitializationPhase.NETWORK, 35);
+    if (state.currentPhase !== InitializationPhase.FONTS) return;
+
+    if (fontsLoaded || fontError) {
+      if (fontError) {
+        console.warn(
+          '[Init] Fonts failed to load, proceeding with system fonts:',
+          fontError.message
+        );
       }
+      setState((prev) => ({ ...prev, fontsLoaded: fontsLoaded }));
+      updatePhase(InitializationPhase.NETWORK, 35);
+      return;
     }
-  }, [state.currentPhase, fontsLoaded, updatePhase]);
+
+    // Timeout: proceed without custom fonts after 2s (system fonts used as fallback)
+    const timeout = setTimeout(() => {
+      console.warn('[Init] Font loading timed out after 2s, proceeding with system fonts');
+      updatePhase(InitializationPhase.NETWORK, 35);
+    }, 2000);
+
+    return () => clearTimeout(timeout);
+  }, [state.currentPhase, fontsLoaded, fontError, updatePhase]);
 
   /**
    * Phase 3: Network Check
@@ -371,20 +392,6 @@ export const useAppInitialization = (options: UseAppInitializationOptions = {}) 
           }
         } catch (error) {
           console.warn('[Cache] Cache management failed, continuing:', error);
-        }
-
-        // Resolve saved environment before AUTH phase so apiClient points
-        // to the correct backend (e.g. staging) before validateToken() fires.
-        // Without this, a staging token would be validated against production.
-        try {
-          const envKey = __DEV__ ? 'KS_BACKEND_ENVIRONMENT_DEV' : 'KS_BACKEND_ENVIRONMENT';
-          const savedEnv = await AsyncStorage.getItem(envKey);
-          if (savedEnv === 'local' || savedEnv === 'staging' || savedEnv === 'production') {
-            updateApiClientBaseUrl(getApiBaseUrlForEnv(savedEnv));
-            console.log(`[Init] API client URL set to ${savedEnv} before auth check`);
-          }
-        } catch (error) {
-          console.warn('[Init] Failed to resolve saved environment, using default:', error);
         }
 
         updatePhase(InitializationPhase.AUTH, 65);
