@@ -1,7 +1,8 @@
 {
   "common": {
     "ok": "OK",
-    "retry": "Retry"
+    "retry": "Retry",
+    "back": "Back"
   },
   "forced_update_screen": {
     "title": "Update Required",
@@ -684,31 +685,31 @@
     "retry": "Retry",
     "no_episodes": "No episodes available",
     "no_episodes_description": "This season doesn't have any episodes yet"
-    },
-    "episode_modal": {
-        "synopsis": "Synopsis",
-        "episodes": "Episodes",
-        "episodes_count": "{{count}} episodes",
-        "no_image": "No Image",
-        "rated": "{{rating}} ({{total}}) Rated",
-        "rating_gate_message": "Discover 3 episodes before you rate."
-    },
-    "synopsis_tab": {
-        "more_like_this": "More Like this",
-        "no_image": "No Image",
-        "unknown": "Unknown"
-    },
-    "entry_screen": {
-        "redirecting": "Redirecting…"
-    },
-    "video_loading_screen": {
-        "loading_video": "Loading video...",
-        "episode_number": "Episode {{number}}"
-    },
-    "membership_list": {
-        "active": "Active",
-        "no_tips_available": "No tips available"
-    },
+  },
+  "episode_modal": {
+    "synopsis": "Synopsis",
+    "episodes": "Episodes",
+    "episodes_count": "{{count}} episodes",
+    "no_image": "No Image",
+    "rated": "{{rating}} ({{total}}) Rated",
+    "rating_gate_message": "Discover 3 episodes before you rate."
+  },
+  "synopsis_tab": {
+    "more_like_this": "More Like this",
+    "no_image": "No Image",
+    "unknown": "Unknown"
+  },
+  "entry_screen": {
+    "redirecting": "Redirecting…"
+  },
+  "video_loading_screen": {
+    "loading_video": "Loading video...",
+    "episode_number": "Episode {{number}}"
+  },
+  "membership_list": {
+    "active": "Active",
+    "no_tips_available": "No tips available"
+  },
   "season": {
     "default_title": "Season {{number}}"
   },
@@ -749,5 +750,27 @@
     "off": "OFF",
     "see_details": "See Details",
     "from": "From"
+  },
+  "manage_membership": {
+    "title": "Manage Membership",
+    "membership": "Membership",
+    "member_since": "Member since",
+    "next_payment": "Next payment",
+    "expires_on": "Expires on",
+    "on_date": "On {{date}}",
+    "effect_notice": "Whichever option you choose, it will take effect on {{date}}. You'll still be able to continue watching dramas before then.",
+    "cancel_title": "Cancel Membership",
+    "cancel_confirm": "To cancel your membership, manage your subscription through the app store.",
+    "go_to_store": "Manage in Store",
+    "cancel_membership": "Cancel Membership",
+    "cancel_action": "Cancel",
+    "cancel_warning": "Cancelling your membership means losing membership authority for unlimited access to all series after {{date}}."
+  },
+  "premium_membership_card": {
+    "header_sub": "Premium Membership",
+    "manage_button": "✦ MANAGE →",
+    "member_since": "Member Since",
+    "days_left": "days left",
+    "valid_until": "Valid Until"
   }
 }

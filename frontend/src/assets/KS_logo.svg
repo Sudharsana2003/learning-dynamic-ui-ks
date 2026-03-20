@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: none;
+      }
+
+      .cls-2 {
+        fill: url(#linear-gradient);
+      }
+
+      .cls-3 {
+        isolation: isolate;
+      }
+
+      .cls-4 {
+        fill: #fff;
+      }
+
+      .cls-5 {
+        mix-blend-mode: overlay;
+        opacity: .5;
+      }
+
+      .cls-6 {
+        clip-path: url(#clippath);
+      }
+    </style>
+    <clipPath id="clippath">
+      <path class="cls-1" d="M866.29,179.92h-212.19c-50.33,0-98.55,20.24-133.81,56.15l-126.98,129.36v-185.51h-48.09c-103.55,0-187.5,83.95-187.5,187.5v289.16c0,103.55,83.95,187.5,187.5,187.5h48.09v-478.65l147,146.57-147,146.58,126.98,129.35c35.26,35.92,83.48,56.15,133.81,56.15h212.19l-325.98-332.08,325.98-332.08Z"/>
+    </clipPath>
+    <linearGradient id="linear-gradient" x1="-2966.36" y1="-7782.35" x2="-2256.39" y2="-7782.35" gradientTransform="translate(3102.92 8290.18)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f16623"/>
+      <stop offset=".3" stop-color="#e71f2c"/>
+      <stop offset="1" stop-color="#991c4a"/>
+    </linearGradient>
+  </defs>
+  <g class="cls-3">
+    <g id="Layer_1" data-name="Layer 1">
+      <rect x="0" y="0" width="1024" height="1024" rx="212.5" ry="212.5"/>
+      <path class="cls-4" d="M378.66,673.18l161.64-161.18-161.64-161.18M540.31,511.99"/>
+      <g class="cls-6">
+        <g>
+          <rect class="cls-2" x="136.56" y="115.38" width="709.97" height="784.9" transform="translate(999.38 16.28) rotate(90)"/>
+          <g class="cls-5">
+            <rect class="cls-2" x="136.56" y="115.38" width="709.97" height="784.9" transform="translate(999.38 16.28) rotate(90)"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
