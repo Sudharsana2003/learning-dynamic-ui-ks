@@ -93,6 +93,19 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.445271163842-71561i329credsu5k4g27adl5ccbplh8"
         }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Premium",
+            "ios": "./src/assets/premium_ks.png",
+            "android": {
+              "foregroundImage": "./src/assets/premium_ks.png",
+              "backgroundColor": "#000000"
+            }
+          }
+        ]
       ]
     ],
     "notification": {

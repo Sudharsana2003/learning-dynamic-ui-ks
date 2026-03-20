@@ -17,7 +17,7 @@ repos:
     hooks:
       - id: isort
         files: ^backend/
-        exclude: ^backend/(venv|\.venv|migrations)/
+        exclude: ^backend/(venv|\.venv|.*/migrations)/
         args: ["--profile", "black"]
 
   # Python linting

@@ -31,6 +31,8 @@ import {
   toggleNotificationPreference,
   getNotificationPreferenceFromServer,
 } from '@/utils/notificationPreferences';
+import { getPremiumIconEnabled, setPremiumIcon } from '@/utils/appIconPreferences';
+import { SubscriptionService } from '../services/SubscriptionService';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -41,6 +43,7 @@ import { ThemeColors } from '../theme/colors';
 
 import ClearCacheModal from '@/components/settingsScreen/ClearCacheModal';
 import DeleteAccountModal from '@/components/settingsScreen/DeleteAccountModal';
+import PremiumIconModal from '@/components/settingsScreen/PremiumIconModal';
 import ThemeSelectionModal from '@/components/settingsScreen/ThemeSelectionModal';
 import { useMultiTap } from '../hooks/useMultiTap';
 import { useEnvironmentSwitch } from '../contexts/EnvironmentSwitchContext';
@@ -73,6 +76,10 @@ const SettingsScreen = () => {
     await setEnvironment(env);
     await signOut();
   };
+  const [premiumIconEnabled, setPremiumIconEnabled] = useState(false);
+  const [premiumIconModalVisible, setPremiumIconModalVisible] = useState(false);
+  const [premiumIconPendingValue, setPremiumIconPendingValue] = useState(false);
+  const [hasSubscription, setHasSubscription] = useState(false);
 
   // Get cached language data from contexts
   const {
@@ -146,6 +153,19 @@ const SettingsScreen = () => {
 
   // Initialize error handling
   const { handleError, error: settingsError, hasError, clearError } = useErrorHandling();
+
+  // Load subscription status and persisted icon preference
+  useEffect(() => {
+    const loadPremiumState = async () => {
+      const [iconEnabled, subscribed] = await Promise.all([
+        getPremiumIconEnabled(),
+        SubscriptionService.hasActiveSubscription(),
+      ]);
+      setPremiumIconEnabled(iconEnabled);
+      setHasSubscription(subscribed);
+    };
+    loadPremiumState();
+  }, []);
 
   // Load cache size and notification preference on component mount
   useEffect(() => {
@@ -232,6 +252,26 @@ const SettingsScreen = () => {
         fallbackMessage: 'Failed to update notification preference. Please try again.',
         retryCallback: () => handleNotificationToggle(value),
       });
+    }
+  };
+
+  const handlePremiumIconToggle = (value: boolean) => {
+    if (Platform.OS === 'android') {
+      setPremiumIconPendingValue(value);
+      setPremiumIconModalVisible(true);
+    } else {
+      applyPremiumIcon(value);
+    }
+  };
+
+  const applyPremiumIcon = async (value: boolean) => {
+    const previous = premiumIconEnabled;
+    setPremiumIconEnabled(value);
+    try {
+      await setPremiumIcon(value);
+      await trackEvent('premium_icon_toggled', { enabled: value, platform: Platform.OS });
+    } catch {
+      setPremiumIconEnabled(previous);
     }
   };
 
@@ -327,6 +367,26 @@ const SettingsScreen = () => {
               />
             </View>
           </View>
+
+          {/* Premium App Icon — only for subscribers */}
+          {hasSubscription && (
+            <View style={styles.menuItem}>
+              <View style={styles.menuItemText}>
+                <ThemeIcon color={colors.text.primary} />
+                <GlobalText style={[typography.bodyText, styles.menuText]}>
+                  {t('settings_screen.premium_icon', 'Premium App Icon')}
+                </GlobalText>
+              </View>
+              <View style={styles.switchContainer}>
+                <Switch
+                  value={premiumIconEnabled}
+                  onValueChange={handlePremiumIconToggle}
+                  trackColor={{ false: '#C9A84C', true: '#CF2E4E' }}
+                  thumbColor={premiumIconEnabled ? '#FFFFFF' : '#f4f3f4'}
+                />
+              </View>
+            </View>
+          )}
 
           {/* Auto Play Next Episode toggle */}
           <View style={styles.menuItem}>
@@ -440,6 +500,16 @@ const SettingsScreen = () => {
         <DeleteAccountModal
           visible={deleteAccountModalVisible}
           onClose={() => setDeleteAccountModalVisible(false)}
+        />
+
+        <PremiumIconModal
+          visible={premiumIconModalVisible}
+          enabling={premiumIconPendingValue}
+          onClose={() => setPremiumIconModalVisible(false)}
+          onConfirm={() => {
+            setPremiumIconModalVisible(false);
+            applyPremiumIcon(premiumIconPendingValue);
+          }}
         />
 
         <AppLanguageSelectionModal
