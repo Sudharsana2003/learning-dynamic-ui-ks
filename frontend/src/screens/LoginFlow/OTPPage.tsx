@@ -27,6 +27,7 @@ import {
   resendEmailOtp,
 } from 'api/auth';
 import * as SecureStore from 'expo-secure-store';
+import { getPendingReferralCode, clearPendingReferralCode } from '@/utils/pendingReferral';
 import { otpSchema } from '@/schemas/validationSchemas';
 import { getErrorMessage } from 'utils/error.';
 import { resetAuthErrorHandling } from '@/api/apiClient';
@@ -143,12 +144,14 @@ const OTPPage: React.FC = () => {
     setLoading(true);
     try {
       const code = otp;
+      const pendingReferralCode = await getPendingReferralCode();
 
       if (isEmailLogin) {
         // Email OTP verification
-        const res = await verifyEmailOtp(currentVerificationId, email, code);
+        const res = await verifyEmailOtp(currentVerificationId, email, code, pendingReferralCode);
 
         if (res?.data?.verified && res?.data?.access) {
+          if (pendingReferralCode) await clearPendingReferralCode();
           await SecureStore.setItemAsync('accessToken', res.data.access);
           await SecureStore.setItemAsync('refreshToken', res.data.refresh);
           await SecureStore.setItemAsync('userId', String(res.data.user));
@@ -203,10 +206,12 @@ const OTPPage: React.FC = () => {
             currentVerificationId,
             fullPhoneNumber,
             code,
-            device_id
+            device_id,
+            pendingReferralCode
           );
 
           if (res?.data?.verified && res?.data?.access) {
+            if (pendingReferralCode) await clearPendingReferralCode();
             await SecureStore.setItemAsync('accessToken', res.data.access);
             await SecureStore.setItemAsync('refreshToken', res.data.refresh);
             await SecureStore.setItemAsync('userId', String(res.data.user));
@@ -236,9 +241,15 @@ const OTPPage: React.FC = () => {
             integrityError
           );
 
-          const res = await verifyOtp(currentVerificationId, fullPhoneNumber, code);
+          const res = await verifyOtp(
+            currentVerificationId,
+            fullPhoneNumber,
+            code,
+            pendingReferralCode
+          );
 
           if (res?.data?.verified && res?.data?.access) {
+            if (pendingReferralCode) await clearPendingReferralCode();
             await SecureStore.setItemAsync('accessToken', res.data.access);
             await SecureStore.setItemAsync('refreshToken', res.data.refresh);
             await SecureStore.setItemAsync('userId', String(res.data.user));

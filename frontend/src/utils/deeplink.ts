@@ -23,7 +23,7 @@ export function buildAppPath(type: DeepLinkType, params: Record<string, any> = {
     case 'referral': {
       const { code } = params;
       if (!code) return '';
-      return code;
+      return `referral/${code}`;
     }
     default:
       return '';

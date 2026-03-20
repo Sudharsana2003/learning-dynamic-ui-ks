@@ -147,26 +147,30 @@ export const appleSignIn = (
   identity_token: string,
   full_name?: string,
   email?: string,
-  device_info?: Record<string, any>
+  device_info?: Record<string, any>,
+  referral_code?: string | null
 ) =>
   apiClient.post('/user/apple_auth/', {
     identity_token,
     ...(full_name && { full_name }),
     ...(email && { email }),
     ...(device_info && { device_info }),
+    ...(referral_code && { referral_code }),
   });
 
 export const googleSignIn = (
   id_token: string,
   full_name?: string,
   email?: string,
-  device_info?: Record<string, any>
+  device_info?: Record<string, any>,
+  referral_code?: string | null
 ) =>
   apiClient.post('/user/google_auth/', {
     id_token,
     ...(full_name && { full_name }),
     ...(email && { email }),
     ...(device_info && { device_info }),
+    ...(referral_code && { referral_code }),
   });
 
 // Email authentication

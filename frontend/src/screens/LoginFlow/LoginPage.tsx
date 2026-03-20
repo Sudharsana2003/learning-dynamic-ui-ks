@@ -22,6 +22,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as AppleAuthentication from 'expo-apple-authentication';
 
 import { checkUserExists, sendOtp, appleSignIn, googleSignIn } from '@/api/auth';
+import { getPendingReferralCode, clearPendingReferralCode } from '@/utils/pendingReferral';
 import { phoneNumberSchema } from '@/schemas/validationSchemas';
 import { useAuthAnalytics } from '@/hooks/useAnalytics';
 import AnalyticsService from '@/services/AnalyticsService';
@@ -183,10 +184,19 @@ const LoginPage: React.FC = () => {
         ...(await getNetworkInfo()),
       };
 
+      const pendingReferralCode = await getPendingReferralCode();
+
       setLoading(true);
-      const res = await googleSignIn(idToken, fullName, googleUser.email ?? undefined, deviceInfo);
+      const res = await googleSignIn(
+        idToken,
+        fullName,
+        googleUser.email ?? undefined,
+        deviceInfo,
+        pendingReferralCode
+      );
 
       if (res?.data?.access) {
+        if (pendingReferralCode) await clearPendingReferralCode();
         await SecureStore.setItemAsync('accessToken', res.data.access);
         await SecureStore.setItemAsync('refreshToken', res.data.refresh);
         await SecureStore.setItemAsync('userId', String(res.data.user));
@@ -239,15 +249,19 @@ const LoginPage: React.FC = () => {
         ...(await getNetworkInfo()),
       };
 
+      const pendingReferralCode = await getPendingReferralCode();
+
       setLoading(true);
       const res = await appleSignIn(
         identityToken,
         resolvedFullName,
         email ?? undefined,
-        deviceInfo
+        deviceInfo,
+        pendingReferralCode
       );
 
       if (res?.data?.access) {
+        if (pendingReferralCode) await clearPendingReferralCode();
         await SecureStore.setItemAsync('accessToken', res.data.access);
         await SecureStore.setItemAsync('refreshToken', res.data.refresh);
         await SecureStore.setItemAsync('userId', String(res.data.user));

@@ -86,6 +86,7 @@ def apple_auth_view(request):
     email = request.data.get("email")
     device_info = request.data.get("device_info")
     platform = request.data.get("platform", "ios")
+    referral_code = request.data.get("referral_code")
 
     if not identity_token:
         return JsonResponse({"error": "identity_token is required."}, status=400)
@@ -176,6 +177,16 @@ def apple_auth_view(request):
         )
 
     ReferralService.ensure_user_has_code(user)
+
+    if is_new_user and referral_code:
+        success, message = ReferralService.process_signup_referral(
+            referred_user=user, referral_code=referral_code, request=request
+        )
+        if success:
+            logger.info(f"Referral processed for apple user {user.id}: {message}")
+        else:
+            logger.warning(f"Referral failed for apple user {user.id}: {message}")
+
     track_api_login(request, user, device_info)
     user_logged_in.send(sender=user.__class__, request=request, user=user)
 
@@ -254,6 +265,7 @@ def google_auth_view(request):
     email = request.data.get("email")
     device_info = request.data.get("device_info")
     platform = request.data.get("platform", "android")
+    referral_code = request.data.get("referral_code")
 
     if not id_token_value:
         return JsonResponse({"error": "id_token is required."}, status=400)
@@ -340,6 +352,16 @@ def google_auth_view(request):
         )
 
     ReferralService.ensure_user_has_code(user)
+
+    if is_new_user and referral_code:
+        success, message = ReferralService.process_signup_referral(
+            referred_user=user, referral_code=referral_code, request=request
+        )
+        if success:
+            logger.info(f"Referral processed for google user {user.id}: {message}")
+        else:
+            logger.warning(f"Referral failed for google user {user.id}: {message}")
+
     track_api_login(request, user, device_info)
     user_logged_in.send(sender=user.__class__, request=request, user=user)
 

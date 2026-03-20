@@ -23,7 +23,8 @@
         "UIBackgroundModes": ["fetch"]
       },
       "entitlements": {
-        "com.apple.developer.applesignin": ["Default"]
+        "com.apple.developer.applesignin": ["Default"],
+        "com.apple.developer.associated-domains": ["applinks:kadhaishorts.com"]
       }
     },
     "android": {
@@ -52,6 +53,11 @@
               "scheme": "https",
               "host": "kadhaishorts.com",
               "pathPrefix": "/trailer"
+            },
+            {
+              "scheme": "https",
+              "host": "kadhaishorts.com",
+              "pathPrefix": "/referral"
             }
           ],
           "category": [

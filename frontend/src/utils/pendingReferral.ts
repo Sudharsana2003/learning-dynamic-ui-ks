@@ -1,14 +1,13 @@
 import * as SecureStore from 'expo-secure-store';
 
 const KEY = 'pending_referral_code';
-const KNOWN_PATHS = ['video', 'trailer', 'coins'];
 
 export function extractReferralCodeFromUrl(url: string): string | null {
-  const match = url.match(/(?:kadhaishorts\.com\/|kadhaishorts:\/\/)([^/?#\s/]+)(?:[/?#]|$)/);
+  const match = url.match(
+    /(?:kadhaishorts\.com\/|kadhaishorts:\/\/)referral\/([^/?#\s]+)(?:[/?#]|$)/
+  );
   if (!match) return null;
-  const segment = match[1];
-  if (KNOWN_PATHS.includes(segment)) return null;
-  return segment;
+  return match[1];
 }
 
 export async function storePendingReferralCode(code: string): Promise<void> {
