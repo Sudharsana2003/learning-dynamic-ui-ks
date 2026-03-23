@@ -123,7 +123,8 @@
   "quality_selection_modal": {
     "accessibility_label": "মান নির্বাচন মডাল",
     "title": "ভিডিও মান",
-    "select_quality_accessibility_label": "ভিডিও মান {{quality}} নির্বাচন করুন"
+    "select_quality_accessibility_label": "ভিডিও মান {{quality}} নির্বাচন করুন",
+    "premium_badge": "প্রিমিয়াম"
   },
   "add_user_info_screen": {
     "title": "আমাদের আপনার সম্পর্কে বলুন",

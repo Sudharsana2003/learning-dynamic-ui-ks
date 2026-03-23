@@ -1,12 +1,13 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, FlatList } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import HDVideoIconWhite from '@assets/videoPlayer/SettingsDrawerIcons/hd-video-icon-white.svg';
 import TickIcon from '@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg';
 import BottomSheet from '../common/BottomSheet';
 import { typography } from 'theme/typography';
 import { useTranslation } from 'react-i18next';
-import { getQualityDisplayLabel } from '../../utils/qualityBandwidthUtils';
+import { getQualityDisplayLabel, isQualityAccessible } from '../../utils/qualityBandwidthUtils';
 import { useTheme } from '../../contexts/ThemeContext';
 
 type Props = {
@@ -15,6 +16,9 @@ type Props = {
   qualities: string[];
   selectedQuality: string;
   onSelectQuality: (quality: string) => void;
+  isMember: boolean;
+  hdQualityEnabled: boolean;
+  onUpgradePress: () => void;
 };
 
 const QualitySelectionModal: React.FC<Props> = ({
@@ -23,6 +27,9 @@ const QualitySelectionModal: React.FC<Props> = ({
   qualities,
   selectedQuality,
   onSelectQuality,
+  isMember,
+  hdQualityEnabled,
+  onUpgradePress,
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -62,11 +69,18 @@ const QualitySelectionModal: React.FC<Props> = ({
         keyExtractor={(item) => item}
         renderItem={({ item }) => {
           const isSelected = item === selectedQuality;
+          const isLocked = !isQualityAccessible(item, isMember, hdQualityEnabled);
+
           return (
             <TouchableOpacity
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                onSelectQuality(item);
+                if (isLocked) {
+                  onClose();
+                  onUpgradePress();
+                } else {
+                  onSelectQuality(item);
+                }
               }}
               style={{
                 flexDirection: 'row',
@@ -81,11 +95,37 @@ const QualitySelectionModal: React.FC<Props> = ({
                   ...typography.bodyText,
                   color: isSelected ? colors.text.primary : colors.text.muted,
                   fontWeight: isSelected ? '600' : '400',
+                  opacity: isLocked ? 0.5 : 1,
                 }}
               >
                 {getQualityDisplayLabel(item)}
               </Text>
-              {isSelected && <TickIcon width={20} height={20} color={colors.ui.accent} />}
+              {isLocked ? (
+                <LinearGradient
+                  colors={['#F9D684', '#FBF1BF']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{
+                    borderRadius: 20,
+                    paddingHorizontal: 10,
+                    paddingVertical: 3,
+                  }}
+                >
+                  <Text
+                    style={{
+                      ...typography.caption,
+                      color: colors.premium.text,
+                      fontWeight: '700',
+                      fontSize: 10,
+                      letterSpacing: 0.8,
+                    }}
+                  >
+                    {t('quality_selection_modal.premium_badge', { defaultValue: 'PREMIUM' })}
+                  </Text>
+                </LinearGradient>
+              ) : (
+                isSelected && <TickIcon width={20} height={20} color={colors.ui.accent} />
+              )}
             </TouchableOpacity>
           );
         }}

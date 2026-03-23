@@ -35,6 +35,35 @@ export const validateQuality = (quality: string): string => {
 };
 
 /**
+ * Quality levels that require an active membership to select.
+ * Normal users see these as locked in the quality picker.
+ */
+export const PREMIUM_QUALITY_LEVELS = new Set(['1080p', '720p']);
+
+/**
+ * Returns true if the quality level requires a membership.
+ */
+export const isPremiumQuality = (quality: string): boolean => {
+  return PREMIUM_QUALITY_LEVELS.has(quality);
+};
+
+/**
+ * Returns true if the user can access the given quality level.
+ * Members unlock all premium qualities.
+ * Free users with enable_hd_quality flag can access 720p only — 1080p still requires membership.
+ */
+export const isQualityAccessible = (
+  quality: string,
+  isMember: boolean,
+  hdQualityEnabled: boolean
+): boolean => {
+  if (!isPremiumQuality(quality)) return true;
+  if (isMember) return true;
+  if (hdQualityEnabled && quality === '720p') return true;
+  return false;
+};
+
+/**
  * Returns all available quality options with metadata.
  * @returns Array of quality objects with key and bandwidth
  */
@@ -178,4 +207,32 @@ export const applyQualityToBunnyUrl = (baseUrl: string, quality: string): string
  */
 export const isBunnyUrl = (url: string): boolean => {
   return url.includes('.b-cdn.net') || url.includes('bcdn_token=');
+};
+
+/**
+ * Returns the stream URL with the appropriate quality applied, respecting
+ * membership caps. Free users are capped at 480p even in "auto" mode —
+ * Cloudflare's uncapped ABR would otherwise pick 720p/1080p on fast networks.
+ *
+ * @param url Raw stream URL from backend
+ * @param quality Current quality selection (e.g. "auto", "720p")
+ * @param isMember Whether the user has an active membership
+ * @param provider CDN provider ("cloudflare" | "bunny")
+ * @returns URL with bandwidth hint or filename set for the effective quality
+ */
+export const getEffectiveStreamUrl = (
+  url: string,
+  quality: string,
+  isMember: boolean,
+  provider: string
+): string => {
+  if (!url) return url;
+
+  // Free users on "auto" are capped at 480p so the CDN's ABR cannot exceed it
+  const effectiveQuality = !isMember && quality === 'auto' ? '480p' : quality;
+
+  if (provider === 'bunny') {
+    return applyQualityToBunnyUrl(url, effectiveQuality);
+  }
+  return applyCloudflareQuality(url, effectiveQuality);
 };

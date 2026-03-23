@@ -123,7 +123,8 @@
   "quality_selection_modal": {
     "accessibility_label": "गुणवत्ता चयन मॉडल",
     "title": "वीडियो गुणवत्ता",
-    "select_quality_accessibility_label": "वीडियो गुणवत्ता {{quality}} चुनें"
+    "select_quality_accessibility_label": "वीडियो गुणवत्ता {{quality}} चुनें",
+    "premium_badge": "प्रीमियम"
   },
   "add_user_info_screen": {
     "title": "हमें अपने बारे में बताएं",

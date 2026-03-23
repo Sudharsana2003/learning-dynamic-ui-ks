@@ -45,6 +45,7 @@ class FeatureFlagService {
             'enable_screenshot_protection',
             'enable_screenrecord_protection',
             'enable_weekend_pass',
+            'enable_hd_quality',
           ],
         },
       });
@@ -74,6 +75,11 @@ class FeatureFlagService {
           scope: 'global',
           allow_posthog_override: false,
         },
+        enable_hd_quality: {
+          enabled: false,
+          scope: 'global',
+          allow_posthog_override: false,
+        },
       };
     }
   }
@@ -96,6 +102,11 @@ class FeatureFlagService {
   async isWeekendPassEnabled(): Promise<boolean> {
     const flags = await this.getFlags();
     return flags.enable_weekend_pass?.enabled ?? false;
+  }
+
+  async isHdQualityEnabled(): Promise<boolean> {
+    const flags = await this.getFlags();
+    return flags.enable_hd_quality?.enabled ?? false;
   }
 
   async refreshFlags(): Promise<void> {

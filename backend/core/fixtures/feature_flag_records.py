@@ -96,4 +96,15 @@ feature_flag_records = [
         "scope": "global",
         "allow_posthog_override": False,
     },
+    {
+        "key": "enable_hd_quality",
+        "enabled": False,
+        "description": (
+            "Allow normal (non-subscribed) users to access 720p quality. "
+            "When enabled, free users can select and stream at 720p without a subscription. "
+            "When disabled, free users are capped at 480p and 720p/1080p require a membership."
+        ),
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
 ]

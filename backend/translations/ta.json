@@ -118,7 +118,8 @@
   "quality_selection_modal": {
     "accessibility_label": "தர தேர்வு மாடல்",
     "title": "வீடியோ தரம்",
-    "select_quality_accessibility_label": "வீடியோ தரம் {{quality}} தேர்வு செய்யவும்"
+    "select_quality_accessibility_label": "வீடியோ தரம் {{quality}} தேர்வு செய்யவும்",
+    "premium_badge": "பிரீமியம்"
   },
   "add_user_info_screen": {
     "title": "உங்களைப் பற்றி சற்று சொல்லுங்கள்",

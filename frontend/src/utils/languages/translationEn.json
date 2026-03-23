@@ -123,7 +123,8 @@
   "quality_selection_modal": {
     "accessibility_label": "Quality selection modal",
     "title": "Video Quality",
-    "select_quality_accessibility_label": "Select video quality {{quality}}"
+    "select_quality_accessibility_label": "Select video quality {{quality}}",
+    "premium_badge": "PREMIUM"
   },
   "add_user_info_screen": {
     "title": "Tell us a bit about you",

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Share,
@@ -65,6 +65,8 @@ import {
   applyCloudflareQuality,
   applyQualityToBunnyUrl,
   shouldRefreshBeforeQualityChange,
+  isQualityAccessible,
+  getEffectiveStreamUrl,
 } from '../utils/qualityBandwidthUtils';
 import { useVideoAnalytics } from '../hooks/useAnalytics';
 import AnalyticsService from '../services/AnalyticsService';
@@ -257,14 +259,16 @@ const VideoScreen = ({
   useEffect(() => {
     const fetchProtectionSettings = async () => {
       try {
-        const [screenshotProtection, screenrecordProtection] = await Promise.all([
+        const [screenshotProtection, screenrecordProtection, hdQuality] = await Promise.all([
           FeatureFlagService.isScreenshotProtectionEnabled(),
           FeatureFlagService.isScreenrecordProtectionEnabled(),
+          FeatureFlagService.isHdQualityEnabled(),
         ]);
         setProtectionSettings({
           enable_screenshot_protection: screenshotProtection,
           enable_screenrecord_protection: screenrecordProtection,
         });
+        setHdQualityEnabled(hdQuality);
         setProtectionSettingsLoaded(true);
       } catch (error) {
         setProtectionSettings({
@@ -304,6 +308,7 @@ const VideoScreen = ({
     enable_screenrecord_protection: boolean;
   } | null>(null);
   const [protectionSettingsLoaded, setProtectionSettingsLoaded] = useState(false);
+  const [hdQualityEnabled, setHdQualityEnabled] = useState(false);
 
   // --- Modal State Machine (replaces multiple boolean states) ---
   const modalStateMachine = useModalStateMachine();
@@ -344,6 +349,7 @@ const VideoScreen = ({
   }, [showBookmarkState, showId]);
 
   const isInList = showId ? isShowBookmarked(showId) : localIsInList;
+  const isMember = episodePlayback?.has_subscription ?? false;
   const [streamData, setStreamData] = useState<any>(episodePlayback?.stream_data ?? null);
   const [loadingStream, setLoadingStream] = useState(false);
 
@@ -608,6 +614,18 @@ const VideoScreen = ({
 
   // Calculate unified loading state after all dependencies are declared
   const hasStreamData = streamData?.stream_url != null;
+
+  // Effective stream URL with membership quality cap applied.
+  // Free users on "auto" are capped at 480p; members get full CDN ABR range.
+  const effectiveStreamUrl = useMemo(() => {
+    if (!streamData?.stream_url) return null;
+    return getEffectiveStreamUrl(
+      streamData.stream_url,
+      selectedQuality,
+      isMember,
+      streamData.provider ?? 'cloudflare'
+    );
+  }, [streamData?.stream_url, selectedQuality, isMember, streamData?.provider]);
   // Keep loader visible until data is loaded (only for active videos).
   // Player initialization (!playerInitialized) is NOT included here — it caused
   // a ~1s loader flash on pre-warmed videos that already had stream data ready.
@@ -790,7 +808,7 @@ const VideoScreen = ({
 
   // Initialize player source when stream data becomes available
   useEffect(() => {
-    if (!streamData?.stream_url || !isActive || loadingStream) {
+    if (!effectiveStreamUrl || !isActive || loadingStream) {
       setPlayerInitialized(false);
       return;
     }
@@ -810,7 +828,7 @@ const VideoScreen = ({
         // Pre-warm Step 2 already called replaceAsync and parsed the HLS manifest,
         // so re-calling it is redundant and adds ~500-1000ms delay.
         // Call safePlay() immediately to skip waiting for the autoplay effect cycle.
-        if (preLoadedUrlRef.current === streamData.stream_url) {
+        if (preLoadedUrlRef.current === effectiveStreamUrl) {
           setPlayerInitialized(true);
           safePlay();
           return;
@@ -820,14 +838,14 @@ const VideoScreen = ({
         const wasPlayingBeforeReplace = !!player.playing;
 
         await player.replaceAsync({
-          uri: streamData.stream_url,
+          uri: effectiveStreamUrl,
           metadata: {
             title: episodeTitle || 'Video',
             artist: (episodes[0]?.show as any)?.title,
             artwork: showThumbnail || thumbnailUrl,
           },
         });
-        preLoadedUrlRef.current = streamData.stream_url;
+        preLoadedUrlRef.current = effectiveStreamUrl;
 
         // Try to restore playing state after replace if it was playing before
         if (wasPlayingBeforeReplace) {
@@ -851,7 +869,7 @@ const VideoScreen = ({
     };
 
     initializePlayerSource();
-  }, [player, streamData?.stream_url, episodeId, isActive, loadingStream, safePause, safePlay]);
+  }, [player, effectiveStreamUrl, episodeId, isActive, loadingStream, safePause, safePlay]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -1224,9 +1242,9 @@ const VideoScreen = ({
   // during rapid scrolling on Android (200MB heap limit).
   useEffect(() => {
     if (!isNextVideo || isActive) return;
-    if (!streamData?.stream_url) return;
+    if (!effectiveStreamUrl) return;
     if (!player) return;
-    if (preLoadedUrlRef.current === streamData.stream_url) return;
+    if (preLoadedUrlRef.current === effectiveStreamUrl) return;
 
     // Skip if any pre-warm replaceAsync is already in-flight (global lock)
     if (globalPreWarmInFlight) return;
@@ -1244,7 +1262,7 @@ const VideoScreen = ({
         } catch {}
 
         await player.replaceAsync({
-          uri: streamData.stream_url,
+          uri: effectiveStreamUrl,
           metadata: {
             title: episodeTitle || 'Video',
             artist: (episodes[0]?.show as any)?.title,
@@ -1253,7 +1271,7 @@ const VideoScreen = ({
         });
 
         if (!cancelled) {
-          preLoadedUrlRef.current = streamData.stream_url;
+          preLoadedUrlRef.current = effectiveStreamUrl;
           try {
             if (player.playing) player.pause();
           } catch {}
@@ -1269,7 +1287,7 @@ const VideoScreen = ({
     return () => {
       cancelled = true;
     };
-  }, [isNextVideo, isActive, streamData?.stream_url, player, episodeId]);
+  }, [isNextVideo, isActive, effectiveStreamUrl, player, episodeId]);
 
   // Set initial resume position from metadata (already fetched by useEpisodeAudioTracks)
   useEffect(() => {
@@ -2292,6 +2310,13 @@ const VideoScreen = ({
   const handleQualityChange = async (newQuality: string) => {
     if (newQuality === selectedQuality) return;
 
+    if (!isQualityAccessible(newQuality, isMember, hdQualityEnabled)) {
+      setQualityVisible(false);
+      navigatedToMembershipRef.current = true;
+      navigation.navigate('MembershipList' as never);
+      return;
+    }
+
     if (streamData?.provider === 'bunny' && newQuality === '1080p') {
       console.warn('[QualityChange] BunnyCDN does not support 1080p, falling back to 720p');
       newQuality = '720p';
@@ -2813,6 +2838,12 @@ const VideoScreen = ({
           qualities={availableQualities}
           selectedQuality={selectedQuality}
           onSelectQuality={handleQualityChange}
+          isMember={isMember}
+          hdQualityEnabled={hdQualityEnabled}
+          onUpgradePress={() => {
+            navigatedToMembershipRef.current = true;
+            navigation.navigate('MembershipList' as never);
+          }}
         />
 
         {/* Episodes Drawer */}

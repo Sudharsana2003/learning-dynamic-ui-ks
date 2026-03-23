@@ -64,7 +64,8 @@
     "title": "ಆಡಿಯೊ ಭಾಷೆ"
   },
   "quality_selection_modal": {
-    "title": "ವೀಡಿಯೊ ಗುಣಮಟ್ಟ"
+    "title": "ವೀಡಿಯೊ ಗುಣಮಟ್ಟ",
+    "premium_badge": "ಪ್ರೀಮಿಯಂ"
   },
   "chat_screen": {
     "error": "ದೋಷ",

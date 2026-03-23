@@ -123,7 +123,8 @@
   "quality_selection_modal": {
     "accessibility_label": "నాణ్యత ఎంపిక మోడల్",
     "title": "వీడియో నాణ్యత",
-    "select_quality_accessibility_label": "వీడియో నాణ్యత {{quality}} ఎంచుకోండి"
+    "select_quality_accessibility_label": "వీడియో నాణ్యత {{quality}} ఎంచుకోండి",
+    "premium_badge": "ప్రీమియం"
   },
   "add_user_info_screen": {
     "title": "మీ గురించి కొంచెం చెప్పండి",
