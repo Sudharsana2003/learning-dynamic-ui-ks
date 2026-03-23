@@ -96,15 +96,14 @@ const SettingsScreen = () => {
 
   // Get system language info
   const systemLangCode = getSystemLanguageCode();
-  const isSystemSupported = translationLanguages.some((lang) => lang.code === systemLangCode);
+  const isSystemSupported =
+    systemLangCode === 'en' || translationLanguages.some((lang) => lang.code === systemLangCode);
   const systemLanguageName =
     translationLanguages.find((lang) => lang.code === systemLangCode)?.name || 'English';
 
   const systemDefaultSettingsDisplayName = `System Default (${systemLanguageName})`;
 
-  const systemDefaultModalDisplayName = isSystemSupported
-    ? `System Default (Using ${systemLanguageName})`
-    : 'System Default (Not supported, using English)';
+  const systemDefaultModalDisplayName = `System Default (Using ${systemLanguageName})`;
 
   // Get display name for current app language in Settings
   const getAppLanguageDisplayName = () => {

@@ -437,38 +437,46 @@ export default function MyListScreen() {
     setPopupVisible(false);
   }, []);
 
-  const handleReservePress = useCallback(async (show: TrendingShow) => {
-    const fullShow: Show = {
-      id: show.id,
-      title: show.title,
-      thumbnail: show.thumbnail || '',
-      genre: {
-        id: show.genre?.id || 0,
-        name: show.genre?.name || '',
-        is_active: true,
-        display_order: 0,
-      },
-      is_coming_soon: show.is_coming_soon || false,
-      description: show.description || '',
-      episode_count: show.episode_count || 0,
-      reserved_count: show.reserved_count || 0,
-      created_at: '',
-      tags: '',
-      episodes: [],
-    };
-
-    try {
-      const trailersResponse = await getTrailersForShow(fullShow.id);
-      if (trailersResponse.data) {
-        fullShow.trailers = trailersResponse.data;
+  const handleReservePress = useCallback(
+    async (show: TrendingShow) => {
+      if (!show.is_coming_soon) {
+        navigation.navigate('VideoFeedScreen', { showId: show.id });
+        return;
       }
-    } catch (error) {
-      console.error('Failed to fetch trailers for show:', fullShow.id, error);
-    }
 
-    setSelectedShow(fullShow);
-    setDrawerVisible(true);
-  }, []);
+      const fullShow: Show = {
+        id: show.id,
+        title: show.title,
+        thumbnail: show.thumbnail || '',
+        genre: {
+          id: show.genre?.id || 0,
+          name: show.genre?.name || '',
+          is_active: true,
+          display_order: 0,
+        },
+        is_coming_soon: show.is_coming_soon || false,
+        description: show.description || '',
+        episode_count: show.episode_count || 0,
+        reserved_count: show.reserved_count || 0,
+        created_at: '',
+        tags: '',
+        episodes: [],
+      };
+
+      try {
+        const trailersResponse = await getTrailersForShow(fullShow.id);
+        if (trailersResponse.data) {
+          fullShow.trailers = trailersResponse.data;
+        }
+      } catch (error) {
+        console.error('Failed to fetch trailers for show:', fullShow.id, error);
+      }
+
+      setSelectedShow(fullShow);
+      setDrawerVisible(true);
+    },
+    [navigation]
+  );
 
   const reserveShow = useCallback(async () => {
     if (!selectedShow) return;
