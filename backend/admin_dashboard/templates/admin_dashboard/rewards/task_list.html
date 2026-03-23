@@ -168,7 +168,7 @@
                 <tbody>
                     {% for task in tasks %}
                     <tr>
-                        <td><code>{{ task.task_type }}</code></td>
+                        <td>{{ task.task_type }}</td>
                         <td>
                             <a href="{% url 'admin_dashboard:reward_task_detail' task.id %}">
                                 {{ task.title }}
