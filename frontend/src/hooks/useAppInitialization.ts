@@ -674,6 +674,8 @@ export const useAppInitialization = (options: UseAppInitializationOptions = {}) 
 
     // Clear UI language preference on logout and reset to device default
     await AsyncStorage.removeItem('appUiLanguage');
+    // Clear daily check-in popup preference so it shows for the next account
+    await AsyncStorage.removeItem('dailyCheckInPopupLastShown');
     const deviceLanguage = getDeviceLanguage();
     await i18n.changeLanguage(deviceLanguage);
 
