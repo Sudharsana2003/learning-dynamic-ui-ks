@@ -74,8 +74,11 @@ interface UnifiedHistoryItem {
 
 interface RewardHistoryResponse {
   history: UnifiedHistoryItem[];
-  total_claims: number;
   total_earned: number;
+  total_count: number;
+  has_next: boolean;
+  page: number;
+  page_size: number;
 }
 
 export class ProfileCacheService {
@@ -390,7 +393,7 @@ export class ProfileCacheService {
           return { data: cached.data, state: cachedState as CacheState, fromCache: true };
         }
 
-        const response = await getRewardHistory(100, buildEtagConfig(cached?.etag));
+        const response = await getRewardHistory(1, 20, buildEtagConfig(cached?.etag));
 
         if (response.status === 304 && cached) {
           await cacheStore.touch(key, PROFILE_CACHE_TTLS.rewardHistory);

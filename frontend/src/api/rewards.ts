@@ -1,9 +1,9 @@
 import apiClient from 'api/apiClient';
 import type { AxiosRequestConfig } from 'axios';
 
-export const getRewardHistory = async (limit = 50, config?: AxiosRequestConfig) => {
+export const getRewardHistory = async (page = 1, pageSize = 20, config?: AxiosRequestConfig) => {
   try {
-    return await apiClient.get(`/rewards/history/?limit=${limit}`, config);
+    return await apiClient.get(`/rewards/history/?page=${page}&page_size=${pageSize}`, config);
   } catch (error: any) {
     console.error('Error fetching reward history:', error);
     throw error;

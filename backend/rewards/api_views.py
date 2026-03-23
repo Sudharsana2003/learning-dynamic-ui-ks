@@ -161,21 +161,30 @@ class RewardHistoryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        """Get user's unified reward history (rewards + daily check-ins) with ETag support."""
+        """Get user's unified reward history (rewards + daily check-ins) with pagination."""
         user = request.user
-        limit = int(request.query_params.get("limit", 50))
+        page = int(request.query_params.get("page", 1))
+        page_size = min(int(request.query_params.get("page_size", 20)), 100)
 
         try:
-            history = RewardService.get_unified_reward_history(user, limit=limit)
-            serializer = UnifiedHistorySerializer(history, many=True)
+            result = RewardService.get_unified_reward_history(
+                user, page=page, page_size=page_size
+            )
+            serializer = UnifiedHistorySerializer(result["items"], many=True)
 
             payload = {
                 "history": serializer.data,
-                "total_claims": len(history),
+                "total_count": result["total_count"],
+                "has_next": result["has_next"],
+                "page": result["page"],
+                "page_size": result["page_size"],
                 "total_earned": RewardService.get_total_coins_earned(user),
             }
 
-            return etag_response(request, payload)
+            # Use ETag caching only for page 1
+            if page == 1:
+                return etag_response(request, payload)
+            return Response(payload)
 
         except Exception as e:
             logger.error(f"Error fetching reward history for user {user.id}: {str(e)}")
