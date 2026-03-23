@@ -30,6 +30,7 @@ import { scaleSize, scaleFontSize } from '@/utils/responsiveUtils';
 import { identifyUser, trackEvent } from '@/services/posthog';
 import { getDeviceInfo, getNetworkInfo } from '@/utils/deviceInfo';
 import { resetAuthErrorHandling } from '@/api/apiClient';
+import openExternalLink from '@/utils/externalLinking';
 
 import ArrowSvg from '@assets/login/Arrow.svg';
 import { KS_HORIZONTAL_LOGO } from '@/constants/logos';
@@ -408,7 +409,19 @@ const LoginPage: React.FC = () => {
           {/* Terms */}
           <Text style={styles.termsText}>
             By continuing, you agree to our{' '}
-            <Text style={[{ color: colors.brand.primary }]}>Terms of Service & Privacy Policy</Text>
+            <Text
+              style={{ color: colors.brand.primary }}
+              onPress={() => openExternalLink('https://kadhaishorts.com/terms')}
+            >
+              Terms of Service
+            </Text>
+            {' & '}
+            <Text
+              style={{ color: colors.brand.primary }}
+              onPress={() => openExternalLink('https://kadhaishorts.com/privacy')}
+            >
+              Privacy Policy
+            </Text>
           </Text>
         </View>
       </View>
