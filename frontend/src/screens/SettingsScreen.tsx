@@ -1,8 +1,17 @@
-import React, { useState, useEffect, useCallback, useMemo, useContext } from 'react';
-import { View, StyleSheet, Pressable, Switch, Platform, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, useMemo, useContext, useRef } from 'react';
+import {
+  View,
+  StyleSheet,
+  Pressable,
+  Switch,
+  Platform,
+  TouchableOpacity,
+  AppState,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
+import * as Notifications from 'expo-notifications';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types/navigation';
 import { useTranslation } from 'react-i18next';
@@ -45,6 +54,7 @@ import ClearCacheModal from '@/components/settingsScreen/ClearCacheModal';
 import DeleteAccountModal from '@/components/settingsScreen/DeleteAccountModal';
 import PremiumIconModal from '@/components/settingsScreen/PremiumIconModal';
 import ThemeSelectionModal from '@/components/settingsScreen/ThemeSelectionModal';
+import NotificationEnableModal from '@/components/rewards/NotificationEnableModal';
 import { useMultiTap } from '../hooks/useMultiTap';
 import { useEnvironmentSwitch } from '../contexts/EnvironmentSwitchContext';
 import EnvironmentSwitchSheet from '../components/EnvironmentSwitchSheet';
@@ -57,6 +67,10 @@ const SettingsScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<SettingsScreenNavigationProp>();
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean | null>(null);
+  const [systemNotificationPermission, setSystemNotificationPermission] = useState<boolean>(true);
+  const [notificationEnableModalVisible, setNotificationEnableModalVisible] = useState(false);
+  // Tracks that user intended to enable notifications but was blocked by system permission denial
+  const pendingNotificationEnableRef = useRef(false);
   const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
   const [deleteAccountModalVisible, setDeleteAccountModalVisible] = useState(false);
   const [themeModalVisible, setThemeModalVisible] = useState(false);
@@ -166,6 +180,43 @@ const SettingsScreen = () => {
     loadPremiumState();
   }, []);
 
+  // Check system permission once on mount — sets initial state for the warning hint and enable guard.
+  // We intentionally do NOT re-check on every foreground event: unconditional setState on AppState
+  // 'active' triggers a SettingsScreen re-render which React Navigation propagates upward, causing
+  // a visible full-screen repaint ("app refresh"). The hint will reflect the correct state the next
+  // time the user opens Settings, which is acceptable.
+  useEffect(() => {
+    Notifications.getPermissionsAsync()
+      .then(({ status }) => setSystemNotificationPermission(status === 'granted'))
+      .catch(() => {}); // Leave default true on error
+  }, []);
+
+  // AppState listener: ONLY handles completing a pending enable intent (user went to system settings
+  // to grant permission). No unconditional setState here to avoid triggering a full repaint.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', async (nextState) => {
+      if (nextState !== 'active' || !pendingNotificationEnableRef.current) return;
+
+      const { status } = await Notifications.getPermissionsAsync().catch(() => ({
+        status: 'undetermined' as const,
+      }));
+      const granted = status === 'granted';
+
+      if (granted) {
+        pendingNotificationEnableRef.current = false;
+        setSystemNotificationPermission(true);
+        setNotificationsEnabled(true);
+        try {
+          await toggleNotificationPreference(true);
+        } catch {
+          // Don't revert — UI reflects correct state; server syncs next session
+        }
+      }
+    });
+
+    return () => subscription.remove();
+  }, []);
+
   // Load cache size and notification preference on component mount
   useEffect(() => {
     loadCacheSize();
@@ -231,6 +282,13 @@ const SettingsScreen = () => {
   };
 
   const handleNotificationToggle = async (value: boolean) => {
+    // If user tries to enable but system permission is denied, redirect to settings
+    if (value && !systemNotificationPermission) {
+      pendingNotificationEnableRef.current = true;
+      setNotificationEnableModalVisible(true);
+      return;
+    }
+
     const previousValue = notificationsEnabled;
     setNotificationsEnabled(value);
     try {
@@ -356,7 +414,7 @@ const SettingsScreen = () => {
             </View>
             <View style={styles.switchContainer}>
               <Switch
-                value={notificationsEnabled ?? true}
+                value={systemNotificationPermission && (notificationsEnabled ?? true)}
                 onValueChange={handleNotificationToggle}
                 trackColor={{
                   false: '#929596',
@@ -489,6 +547,11 @@ const SettingsScreen = () => {
             <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
           </Pressable>
         </View>
+
+        <NotificationEnableModal
+          visible={notificationEnableModalVisible}
+          onClose={() => setNotificationEnableModalVisible(false)}
+        />
 
         <ClearCacheModal
           visible={clearCacheModalVisible}
