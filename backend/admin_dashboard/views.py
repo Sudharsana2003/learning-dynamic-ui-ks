@@ -6538,6 +6538,48 @@ def export_order_summary(request):
 
 
 @login_required
+@requires_super_admin
+def otp_settings(request):
+    """
+    OTP provider settings management page.
+    Allows configuring separate SMS providers for initial send and resend operations.
+    Super Admin access required.
+    """
+    from otp.models import OTPSettings
+
+    otp_settings_obj, _ = OTPSettings.objects.get_or_create(pk=1)
+
+    if request.method == "POST":
+        send_provider = request.POST.get("send_provider")
+        resend_provider = request.POST.get("resend_provider")
+        valid_providers = [choice[0] for choice in OTPSettings.PROVIDER_CHOICES]
+
+        errors = []
+        if send_provider not in valid_providers:
+            errors.append("Invalid SMS provider selected.")
+        if resend_provider not in valid_providers:
+            errors.append("Invalid SMS resend provider selected.")
+
+        if errors:
+            for error in errors:
+                messages.error(request, error)
+        else:
+            otp_settings_obj.provider = send_provider
+            otp_settings_obj.resend_provider = resend_provider
+            otp_settings_obj.save()
+            messages.success(request, "OTP provider settings updated successfully.")
+            return redirect("admin_dashboard:otp_settings")
+
+    context = {
+        "otp_settings": otp_settings_obj,
+        "provider_choices": OTPSettings.PROVIDER_CHOICES,
+        "user_role": get_user_role(request.user),
+    }
+
+    return render(request, "admin_dashboard/otp_settings.html", context)
+
+
+@login_required
 @requires_content_admin
 def cdn_settings(request):
     """

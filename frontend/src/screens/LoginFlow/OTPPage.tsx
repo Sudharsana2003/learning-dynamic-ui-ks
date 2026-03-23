@@ -309,7 +309,7 @@ const OTPPage: React.FC = () => {
         res = await resendEmailOtp(email);
       } else {
         const countryCodeNumber = countryCode?.replace('+', '') || '91';
-        res = await sendOtp(countryCodeNumber, phoneNumber);
+        res = await sendOtp(countryCodeNumber, phoneNumber, undefined, undefined, true);
       }
 
       if (res?.data) {

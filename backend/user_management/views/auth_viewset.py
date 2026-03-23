@@ -22,7 +22,7 @@ from django.utils import timezone
 from core.cache import cache_user_api
 from core.posthog_client import capture_event, identify_user
 from language.models import Language
-from otp.providers import get_otp_provider
+from otp.providers import get_otp_provider, get_otp_resend_provider
 from rewards.referral_service import ReferralService
 from user_management.app_integrity import verify_request_integrity
 from user_management.models import AppleAuthProfile
@@ -432,6 +432,7 @@ def send_otp_view(request):
     phone_number = request.data.get("phone_number")
     date_of_birth = request.data.get("date_of_birth")
     full_name = request.data.get("full_name")
+    is_resend = request.data.get("is_resend", False)
 
     if not country_code or not phone_number:
         return JsonResponse(
@@ -510,8 +511,8 @@ def send_otp_view(request):
         payload, status = generate_and_store_otp(phone_number_str)
         return JsonResponse(payload, status=status)
 
-    # External provider path — provider selected via OTP_PROVIDER toggle setting
-    provider = get_otp_provider()
+    # External provider path — provider selected via CMS OTP settings
+    provider = get_otp_resend_provider() if is_resend else get_otp_provider()
     result = provider.send_otp(phone_number, country_code)
 
     if result.success:

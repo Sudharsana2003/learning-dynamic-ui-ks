@@ -10,13 +10,15 @@ export const sendOtp = (
   country_code: string,
   phone_number: string,
   full_name?: string,
-  date_of_birth?: string
+  date_of_birth?: string,
+  is_resend?: boolean
 ) =>
   apiClient.post('/user/send_otp/', {
     country_code,
     phone_number,
     ...(full_name && { full_name }),
     ...(date_of_birth && { date_of_birth }),
+    ...(is_resend && { is_resend: true }),
   });
 
 export const verifyOtp = async (
