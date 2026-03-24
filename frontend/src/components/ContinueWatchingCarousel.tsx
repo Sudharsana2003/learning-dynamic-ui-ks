@@ -172,7 +172,10 @@ export const ContinueWatchingCarousel: React.FC<ContinueWatchingCarouselProps> =
 };
 
 const styles = StyleSheet.create({
-  container: {},
+  container: {
+    paddingTop: scaleSize(16),
+    marginBottom: scaleSize(16),
+  },
   sectionTitle: {
     ...cardTypography.sectionTitle,
     marginBottom: scaleSize(24),

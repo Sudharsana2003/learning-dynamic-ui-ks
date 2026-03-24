@@ -35,7 +35,7 @@ const ITEM_HEIGHT = ITEM_WIDTH * 1.415;
 export const enhancedCardMetrics = () => {
   return {
     W: ITEM_WIDTH,
-    H: ITEM_HEIGHT + scaleSize(60), // Extra height for title + genre text
+    H: ITEM_HEIGHT + scaleSize(52),
     IMAGE_H: ITEM_HEIGHT,
   };
 };
@@ -203,8 +203,8 @@ const styles = StyleSheet.create({
 
   // Info Section - Match Continue Watching font styles
   infoContainer: {
-    paddingTop: scaleSize(12),
-    gap: scaleSize(8),
+    paddingTop: scaleSize(6),
+    gap: scaleSize(4),
   },
   title: {
     ...cardTypography.showTitle,

@@ -1727,3 +1727,53 @@ def upload_show_thumbnail(request):
     except Exception as e:
         logger.error(f"Error uploading thumbnail: {e}", exc_info=True)
         return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["POST"])
+def upload_show_word_art(request):
+    try:
+        from contents.image_cdn_utils import upload_image_to_cloudflare
+
+        word_art_file = request.FILES.get("word_art")
+        if not word_art_file:
+            return JsonResponse({"error": "No image file provided"}, status=400)
+
+        max_size = 20 * 1024 * 1024
+        if word_art_file.size > max_size:
+            return JsonResponse(
+                {"error": "Image file too large. Maximum size is 20MB"},
+                status=400,
+            )
+
+        if word_art_file.content_type != "image/png":
+            return JsonResponse(
+                {
+                    "error": "Only PNG files are allowed for word art (transparent background required)"
+                },
+                status=400,
+            )
+
+        logger.info(
+            f"Uploading word art to Cloudflare: {word_art_file.name} (size: {word_art_file.size} bytes)"
+        )
+        success, image_url, error = upload_image_to_cloudflare(
+            image_file=word_art_file, filename=word_art_file.name
+        )
+
+        if success:
+            return JsonResponse(
+                {
+                    "success": True,
+                    "word_art_url": image_url,
+                    "provider": "cloudflare",
+                    "message": "Word art uploaded successfully to Cloudflare",
+                }
+            )
+        else:
+            return JsonResponse({"error": f"Upload failed: {error}"}, status=500)
+
+    except Exception as e:
+        logger.error(f"Error uploading word art: {e}", exc_info=True)
+        return JsonResponse({"error": str(e)}, status=500)

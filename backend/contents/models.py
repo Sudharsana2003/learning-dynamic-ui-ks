@@ -78,6 +78,11 @@ class Show(models.Model):
     thumbnail = models.URLField(
         blank=True, null=True, help_text="Upload thumbnail URL from Cloudflare"
     )
+    word_art = models.URLField(
+        blank=True,
+        null=True,
+        help_text="Word art PNG overlay URL (transparent background)",
+    )
     description = models.TextField(blank=True)
     is_coming_soon = models.BooleanField(default=False)
     is_active = models.BooleanField(

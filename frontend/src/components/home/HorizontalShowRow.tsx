@@ -88,6 +88,10 @@ const HorizontalShowRow = React.memo(function HorizontalShowRow({
 
   // Smart height calculation - minimal space for small text, adequate for large text
   const getRowHeight = () => {
+    if (variant === 'wide') {
+      const titleLineH = scaleFontSize(14) * 1.0;
+      return scaleSize(130) + scaleSize(6 + 2 + 2) + titleLineH * 2 + titleLineH;
+    }
     const currentFontSize = scaleFontSize(14); // Current genre font size
     const baseFontSize = 14; // Base genre font size
 
@@ -182,6 +186,7 @@ const HorizontalShowRow = React.memo(function HorizontalShowRow({
         renderItem={renderCard}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.hList}
+        style={{ height: getRowHeight() }}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         snapToInterval={itemWidth}
@@ -195,10 +200,13 @@ const HorizontalShowRow = React.memo(function HorizontalShowRow({
 });
 
 const styles = StyleSheet.create({
-  section: {},
+  section: {
+    marginBottom: scaleSize(8),
+  },
   header: {
     paddingHorizontal: scaleSize(12),
-    paddingVertical: scaleSize(24),
+    paddingTop: scaleSize(12),
+    paddingBottom: scaleSize(24),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

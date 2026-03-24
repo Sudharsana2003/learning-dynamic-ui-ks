@@ -174,6 +174,21 @@
                                 {% endif %}
                             </div>
                         </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="word_art" class="form-label">Word Art (Show Name Overlay)</label>
+                            <input type="file" class="form-control" id="word_art" accept="image/png">
+                            <input type="hidden" id="word_art_url" name="word_art_url" value="{% if mode == 'edit' and show.word_art %}{{ show.word_art }}{% endif %}">
+                            <div class="form-text">PNG with transparent background, max 20 MB. Displayed as overlay in video player.</div>
+                            <div id="word-art-upload-status" class="mt-2"></div>
+
+                            <div id="word-art-preview-container" class="mt-2">
+                                {% if mode == 'edit' and show.word_art %}
+                                <small class="text-muted">Current word art:</small><br>
+                                <img src="{{ show.word_art }}" class="img-thumbnail mt-1" style="max-width: 200px; max-height: 120px; background-color: #333;" alt="Current word art">
+                                {% endif %}
+                            </div>
+                        </div>
                     </div>
 
                     <div class="mb-3">
@@ -213,6 +228,9 @@
                     </div>
                     <div class="list-group-item px-0">
                         <strong>Thumbnail:</strong> Upload high-quality images (recommended: 1280x720, max 100 MB, JPG/PNG/WebP)
+                    </div>
+                    <div class="list-group-item px-0">
+                        <strong>Word Art:</strong> PNG with transparent background showing stylized show name. Displayed as overlay in the video player.
                     </div>
                     <div class="list-group-item px-0">
                         <strong>Tags:</strong> Use relevant keywords for better searchability
@@ -379,6 +397,63 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         } catch (error) {
             uploadStatus.innerHTML = `<div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> Network error: ${error.message}</div>`;
+        }
+    });
+
+    // Word art upload
+    const wordArtInput = document.getElementById('word_art');
+    const wordArtUrlInput = document.getElementById('word_art_url');
+    const wordArtUploadStatus = document.getElementById('word-art-upload-status');
+    const wordArtPreviewContainer = document.getElementById('word-art-preview-container');
+
+    wordArtInput.addEventListener('change', async function() {
+        const file = this.files[0];
+        if (!file) return;
+
+        if (file.type !== 'image/png') {
+            wordArtUploadStatus.innerHTML = '<div class="alert alert-danger">Only PNG files are allowed (transparent background required).</div>';
+            return;
+        }
+
+        const maxSize = 20 * 1024 * 1024;
+        if (file.size > maxSize) {
+            wordArtUploadStatus.innerHTML = `<div class="alert alert-danger">File too large (${(file.size / 1024 / 1024).toFixed(2)}MB). Maximum size is 20MB.</div>`;
+            return;
+        }
+
+        wordArtUploadStatus.innerHTML = '<div class="alert alert-info"><i class="fas fa-spinner fa-spin"></i> Uploading to Cloudflare...</div>';
+
+        const formData = new FormData();
+        formData.append('word_art', file);
+
+        try {
+            const response = await fetch('{% url "admin_dashboard:api_upload_show_word_art" %}', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}'
+                }
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                wordArtUrlInput.value = result.word_art_url;
+                wordArtUrlInput.dispatchEvent(new Event('change', { bubbles: true }));
+                wordArtUploadStatus.innerHTML = '<div class="alert alert-success"><i class="fas fa-check-circle"></i> Word art uploaded successfully!</div>';
+                wordArtPreviewContainer.innerHTML = `
+                    <small class="text-muted">Uploaded word art:</small><br>
+                    <img src="${result.word_art_url}" class="img-thumbnail mt-1" style="max-width: 200px; max-height: 120px; background-color: #333;" alt="Uploaded word art">
+                `;
+
+                setTimeout(() => {
+                    wordArtUploadStatus.innerHTML = '';
+                }, 3000);
+            } else {
+                wordArtUploadStatus.innerHTML = `<div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> Upload failed: ${result.error}</div>`;
+            }
+        } catch (error) {
+            wordArtUploadStatus.innerHTML = `<div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> Network error: ${error.message}</div>`;
         }
     });
 

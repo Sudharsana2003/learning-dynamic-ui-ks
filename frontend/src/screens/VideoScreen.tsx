@@ -7,7 +7,6 @@ import {
   AppState,
   LayoutChangeEvent,
   Dimensions,
-  TouchableOpacity,
   Image,
   StyleSheet,
 } from 'react-native';
@@ -16,12 +15,10 @@ import GlobalText from '../components/common/GlobalText';
 import { useNavigation, useFocusEffect } from '@react-navigation/native'; // 1. Add useNavigation
 import BackButton from '@/components/StyledBackButton'; // 3. Add BackButton
 import { scaleSize } from '../utils/responsiveUtils'; // 4. Add scaleSize
-import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useEvent } from 'expo';
 import { useVideoPlayer } from 'expo-video';
 import * as Haptics from 'expo-haptics';
-import Slider from '@react-native-community/slider';
 import { spendCoins } from '../api/coin';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import { useUserBalance } from '../contexts/UserBalanceContext';
@@ -48,12 +45,11 @@ import UnlockErrorModal from '@components/video/UnlockErrorModal';
 import BuyCoinsModal from '@components/video/BuyCoinsModal';
 import VideoProgressTracker from '../components/video/VideoProgressTracker';
 import VideoNetworkBanner from '../components/video/VideoNetworkBanner';
-import { typography } from 'theme/typography';
 import { getVideoStream, switchVideoLanguage, sendQualityAnalytics } from 'api/video';
 import { bookmarkShow, unbookmarkShow } from 'api/mylist';
 import { myListCacheService } from '../services/cache/MyListCacheService';
 import { useCacheScope } from '../hooks/useCacheScope';
-import { updateWatchProgress } from '../api/continueWatching';
+
 import { PLAYBACK_SPEEDS, DEFAULT_QUALITY } from 'manualData/VideoPlayer';
 import FeatureFlagService from '../services/FeatureFlagService';
 import {
@@ -73,7 +69,7 @@ import { useErrorHandling } from '../hooks/useErrorHandling';
 import { useSafeExpoVideoControls } from '../hooks/useSafeExpoVideoControls';
 import { useModalStateMachine } from '../hooks/useModalStateMachine';
 import { useVideoPlayerDebug } from '../utils/videoDebugUtils';
-import { useResumePosition } from '../hooks/useResumePosition';
+
 import { useLiveNotification } from '../contexts/LiveNotificationContext';
 import * as Notifications from 'expo-notifications';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
@@ -143,8 +139,6 @@ type VideoScreenProps = {
   // flag to indicate playback data is being fetched
   isLoadingPlayback?: boolean;
   onModalStateChange?: (hasOpenModal: boolean) => void;
-  // Seconds to rewind when arriving from notification tap (context refresh)
-  rewindSeconds?: number;
 
   // Video cache functions (shared from parent to avoid duplicate caches)
   getStreamData: (episodeId: number, languageCode?: string) => Promise<any>;
@@ -191,7 +185,6 @@ const VideoScreen = ({
   onVideoLoaded,
   isLoadingEpisodes = false,
   isLoadingPlayback = false,
-  rewindSeconds,
   getStreamData: getCachedOrFetchStream,
   getCachedStream,
   setCachedStream,
@@ -214,7 +207,6 @@ const VideoScreen = ({
     logStart,
     logPause,
     logResume,
-    logSeek,
     logComplete,
     logQualityChange,
     logAudioTrackChange,
@@ -604,10 +596,6 @@ const VideoScreen = ({
     episodes.find((ep) => ep.id === episodeId)?.name ||
     '';
 
-  // Resume position functionality
-  const { resumePosition, watchPercentage, updateProgress, setInitialPosition, canResume } =
-    useResumePosition(episodeId, 'mobile');
-
   // Check if current episode is locked
   const currentEp = episodes.find((ep) => ep.id === episodeId);
   const isLocked = currentEp?.locked === true;
@@ -615,6 +603,8 @@ const VideoScreen = ({
   // Display thumbnail for locked episodes, otherwise use video thumbnail
   const showThumbnail = currentEp?.show?.thumbnail;
   const displayThumbnail = isLocked ? showThumbnail : thumbnailUrl;
+  const wordArtUrl = currentEp?.show?.word_art;
+  const showTitle = currentEp?.show?.title || currentEp?.show_title;
 
   // Initialize video player with stable source management
   // Always initialize with null and update source via replace() to avoid state issues
@@ -1225,42 +1215,6 @@ const VideoScreen = ({
     };
   }, [isNextVideo, isActive, effectiveStreamUrl, player, episodeId]);
 
-  // Set initial resume position from metadata (already fetched by useEpisodeAudioTracks)
-  useEffect(() => {
-    if (!episodeId || !streamData?.video_duration_seconds || !episodeMetadata) return;
-
-    // Check if user has previous watch progress
-    if (episodeMetadata.resume_position && episodeMetadata.watch_percentage) {
-      let resumeSeconds = episodeMetadata.resume_position;
-      const watchPercent = episodeMetadata.watch_percentage;
-
-      if (rewindSeconds && rewindSeconds > 0) {
-        resumeSeconds = Math.max(0, resumeSeconds - rewindSeconds);
-      }
-
-      // Set initial position for resume functionality
-      setInitialPosition(resumeSeconds, watchPercent);
-
-      const shouldRestorePosition = rewindSeconds ? true : watchPercent > 5 && watchPercent < 95;
-      if (shouldRestorePosition) {
-        // Set pending position restore for when player is ready
-        setPendingPositionRestore(resumeSeconds);
-      } else {
-        console.log(
-          '[VideoScreen] NOT auto-resuming (watchPercent:',
-          watchPercent,
-          'is outside 5-95% range, and no rewindSeconds)'
-        );
-      }
-    }
-  }, [
-    episodeId,
-    streamData?.video_duration_seconds,
-    episodeMetadata,
-    setInitialPosition,
-    rewindSeconds,
-  ]);
-
   // Initialize available qualities from frontend quality mapping
   useEffect(() => {
     const qualities = Object.keys(QUALITY_BANDWIDTH_MAP);
@@ -1656,9 +1610,6 @@ const VideoScreen = ({
       const progressPercent = (time / player.duration) * 100;
       logProgress(time, player.duration);
 
-      // Update resume position for continue watching functionality
-      updateProgress(time, player.duration);
-
       // Track completion when video reaches 98% or near end
       if (progressPercent >= 98 && time > 0) {
         logComplete(player.duration);
@@ -1908,13 +1859,21 @@ const VideoScreen = ({
     if (player) player.playbackRate = playbackSpeed;
   }, [playbackSpeed, player]);
 
-  // Immediate pause when video becomes inactive (out of focus/scroll)
+  // Immediate pause and reset to start when video becomes inactive (out of focus/scroll)
   useEffect(() => {
-    if (!isActive && player && player.playing) {
-      logState('IMMEDIATE_PAUSE_OUT_OF_FOCUS');
-      safePause();
+    if (!isActive && player) {
+      if (player.playing) {
+        logState('IMMEDIATE_PAUSE_OUT_OF_FOCUS');
+        safePause();
+      }
+      // Reset position to 0 so returning to this episode always starts fresh
+      try {
+        player.currentTime = 0;
+      } catch {
+        safeSeek(0);
+      }
     }
-  }, [isActive, player, safePause, logState]);
+  }, [isActive, player, safePause, safeSeek, logState]);
 
   useEffect(() => {
     if (!player) return;
@@ -1960,7 +1919,6 @@ const VideoScreen = ({
             data: {
               deeplink_path: `video/${episodeId}`,
               episode_id: episodeId,
-              rewindSeconds: 3,
             },
           },
           trigger: null,
@@ -2017,12 +1975,6 @@ const VideoScreen = ({
     // Clear any pending seek when episode changes
     setPendingSeekValue(null);
   }, [episodeId, isActive]);
-
-  // Mark episode as opened immediately when it becomes active (for rating gate)
-  useEffect(() => {
-    if (!isActive || !episodeId) return;
-    updateWatchProgress({ episode_id: episodeId, position_seconds: 0 }).catch(() => {});
-  }, [isActive, episodeId]);
 
   useEffect(() => {
     setIsInitialLoadComplete(false);
@@ -2550,8 +2502,11 @@ const VideoScreen = ({
               unblockOverlayToggle();
             }}
             thumbnailUrl={displayThumbnail}
+            wordArtUrl={wordArtUrl}
+            showTitle={showTitle}
             duration={duration}
             episodeTitle={episodeTitle}
+            episodePosition={episodePosition}
             showThumbnailOverlay={isLocked || !videoStarted || pendingPositionRestore !== null} // Show thumbnail until player is actually playing (and during resume seek to hide frame-0 flash)
             suppressPlayButton={
               sourceChangeInProgress || pendingPositionRestore !== null || !playPauseAllowed
@@ -2596,25 +2551,6 @@ const VideoScreen = ({
           videoStarted={videoStarted}
           isActive={isActive}
         />
-
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            {
-              position: 'absolute',
-              bottom: 0,
-              width: '100%',
-              height: 200 + Math.max(insets.bottom, 10),
-              zIndex: 5,
-            },
-            { opacity: overlayOpacity },
-          ]}
-        >
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.7)']}
-            style={{ width: '100%', height: '100%' }}
-          />
-        </Animated.View>
 
         {/* Overlay Controls (My List wired) */}
         {overlayVisible && (
@@ -2910,89 +2846,27 @@ const VideoScreen = ({
           </Animated.View>
         )}
 
-        {/* Progress Slider */}
-        <Animated.View
-          pointerEvents={overlayVisible ? 'box-none' : 'none'}
-          style={[
-            {
-              position: 'absolute',
-              bottom: Math.max(insets.bottom, 10),
-              width: '100%',
-              backgroundColor: 'rgba(0,0,0,0.4)',
-              padding: 10,
-              zIndex: 15,
-            },
-            { opacity: overlayOpacity },
-          ]}
+        {/* Instagram-style thin seekbar — always visible at bottom edge */}
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            width: '100%',
+            height: 3,
+            backgroundColor: 'rgba(255,255,255,0.25)',
+            zIndex: 15,
+          }}
         >
-          <TouchableOpacity
-            onPress={() => {
-              blockOverlayToggle();
-              setEpisodesInitialTab('synopsis');
-              setEpisodesVisible(true);
-              unblockOverlayToggle();
-            }}
+          <View
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingLeft: 10,
-            }}
-          >
-            <PlaylistIcon width={13} height={13} style={{ marginRight: 3, marginTop: 2 }} />
-            <GlobalText style={[typography.smallText, { color: '#FFFFFF' }]}>
-              {seasonPrefix ? `${seasonPrefix} · ` : ''}
-              {t('video_screen.episode_counter')} {episodePosition}
-            </GlobalText>
-          </TouchableOpacity>
-
-          <Slider
-            style={{ width: '100%', height: 40 }}
-            minimumValue={0}
-            maximumValue={duration}
-            value={sliderCurrentTime}
-            minimumTrackTintColor="#fff"
-            maximumTrackTintColor="#999"
-            thumbTintColor="#fff"
-            tapToSeek={true}
-            onSlidingStart={() => {
-              isInteractingRef.current = true;
-              blockOverlayToggle();
-            }}
-            onValueChange={(value) => {
-              // Provide immediate visual feedback during dragging
-              setSliderCurrentTime(value);
-            }}
-            onSlidingComplete={(value) => {
-              isInteractingRef.current = false;
-              unblockOverlayToggle();
-
-              if (player) {
-                const oldTime = sliderCurrentTime;
-
-                // Haptic feedback for seek completion
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-                // Set pending seek value to prevent slider snap-back
-                setPendingSeekValue(value);
-
-                // Perform the seek operation
-                safeSeek(value);
-
-                // Keep the slider at the user's chosen position
-                setSliderCurrentTime(value);
-
-                // Log the seek operation
-                logSeek(oldTime, value);
-
-                // Safety fallback: clear pending seek after 3 seconds if not cleared by position detection
-                // This prevents the slider from getting stuck if seek detection fails
-                setTimeout(() => {
-                  setPendingSeekValue(null);
-                }, 3000);
-              }
+              width:
+                duration > 0 ? `${Math.min((sliderCurrentTime / duration) * 100, 100)}%` : '0%',
+              height: '100%',
+              backgroundColor: '#FFFFFF',
             }}
           />
-        </Animated.View>
+        </View>
 
         {screenshotModalVisible && (
           <BlurView

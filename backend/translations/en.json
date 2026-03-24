@@ -333,7 +333,7 @@
     "search": "Search"
   },
   "membership": {
-    "header_title": "Kadhai Shorts",
+    "header_title": "Kadhaishorts",
     "restore": "Restore",
     "membership_title": "Membership",
     "tips_title": "Tips",
@@ -403,7 +403,7 @@
   },
   "coins": {
     "header": {
-      "title": "Kadhai Shorts",
+      "title": "Kadhaishorts",
       "restore": "Restore"
     },
     "membership": {
@@ -587,10 +587,10 @@
   },
   "video_screen": {
     "share": {
-      "fallback_episode_name": "this KadhaiShorts episode",
+      "fallback_episode_name": "this Kadhaishorts episode",
       "check_out_prefix": "Check out",
       "episode_label": "Episode",
-      "fallback_title": "KadhaiShorts Episode",
+      "fallback_title": "Kadhaishorts Episode",
       "error_title": "Share",
       "error_message": "Failed to share episode."
     },
@@ -773,5 +773,13 @@
     "member_since": "Member Since",
     "days_left": "days left",
     "valid_until": "Valid Until"
+  },
+    "home_sections": {
+    "trending": "Trending",
+    "coming_soon": "Coming Soon",
+    "recommended": "Recommended",
+    "latest_releases": "Latest Releases",
+    "all_shows": "All Shows",
+    "explore_more": "Explore More"
   }
 }

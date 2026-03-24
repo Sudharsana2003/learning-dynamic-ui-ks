@@ -47,8 +47,6 @@ interface VideoFeedItemProps {
   isLoadingEpisodes?: boolean;
   isLoadingPlayback?: boolean;
   isInitializing?: boolean;
-  // Rewind seconds when arriving from notification tap
-  rewindSeconds?: number;
   // Video cache functions (shared across all videos)
   getStreamData: (episodeId: number, languageCode?: string) => Promise<any>;
   getCachedStream: (episodeId: number, languageCode?: string) => any | null;
@@ -90,7 +88,6 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
     isLoadingEpisodes = false,
     isLoadingPlayback = false,
     isInitializing = false,
-    rewindSeconds,
     getStreamData,
     getCachedStream,
     setCachedStream,
@@ -139,7 +136,6 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
           onVideoLoaded={isActive ? onVideoLoaded : undefined}
           isLoadingEpisodes={isLoadingEpisodes}
           isLoadingPlayback={isLoadingPlayback}
-          rewindSeconds={rewindSeconds}
           getStreamData={getStreamData}
           getCachedStream={getCachedStream}
           setCachedStream={setCachedStream}
@@ -165,8 +161,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
       prevProps.episodes.length === nextProps.episodes.length &&
       prevProps.isLoadingEpisodes === nextProps.isLoadingEpisodes &&
       prevProps.isLoadingPlayback === nextProps.isLoadingPlayback &&
-      prevProps.isInitializing === nextProps.isInitializing &&
-      prevProps.rewindSeconds === nextProps.rewindSeconds
+      prevProps.isInitializing === nextProps.isInitializing
     );
   }
 );
