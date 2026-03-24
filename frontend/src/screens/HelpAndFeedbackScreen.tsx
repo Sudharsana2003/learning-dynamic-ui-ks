@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable, Image } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import ComingSoonPopup from '../components/common/ComingSoonPopup';
 import { useNavigation } from '@react-navigation/native';
@@ -18,7 +18,7 @@ import FaqIcon from '@/assets/helpPage/faq.svg';
 import SupportTicketIcon from '@/assets/helpPage/support-ticket.svg';
 import MyTicketsIcon from '@/assets/helpPage/my-tickets.svg';
 import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
-import Logo from '@/assets/topBar/Logo.svg';
+import { KS_LOGO } from '@/constants/logos';
 
 type HelpAndFeedbackScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -52,7 +52,15 @@ const HelpAndFeedbackScreen = () => {
   return (
     <View style={styles.container}>
       <View style={styles.logoContainer}>
-        <Logo width={scaleSize(26)} height={scaleSize(36)} />
+        <Image
+          source={KS_LOGO}
+          style={{
+            width: scaleSize(40),
+            height: scaleSize(40),
+            borderRadius: scaleSize(9),
+            overflow: 'hidden',
+          }}
+        />
       </View>
 
       <Pressable style={styles.header} onPress={handleGoBack}>

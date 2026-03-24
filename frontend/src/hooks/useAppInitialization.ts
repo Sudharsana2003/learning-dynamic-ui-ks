@@ -151,11 +151,19 @@ export const useAppInitialization = (options: UseAppInitializationOptions = {}) 
   const [retryTrigger, setRetryTrigger] = useState(0); // Trigger for retries
 
   // Load fonts
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Roboto_600SemiBold,
     Roboto_400Regular,
     Roboto_700Bold,
   });
+
+  // Log font loading issues for debugging
+  useEffect(() => {
+    if (fontError) {
+      console.error('[Init] Font loading error:', fontError);
+    }
+    console.log('[Init] Fonts loaded:', fontsLoaded, 'Error:', fontError?.message || 'none');
+  }, [fontsLoaded, fontError]);
 
   // Network connectivity
   const { isChecking: isCheckingNetwork, checkNetwork } = useNetworkCheck();
@@ -266,16 +274,31 @@ export const useAppInitialization = (options: UseAppInitializationOptions = {}) 
   }, [state.showSplash, opts.maxSplashDuration]);
 
   /**
-   * Phase 2: Font Loading
+   * Phase 2: Font Loading (with 5s timeout to prevent indefinite stall)
    */
   useEffect(() => {
-    if (state.currentPhase === InitializationPhase.FONTS) {
-      if (fontsLoaded) {
-        setState((prev) => ({ ...prev, fontsLoaded: true }));
-        updatePhase(InitializationPhase.NETWORK, 35);
+    if (state.currentPhase !== InitializationPhase.FONTS) return;
+
+    if (fontsLoaded || fontError) {
+      if (fontError) {
+        console.warn(
+          '[Init] Fonts failed to load, proceeding with system fonts:',
+          fontError.message
+        );
       }
+      setState((prev) => ({ ...prev, fontsLoaded: fontsLoaded }));
+      updatePhase(InitializationPhase.NETWORK, 35);
+      return;
     }
-  }, [state.currentPhase, fontsLoaded, updatePhase]);
+
+    // Timeout: proceed without custom fonts after 2s (system fonts used as fallback)
+    const timeout = setTimeout(() => {
+      console.warn('[Init] Font loading timed out after 2s, proceeding with system fonts');
+      updatePhase(InitializationPhase.NETWORK, 35);
+    }, 2000);
+
+    return () => clearTimeout(timeout);
+  }, [state.currentPhase, fontsLoaded, fontError, updatePhase]);
 
   /**
    * Phase 3: Network Check
@@ -367,13 +390,11 @@ export const useAppInitialization = (options: UseAppInitializationOptions = {}) 
             await performCacheCleanup();
             setState((prev) => ({ ...prev, cacheCleared: true }));
           }
-
-          updatePhase(InitializationPhase.AUTH, 65);
         } catch (error) {
           console.warn('[Cache] Cache management failed, continuing:', error);
-          // Non-critical error, continue initialization
-          updatePhase(InitializationPhase.AUTH, 65);
         }
+
+        updatePhase(InitializationPhase.AUTH, 65);
       };
 
       manageCaches();
@@ -653,6 +674,8 @@ export const useAppInitialization = (options: UseAppInitializationOptions = {}) 
 
     // Clear UI language preference on logout and reset to device default
     await AsyncStorage.removeItem('appUiLanguage');
+    // Clear daily check-in popup preference so it shows for the next account
+    await AsyncStorage.removeItem('dailyCheckInPopupLastShown');
     const deviceLanguage = getDeviceLanguage();
     await i18n.changeLanguage(deviceLanguage);
 

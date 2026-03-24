@@ -102,7 +102,7 @@ const FollowingListItem = React.memo(
             style={styles.addToListIcon}
             activeOpacity={0.7}
           >
-            <AddToListIcon width={18} height={23} fill="#CF2E4E" />
+            <AddToListIcon width={18} height={23} fill={colors?.brand?.primary} />
           </TouchableOpacity>
         )}
       </TouchableOpacity>
@@ -260,7 +260,11 @@ const FollowingTabContent = React.memo(
             </GlobalText>
             <TouchableOpacity style={styles?.exploreButtonContainer} onPress={navigateToHome}>
               <LinearGradient
-                colors={[colors?.brand?.gradientStart, colors?.brand?.gradientEnd]}
+                colors={[
+                  colors?.brand?.gradientStart,
+                  colors?.brand?.gradientMid,
+                  colors?.brand?.gradientEnd,
+                ]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles?.exploreButton}

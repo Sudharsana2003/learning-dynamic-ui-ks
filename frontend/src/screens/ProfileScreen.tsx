@@ -30,7 +30,6 @@ import { showErrorPopup, showSuccessPopup } from '../utils/popupUtils';
 import StyledPurchaseSuccessfulToast from '../components/common/StyledPurchaseSuccessfulToast';
 import StyledLogoutPopup from '../components/StyledLogoutPopup';
 import StyledAuthCheckPopup from '../components/StyledAuthCheckPopup';
-import Logo from '../assets/topBar/Logo.svg';
 import CoinIcon from '../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import DualCoinIcon from '../assets/profilePage/DualCoinIcon.svg';
 import SingleCoinIcon from '../assets/profilePage/coin.svg';
@@ -54,6 +53,9 @@ import { useErrorHandling } from '../hooks/useErrorHandling';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
 import JoinMembershipCard from '../components/common/JoinMembershipCard';
+import PremiumMembershipCard from '../components/common/PremiumMembershipCard';
+import { SubscriptionService } from '../services/SubscriptionService';
+import { SubscriptionStatus } from '../types/payment';
 import { ScrollView } from 'react-native';
 import ThemeIcon from '../assets/settingsPage/theme.svg';
 import ComingSoonPopup from '../components/common/ComingSoonPopup';
@@ -76,6 +78,7 @@ const ProfileScreen = () => {
   const [isComingSoonPopupVisible, setIsComingSoonPopupVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [remainingRewardCoins, setRemainingRewardCoins] = useState(0);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<SubscriptionStatus | null>(null);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -87,6 +90,10 @@ const ProfileScreen = () => {
             .reduce((sum, r) => sum + r.task.coin_reward, 0);
           setRemainingRewardCoins(total);
         })
+        .catch(() => {});
+
+      SubscriptionService.getStatus()
+        .then(setSubscriptionStatus)
         .catch(() => {});
     }, [])
   );
@@ -101,7 +108,12 @@ const ProfileScreen = () => {
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Get coin balance from global context (cached, instant display)
-  const { balance: coinBalance, refreshBalance, coinSystemEnabled } = useUserBalance();
+  const {
+    balance: coinBalance,
+    refreshBalance,
+    coinSystemEnabled,
+    membershipEnabled,
+  } = useUserBalance();
 
   // Toast hook for purchase success
   const { toastOpacity, toastMessage, toastSubMessage, showToast } = usePurchaseToast();
@@ -320,17 +332,25 @@ const ProfileScreen = () => {
             </View>
           </View>
 
-          {/* Join Membership Section — temporarily disabled as per review */}
-          <JoinMembershipCard
-            discountPercent={16}
-            onJoinPress={() => {
-              trackEvent('membership_join_clicked', {
-                source: 'profile_screen',
-                platform: Platform.OS,
-              });
-              navigation.navigate('MembershipList');
-            }}
-          />
+          {/* Membership Card */}
+          {membershipEnabled &&
+            (subscriptionStatus?.has_subscription ? (
+              <PremiumMembershipCard
+                status={subscriptionStatus}
+                onManagePress={() => navigation.navigate('ManageMembershipScreen')}
+              />
+            ) : (
+              <JoinMembershipCard
+                discountPercent={16}
+                onJoinPress={() => {
+                  trackEvent('membership_join_clicked', {
+                    source: 'profile_screen',
+                    platform: Platform.OS,
+                  });
+                  navigation.navigate('MembershipList');
+                }}
+              />
+            ))}
 
           {/* My Coins Section */}
           {coinSystemEnabled && (

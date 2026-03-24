@@ -20,6 +20,7 @@ import { buildSmartShareUrl } from '../utils/deeplink';
 import { useCacheScope } from '../hooks/useCacheScope';
 import { myListCacheService } from '../services/cache/MyListCacheService';
 import { useShowActions } from '../contexts/ShowActionsContext';
+import { useThemeColors } from '../contexts/ThemeContext';
 
 import VideoNetworkBanner from './video/VideoNetworkBanner';
 import ShareIcon from '@assets/exploreScreen/ShareIcon.svg';
@@ -59,6 +60,7 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
   const tabBarHeight = scaleSize(70);
   const safeHeight = height - insets.top - tabBarHeight;
   const navigation = useNavigation();
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const cacheScope = useCacheScope();
   const { addBookmarkedShow, removeBookmarkedShow, isShowBookmarked } = useShowActions();
@@ -558,7 +560,10 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
 
         {/* Reserve or Watch Show Button */}
         {show.is_coming_soon ? (
-          <Pressable style={styles.watchButton} onPress={handleReservePress}>
+          <Pressable
+            style={[styles.watchButton, { backgroundColor: colors.brand.primary }]}
+            onPress={handleReservePress}
+          >
             <ReserveIcon width={scaleSize(20)} height={scaleSize(20)} color="#fff" />
             <GlobalText style={styles.watchButtonText}>
               {isReserved ? t('overlay_controls.unreserve') : t('overlay_controls.reserve_now')}
@@ -566,7 +571,11 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
           </Pressable>
         ) : (
           <Pressable
-            style={[styles.watchButton, isLoadingWatchShow && styles.watchButtonLoading]}
+            style={[
+              styles.watchButton,
+              { backgroundColor: colors.brand.primary },
+              isLoadingWatchShow && styles.watchButtonLoading,
+            ]}
             onPress={handleWatchShowPress}
             disabled={isLoadingWatchShow}
           >
@@ -659,7 +668,6 @@ const styles = StyleSheet.create({
     marginBottom: scaleSize(12),
   },
   watchButton: {
-    backgroundColor: '#CF2E4E',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

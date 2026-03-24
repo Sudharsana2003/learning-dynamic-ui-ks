@@ -437,38 +437,46 @@ export default function MyListScreen() {
     setPopupVisible(false);
   }, []);
 
-  const handleReservePress = useCallback(async (show: TrendingShow) => {
-    const fullShow: Show = {
-      id: show.id,
-      title: show.title,
-      thumbnail: show.thumbnail || '',
-      genre: {
-        id: show.genre?.id || 0,
-        name: show.genre?.name || '',
-        is_active: true,
-        display_order: 0,
-      },
-      is_coming_soon: show.is_coming_soon || false,
-      description: show.description || '',
-      episode_count: show.episode_count || 0,
-      reserved_count: show.reserved_count || 0,
-      created_at: '',
-      tags: '',
-      episodes: [],
-    };
-
-    try {
-      const trailersResponse = await getTrailersForShow(fullShow.id);
-      if (trailersResponse.data) {
-        fullShow.trailers = trailersResponse.data;
+  const handleReservePress = useCallback(
+    async (show: TrendingShow) => {
+      if (!show.is_coming_soon) {
+        navigation.navigate('VideoFeedScreen', { showId: show.id });
+        return;
       }
-    } catch (error) {
-      console.error('Failed to fetch trailers for show:', fullShow.id, error);
-    }
 
-    setSelectedShow(fullShow);
-    setDrawerVisible(true);
-  }, []);
+      const fullShow: Show = {
+        id: show.id,
+        title: show.title,
+        thumbnail: show.thumbnail || '',
+        genre: {
+          id: show.genre?.id || 0,
+          name: show.genre?.name || '',
+          is_active: true,
+          display_order: 0,
+        },
+        is_coming_soon: show.is_coming_soon || false,
+        description: show.description || '',
+        episode_count: show.episode_count || 0,
+        reserved_count: show.reserved_count || 0,
+        created_at: '',
+        tags: '',
+        episodes: [],
+      };
+
+      try {
+        const trailersResponse = await getTrailersForShow(fullShow.id);
+        if (trailersResponse.data) {
+          fullShow.trailers = trailersResponse.data;
+        }
+      } catch (error) {
+        console.error('Failed to fetch trailers for show:', fullShow.id, error);
+      }
+
+      setSelectedShow(fullShow);
+      setDrawerVisible(true);
+    },
+    [navigation]
+  );
 
   const reserveShow = useCallback(async () => {
     if (!selectedShow) return;
@@ -815,7 +823,11 @@ export default function MyListScreen() {
               </Pressable>
               <Pressable onPress={onRemoveConfirmed} style={styles.confirmBtnWrapper}>
                 <LinearGradient
-                  colors={['#CF2E4E', '#FF9500']}
+                  colors={[
+                    colors.brand.gradientStart,
+                    colors.brand.gradientMid,
+                    colors.brand.gradientEnd,
+                  ]}
                   locations={[0.5395, 1]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
@@ -1027,7 +1039,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: scaleSize(8),
       borderRadius: scaleSize(25),
       borderWidth: 1,
-      borderColor: '#CF2E4E',
+      borderColor: colors.brand.primary,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -1121,7 +1133,7 @@ const createStyles = (colors: ThemeColors) =>
     confirmBtnWrapper: {
       borderRadius: scaleSize(30),
       borderWidth: 1,
-      borderColor: '#CF2E4E',
+      borderColor: colors.brand.primary,
       overflow: 'hidden',
     },
     confirmBtnGradient: {

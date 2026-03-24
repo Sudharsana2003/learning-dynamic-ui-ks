@@ -21,6 +21,7 @@ interface UnlockEpisodeModalProps {
   allEpisodes?: any[];
   showInsufficientMessage?: boolean;
   coinSystemEnabled?: boolean;
+  membershipEnabled?: boolean;
   onSubscribe?: () => void;
   unlocking?: boolean;
 }
@@ -38,6 +39,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   allEpisodes,
   showInsufficientMessage = false,
   coinSystemEnabled = true,
+  membershipEnabled = false,
   onSubscribe,
   unlocking = false,
 }) => {
@@ -200,7 +202,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
               </View>
             </View>
           </View>
-        ) : (
+        ) : membershipEnabled ? (
           <View style={styles.subscriptionMessage}>
             <GlobalText
               style={[typography.bodyText, { color: colors.text.secondary, textAlign: 'center' }]}
@@ -211,7 +213,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
               )}
             </GlobalText>
           </View>
-        )}
+        ) : null}
 
         {/* Actions */}
         <View style={styles.actions}>
@@ -224,7 +226,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
             </GlobalText>
           </Pressable>
 
-          {!coinSystemEnabled ? (
+          {!coinSystemEnabled && membershipEnabled ? (
             <Pressable
               style={[styles.primaryBtn, { backgroundColor: colors.status.error }]}
               onPress={() => {

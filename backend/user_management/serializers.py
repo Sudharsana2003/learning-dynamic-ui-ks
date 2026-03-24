@@ -92,6 +92,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "theme_preference",
             "auto_unlock_enabled",
             "auto_scroll_enabled",
+            "date_of_birth",
         ]
         read_only_fields = ["id", "phone_number", "coin_balance"]
 
@@ -101,6 +102,19 @@ class UserProfileSerializer(serializers.ModelSerializer):
             return obj.coin_account.balance
         except Exception:
             return 0
+
+    def validate_date_of_birth(self, value):
+        from datetime import date
+
+        today = date.today()
+        age = (
+            today.year
+            - value.year
+            - ((today.month, today.day) < (value.month, value.day))
+        )
+        if age < 13:
+            raise serializers.ValidationError("You must be at least 13 years old.")
+        return value
 
     def update(self, instance, validated_data):
         preference_data = validated_data.pop("preference", {})

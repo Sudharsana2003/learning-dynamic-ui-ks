@@ -22,6 +22,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as AppleAuthentication from 'expo-apple-authentication';
 
 import { checkUserExists, sendOtp, appleSignIn, googleSignIn } from '@/api/auth';
+import { getPendingReferralCode, clearPendingReferralCode } from '@/utils/pendingReferral';
 import { phoneNumberSchema } from '@/schemas/validationSchemas';
 import { useAuthAnalytics } from '@/hooks/useAnalytics';
 import AnalyticsService from '@/services/AnalyticsService';
@@ -29,9 +30,11 @@ import { scaleSize, scaleFontSize } from '@/utils/responsiveUtils';
 import { identifyUser, trackEvent } from '@/services/posthog';
 import { getDeviceInfo, getNetworkInfo } from '@/utils/deviceInfo';
 import { resetAuthErrorHandling } from '@/api/apiClient';
+import openExternalLink from '@/utils/externalLinking';
 
-import LogoSvg from '@assets/login/Logo.svg';
 import ArrowSvg from '@assets/login/Arrow.svg';
+import { KS_HORIZONTAL_LOGO } from '@/constants/logos';
+import { useTheme } from '@/contexts/ThemeContext';
 import MailSvg from '@assets/login/Mail.svg';
 import GoogleSvg from '@assets/login/Google.svg';
 import AppleSvg from '@assets/login/Apple.svg';
@@ -49,6 +52,7 @@ const COUNTRY_CODES = [
 const LoginPage: React.FC = () => {
   const navigation = useNavigation<any>();
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [phone, setPhone] = useState('');
   const [selectedCountry, setSelectedCountry] = useState(COUNTRY_CODES[0]);
   const [modalVisible, setModalVisible] = useState(false);
@@ -181,10 +185,19 @@ const LoginPage: React.FC = () => {
         ...(await getNetworkInfo()),
       };
 
+      const pendingReferralCode = await getPendingReferralCode();
+
       setLoading(true);
-      const res = await googleSignIn(idToken, fullName, googleUser.email ?? undefined, deviceInfo);
+      const res = await googleSignIn(
+        idToken,
+        fullName,
+        googleUser.email ?? undefined,
+        deviceInfo,
+        pendingReferralCode
+      );
 
       if (res?.data?.access) {
+        if (pendingReferralCode) await clearPendingReferralCode();
         await SecureStore.setItemAsync('accessToken', res.data.access);
         await SecureStore.setItemAsync('refreshToken', res.data.refresh);
         await SecureStore.setItemAsync('userId', String(res.data.user));
@@ -194,7 +207,15 @@ const LoginPage: React.FC = () => {
           platform: Platform.OS,
         });
         resetAuthErrorHandling();
-        navigation.navigate('VerificationPage', { accessToken: res.data.access });
+        if (res.data.is_new_user) {
+          await AsyncStorage.setItem('isNewUser', 'true');
+          navigation.navigate('AddUserInfoScreen', {
+            accessToken: res.data.access,
+            prefillName: fullName || undefined,
+          });
+        } else {
+          navigation.navigate('VerificationPage', { accessToken: res.data.access });
+        }
       }
     } catch (err: any) {
       if (err.code === 'SIGN_IN_CANCELLED') return;
@@ -229,22 +250,35 @@ const LoginPage: React.FC = () => {
         ...(await getNetworkInfo()),
       };
 
+      const pendingReferralCode = await getPendingReferralCode();
+
       setLoading(true);
       const res = await appleSignIn(
         identityToken,
         resolvedFullName,
         email ?? undefined,
-        deviceInfo
+        deviceInfo,
+        pendingReferralCode
       );
 
       if (res?.data?.access) {
+        if (pendingReferralCode) await clearPendingReferralCode();
         await SecureStore.setItemAsync('accessToken', res.data.access);
         await SecureStore.setItemAsync('refreshToken', res.data.refresh);
         await SecureStore.setItemAsync('userId', String(res.data.user));
         await identifyUser(String(res.data.user), { login_method: 'apple' });
         await trackEvent('user_logged_in_mobile', { login_method: 'apple', platform: Platform.OS });
         resetAuthErrorHandling();
-        navigation.navigate('VerificationPage', { accessToken: res.data.access });
+        const nameToUse = resolvedFullName || res.data.full_name || undefined;
+        if (res.data.is_new_user) {
+          await AsyncStorage.setItem('isNewUser', 'true');
+          navigation.navigate('AddUserInfoScreen', {
+            accessToken: res.data.access,
+            prefillName: nameToUse,
+          });
+        } else {
+          navigation.navigate('VerificationPage', { accessToken: res.data.access });
+        }
       }
     } catch (err: any) {
       if (err.code === 'ERR_REQUEST_CANCELED') return;
@@ -280,7 +314,10 @@ const LoginPage: React.FC = () => {
         >
           {/* Logo */}
           <View style={styles.logoContainer}>
-            <LogoSvg width={scaleSize(280)} height={scaleSize(110)} />
+            <Image
+              source={KS_HORIZONTAL_LOGO}
+              style={{ width: scaleSize(280), height: scaleSize(110), resizeMode: 'contain' }}
+            />
           </View>
 
           {/* Phone input */}
@@ -316,7 +353,7 @@ const LoginPage: React.FC = () => {
             <TouchableOpacity
               style={[
                 styles.arrowButton,
-                isValidLength && !loading && styles.arrowButtonActive,
+                isValidLength && !loading && { backgroundColor: colors.brand.primary },
                 loading && styles.arrowButtonLoading,
               ]}
               onPress={handleContinue}
@@ -342,9 +379,14 @@ const LoginPage: React.FC = () => {
 
           {/* Social login buttons */}
           <View style={styles.socialRow}>
-            {/* <TouchableOpacity style={styles.socialButton} activeOpacity={0.7}>
+            <TouchableOpacity
+              style={styles.socialButton}
+              activeOpacity={0.7}
+              onPress={() => navigation.navigate('EmailLoginPage')}
+              disabled={loading}
+            >
               <MailSvg width={scaleSize(56)} height={scaleSize(56)} />
-            </TouchableOpacity> */}
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.socialButton}
               activeOpacity={0.7}
@@ -367,7 +409,19 @@ const LoginPage: React.FC = () => {
           {/* Terms */}
           <Text style={styles.termsText}>
             By continuing, you agree to our{' '}
-            <Text style={styles.termsLink}>Terms of Service & Privacy Policy</Text>
+            <Text
+              style={{ color: colors.brand.primary }}
+              onPress={() => openExternalLink('https://kadhaishorts.com/terms')}
+            >
+              Terms of Service
+            </Text>
+            {' & '}
+            <Text
+              style={{ color: colors.brand.primary }}
+              onPress={() => openExternalLink('https://kadhaishorts.com/privacy')}
+            >
+              Privacy Policy
+            </Text>
           </Text>
         </View>
       </View>
@@ -486,9 +540,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  arrowButtonActive: {
-    backgroundColor: '#CF2E4E',
-  },
   arrowButtonLoading: {
     backgroundColor: '#FFFFFFFF',
     opacity: 0.7,
@@ -536,9 +587,6 @@ const styles = StyleSheet.create({
     fontSize: scaleFontSize(12),
     textAlign: 'center',
     lineHeight: scaleFontSize(18),
-  },
-  termsLink: {
-    color: '#CF2E4E',
   },
   modalOverlay: {
     flex: 1,

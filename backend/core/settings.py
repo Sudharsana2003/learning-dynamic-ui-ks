@@ -295,14 +295,15 @@ if AZURE_REDIS_CONNECTIONSTRING:
     print(f"✓ Redis cache configured with prefix '{CACHE_ENV_PREFIX}'")
 
 else:
-    # Development/Fallback: Use dummy cache (no caching)
+    # Development/Fallback: Use in-memory cache (supports email OTP storage)
     CACHES = {
         "default": {
-            "BACKEND": "django.core.cache.backends.dummy.DummyCache",
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "kadhaishorts-dev",
         }
     }
 
-    print("⚠ Using DummyCache (no caching - AZURE_REDIS_CONNECTIONSTRING not set)")
+    print("⚠ Using LocMemCache (in-memory - AZURE_REDIS_CONNECTIONSTRING not set)")
 
 
 # ============================================================================
@@ -538,6 +539,13 @@ AZURE_STORAGE_CONNECTION_STRING = os.getenv(
     "CUSTOMCONNSTR_AZURE_STORAGE_CONNECTION_STRING",
     os.getenv("AZURE_STORAGE_CONNECTION_STRING"),
 )
+
+# ZeptoMail Configuration (Email OTP)
+ZEPTOMAIL_API_TOKEN = os.environ.get("ZEPTOMAIL_API_TOKEN", "")
+ZEPTOMAIL_FROM_EMAIL = os.environ.get(
+    "ZEPTOMAIL_FROM_EMAIL", "noreply@app.kadhaishorts.com"
+)
+ZEPTOMAIL_FROM_NAME = os.environ.get("ZEPTOMAIL_FROM_NAME", "Kadhai Shorts")
 
 # Twilio Verify Configuration (OTP)
 TWILIO_ACCOUNT_SID = os.getenv("CUSTOMCONNSTR_TWILIO_ACCOUNT_SID") or os.getenv(

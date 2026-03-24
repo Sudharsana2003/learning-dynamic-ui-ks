@@ -21,7 +21,6 @@ interface VideoProgressTrackerProps {
   duration: number;
   isActive: boolean;
   onCurrentTimeUpdate?: (time: number) => void;
-  onAutoBookmark?: (showId: number) => void;
 }
 
 /**
@@ -33,7 +32,6 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
   episodeId,
   duration,
   onCurrentTimeUpdate,
-  onAutoBookmark,
 }) => {
   const lastProgressUpdate = useRef(0);
   const completionTracked = useRef(false);
@@ -41,11 +39,6 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
   const failureCount = useRef(0); // Track consecutive failures for backoff
   const progressBatch = useRef<ProgressDataPoint[]>([]); // Batch progress updates
   const batchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const onAutoBookmarkRef = useRef(onAutoBookmark);
-  useEffect(() => {
-    onAutoBookmarkRef.current = onAutoBookmark;
-  }, [onAutoBookmark]);
-
   // Reset completion tracking when episode changes
   useEffect(() => {
     completionTracked.current = false;
@@ -103,18 +96,13 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
         progressBatch.current = []; // Clear batch immediately
 
         // Send batch to backend
-        const response = await apiClient.post(`/user_progress/video/progress/batch/${episodeId}/`, {
+        await apiClient.post(`/user_progress/video/progress/batch/${episodeId}/`, {
           session_id: `session_${episodeId}_${Date.now()}`,
           progress_data: batchData,
         });
 
         lastProgressUpdate.current = Date.now();
         failureCount.current = 0; // Reset failure count on success
-
-        // Auto-bookmark: backend signals when show should be added to Following
-        if (response.data?.auto_bookmarked && response.data?.show_id && onAutoBookmarkRef.current) {
-          onAutoBookmarkRef.current(response.data.show_id);
-        }
       } catch (error: any) {
         failureCount.current += 1;
 

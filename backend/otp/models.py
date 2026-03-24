@@ -16,7 +16,13 @@ class OTPSettings(models.Model):
         max_length=50,
         choices=PROVIDER_CHOICES,
         default="message_central",
-        help_text="Active OTP provider for all SMS send/verify operations",
+        help_text="SMS provider used for the initial OTP send",
+    )
+    resend_provider = models.CharField(
+        max_length=50,
+        choices=PROVIDER_CHOICES,
+        default="message_central",
+        help_text="SMS provider used when the user requests an OTP resend",
     )
     supported_country_codes = models.TextField(
         default="254,233,91,27",
@@ -33,13 +39,19 @@ class OTPSettings(models.Model):
         verbose_name_plural = "OTP Settings"
 
     def __str__(self):
-        return f"OTP Settings (Provider: {self.get_provider_display()})"
+        return f"OTP Settings (Send: {self.get_provider_display()}, Resend: {self.get_resend_provider_display()})"
 
     @classmethod
     def get_provider(cls):
-        """Get the currently configured OTP provider name."""
+        """Get the configured SMS provider for initial OTP sends."""
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj.provider
+
+    @classmethod
+    def get_resend_provider(cls):
+        """Get the configured SMS provider for OTP resends."""
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj.resend_provider
 
     @classmethod
     def get_country_codes(cls) -> list[str]:

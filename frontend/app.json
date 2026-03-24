@@ -5,7 +5,7 @@
     "owner": "victopia",
     "version": "0.0.4",
     "orientation": "portrait",
-    "icon": "./src/assets/KadhaishortsAppLogo.png",
+    "icon": "./src/assets/KSNewLogo.png",
     "userInterfaceStyle": "automatic",
     "assetBundlePatterns": [
       "**/*"
@@ -25,14 +25,15 @@
         ]
       },
       "entitlements": {
-        "com.apple.developer.applesignin": ["Default"]
+        "com.apple.developer.applesignin": ["Default"],
+        "com.apple.developer.associated-domains": ["applinks:kadhaishorts.com"]
       }
     },
     "android": {
       "edgeToEdgeEnabled": true,
       "package": "com.kadhaishorts.app",
       "adaptiveIcon": {
-        "foregroundImage": "./src/assets/KadhaishortsAppLogo.png",
+        "foregroundImage": "./src/assets/KSNewLogo.png",
         "backgroundColor": "#000000"
       },
       "permissions": [
@@ -54,6 +55,11 @@
               "scheme": "https",
               "host": "kadhaishorts.com",
               "pathPrefix": "/trailer"
+            },
+            {
+              "scheme": "https",
+              "host": "kadhaishorts.com",
+              "pathPrefix": "/referral"
             }
           ],
           "category": [
@@ -64,7 +70,7 @@
       ]
     },
     "web": {
-      "favicon": "./src/assets/KadhaishortsAppLogo.png"
+      "favicon": "./src/assets/KSNewLogo.png"
     },
     "plugins": [
       [
@@ -95,10 +101,23 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.445271163842-71561i329credsu5k4g27adl5ccbplh8"
         }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Premium",
+            "ios": "./src/assets/premium_ks.png",
+            "android": {
+              "foregroundImage": "./src/assets/premium_ks.png",
+              "backgroundColor": "#000000"
+            }
+          }
+        ]
       ]
     ],
     "notification": {
-      "icon": "./src/assets/KadhaishortsAppLogo.png",
+      "icon": "./src/assets/KSNewLogo.png",
       "color": "#FFFFFF"
     },
     "extra": {

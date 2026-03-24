@@ -28,8 +28,8 @@
                         <label for="task_type" class="form-label">Task Type *</label>
                         <input type="text" class="form-control" id="task_type" name="task_type"
                                value="{% if mode == 'edit' %}{{ task.task_type }}{% elif form_data %}{{ form_data.task_type }}{% endif %}"
-                               placeholder="e.g., google_login, follow_youtube" required>
-                        <small class="text-muted">Unique identifier for this task (no spaces, lowercase with underscores)</small>
+                               placeholder="e.g., Google Login, Follow YouTube" required>
+                        <small class="text-muted">A unique name to identify this task (e.g., Google Login, Follow YouTube)</small>
                     </div>
 
                     <div class="mb-3">

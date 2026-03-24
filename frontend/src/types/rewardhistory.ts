@@ -21,6 +21,9 @@ export interface UnifiedHistoryItem {
 
 export interface RewardHistoryResponse {
   history: UnifiedHistoryItem[];
-  total_claims: number;
   total_earned: number;
+  total_count: number;
+  has_next: boolean;
+  page: number;
+  page_size: number;
 }

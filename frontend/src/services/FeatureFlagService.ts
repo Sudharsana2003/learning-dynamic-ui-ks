@@ -45,6 +45,11 @@ class FeatureFlagService {
             'enable_screenshot_protection',
             'enable_screenrecord_protection',
             'enable_weekend_pass',
+            'enable_hd_quality',
+            'enable_membership',
+            'enable_hold_to_2x_speed',
+            'enable_pinch_to_zoom',
+            'enable_show_level_unlock',
           ],
         },
       });
@@ -74,6 +79,31 @@ class FeatureFlagService {
           scope: 'global',
           allow_posthog_override: false,
         },
+        enable_hd_quality: {
+          enabled: false,
+          scope: 'global',
+          allow_posthog_override: false,
+        },
+        enable_hold_to_2x_speed: {
+          enabled: false,
+          scope: 'global',
+          allow_posthog_override: false,
+        },
+        enable_membership: {
+          enabled: false,
+          scope: 'global',
+          allow_posthog_override: false,
+        },
+        enable_pinch_to_zoom: {
+          enabled: false,
+          scope: 'global',
+          allow_posthog_override: false,
+        },
+        enable_show_level_unlock: {
+          enabled: false,
+          scope: 'global',
+          allow_posthog_override: false,
+        },
       };
     }
   }
@@ -96,6 +126,31 @@ class FeatureFlagService {
   async isWeekendPassEnabled(): Promise<boolean> {
     const flags = await this.getFlags();
     return flags.enable_weekend_pass?.enabled ?? false;
+  }
+
+  async isHdQualityEnabled(): Promise<boolean> {
+    const flags = await this.getFlags();
+    return flags.enable_hd_quality?.enabled ?? false;
+  }
+
+  async isHoldTo2xSpeedEnabled(): Promise<boolean> {
+    const flags = await this.getFlags();
+    return flags.enable_hold_to_2x_speed?.enabled ?? false;
+  }
+
+  async isMembershipEnabled(): Promise<boolean> {
+    const flags = await this.getFlags();
+    return flags.enable_membership?.enabled ?? false;
+  }
+
+  async isPinchToZoomEnabled(): Promise<boolean> {
+    const flags = await this.getFlags();
+    return flags.enable_pinch_to_zoom?.enabled ?? false;
+  }
+
+  async isShowLevelUnlockEnabled(): Promise<boolean> {
+    const flags = await this.getFlags();
+    return flags.enable_show_level_unlock?.enabled ?? false;
   }
 
   async refreshFlags(): Promise<void> {

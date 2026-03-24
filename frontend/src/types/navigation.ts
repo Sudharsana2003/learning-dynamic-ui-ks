@@ -4,7 +4,13 @@ export type RootStackParamList = {
 
   // Auth Screens
   PhoneNumber: undefined;
-  AddUserInfoScreen: undefined;
+  AddUserInfoScreen: {
+    phoneNumber?: string;
+    countryCode?: string;
+    email?: string;
+    accessToken?: string;
+    prefillName?: string;
+  };
   OtpVerificationScreen: { phoneNumber: string };
 
   // Main App Screens
@@ -65,6 +71,9 @@ export type RootStackParamList = {
       };
     };
   };
+
+  // Manage active subscription
+  ManageMembershipScreen: undefined;
 
   // Genre Screen
   GenreScreen: { genreId: number; genreName: string };

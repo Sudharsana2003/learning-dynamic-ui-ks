@@ -132,7 +132,11 @@ const MembershipList = () => {
 
         {/* ACTIVE SUBSCRIPTION BANNER */}
         {subscriptionStatus?.has_subscription && (
-          <View style={styles.activeSubscriptionBanner}>
+          <TouchableOpacity
+            style={styles.activeSubscriptionBanner}
+            activeOpacity={0.8}
+            onPress={() => navigation.navigate('ManageMembershipScreen')}
+          >
             <LinearGradient
               colors={['rgba(46, 125, 50, 0.3)', 'rgba(27, 94, 32, 0.3)']}
               style={styles.activeSubscriptionGradient}
@@ -150,7 +154,7 @@ const MembershipList = () => {
                 })}
               </GlobalText>
             </LinearGradient>
-          </View>
+          </TouchableOpacity>
         )}
 
         {/* MEMBERSHIP PLANS */}

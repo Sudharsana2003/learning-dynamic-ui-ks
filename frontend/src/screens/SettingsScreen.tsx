@@ -1,8 +1,17 @@
-import React, { useState, useEffect, useCallback, useMemo, useContext } from 'react';
-import { View, StyleSheet, Pressable, Switch, Platform, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, useMemo, useContext, useRef } from 'react';
+import {
+  View,
+  StyleSheet,
+  Pressable,
+  Switch,
+  Platform,
+  TouchableOpacity,
+  AppState,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
+import * as Notifications from 'expo-notifications';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types/navigation';
 import { useTranslation } from 'react-i18next';
@@ -31,6 +40,8 @@ import {
   toggleNotificationPreference,
   getNotificationPreferenceFromServer,
 } from '@/utils/notificationPreferences';
+import { getPremiumIconEnabled, setPremiumIcon } from '@/utils/appIconPreferences';
+import { SubscriptionService } from '../services/SubscriptionService';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -41,7 +52,9 @@ import { ThemeColors } from '../theme/colors';
 
 import ClearCacheModal from '@/components/settingsScreen/ClearCacheModal';
 import DeleteAccountModal from '@/components/settingsScreen/DeleteAccountModal';
+import PremiumIconModal from '@/components/settingsScreen/PremiumIconModal';
 import ThemeSelectionModal from '@/components/settingsScreen/ThemeSelectionModal';
+import NotificationEnableModal from '@/components/rewards/NotificationEnableModal';
 import { useMultiTap } from '../hooks/useMultiTap';
 import { useEnvironmentSwitch } from '../contexts/EnvironmentSwitchContext';
 import EnvironmentSwitchSheet from '../components/EnvironmentSwitchSheet';
@@ -54,6 +67,10 @@ const SettingsScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<SettingsScreenNavigationProp>();
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean | null>(null);
+  const [systemNotificationPermission, setSystemNotificationPermission] = useState<boolean>(true);
+  const [notificationEnableModalVisible, setNotificationEnableModalVisible] = useState(false);
+  // Tracks that user intended to enable notifications but was blocked by system permission denial
+  const pendingNotificationEnableRef = useRef(false);
   const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
   const [deleteAccountModalVisible, setDeleteAccountModalVisible] = useState(false);
   const [themeModalVisible, setThemeModalVisible] = useState(false);
@@ -73,6 +90,10 @@ const SettingsScreen = () => {
     await setEnvironment(env);
     await signOut();
   };
+  const [premiumIconEnabled, setPremiumIconEnabled] = useState(false);
+  const [premiumIconModalVisible, setPremiumIconModalVisible] = useState(false);
+  const [premiumIconPendingValue, setPremiumIconPendingValue] = useState(false);
+  const [hasSubscription, setHasSubscription] = useState(false);
 
   // Get cached language data from contexts
   const {
@@ -89,15 +110,14 @@ const SettingsScreen = () => {
 
   // Get system language info
   const systemLangCode = getSystemLanguageCode();
-  const isSystemSupported = translationLanguages.some((lang) => lang.code === systemLangCode);
+  const isSystemSupported =
+    systemLangCode === 'en' || translationLanguages.some((lang) => lang.code === systemLangCode);
   const systemLanguageName =
     translationLanguages.find((lang) => lang.code === systemLangCode)?.name || 'English';
 
   const systemDefaultSettingsDisplayName = `System Default (${systemLanguageName})`;
 
-  const systemDefaultModalDisplayName = isSystemSupported
-    ? `System Default (Using ${systemLanguageName})`
-    : 'System Default (Not supported, using English)';
+  const systemDefaultModalDisplayName = `System Default (Using ${systemLanguageName})`;
 
   // Get display name for current app language in Settings
   const getAppLanguageDisplayName = () => {
@@ -146,6 +166,56 @@ const SettingsScreen = () => {
 
   // Initialize error handling
   const { handleError, error: settingsError, hasError, clearError } = useErrorHandling();
+
+  // Load subscription status and persisted icon preference
+  useEffect(() => {
+    const loadPremiumState = async () => {
+      const [iconEnabled, subscribed] = await Promise.all([
+        getPremiumIconEnabled(),
+        SubscriptionService.hasActiveSubscription(),
+      ]);
+      setPremiumIconEnabled(iconEnabled);
+      setHasSubscription(subscribed);
+    };
+    loadPremiumState();
+  }, []);
+
+  // Check system permission once on mount — sets initial state for the warning hint and enable guard.
+  // We intentionally do NOT re-check on every foreground event: unconditional setState on AppState
+  // 'active' triggers a SettingsScreen re-render which React Navigation propagates upward, causing
+  // a visible full-screen repaint ("app refresh"). The hint will reflect the correct state the next
+  // time the user opens Settings, which is acceptable.
+  useEffect(() => {
+    Notifications.getPermissionsAsync()
+      .then(({ status }) => setSystemNotificationPermission(status === 'granted'))
+      .catch(() => {}); // Leave default true on error
+  }, []);
+
+  // AppState listener: ONLY handles completing a pending enable intent (user went to system settings
+  // to grant permission). No unconditional setState here to avoid triggering a full repaint.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', async (nextState) => {
+      if (nextState !== 'active' || !pendingNotificationEnableRef.current) return;
+
+      const { status } = await Notifications.getPermissionsAsync().catch(() => ({
+        status: 'undetermined' as const,
+      }));
+      const granted = status === 'granted';
+
+      if (granted) {
+        pendingNotificationEnableRef.current = false;
+        setSystemNotificationPermission(true);
+        setNotificationsEnabled(true);
+        try {
+          await toggleNotificationPreference(true);
+        } catch {
+          // Don't revert — UI reflects correct state; server syncs next session
+        }
+      }
+    });
+
+    return () => subscription.remove();
+  }, []);
 
   // Load cache size and notification preference on component mount
   useEffect(() => {
@@ -212,6 +282,13 @@ const SettingsScreen = () => {
   };
 
   const handleNotificationToggle = async (value: boolean) => {
+    // If user tries to enable but system permission is denied, redirect to settings
+    if (value && !systemNotificationPermission) {
+      pendingNotificationEnableRef.current = true;
+      setNotificationEnableModalVisible(true);
+      return;
+    }
+
     const previousValue = notificationsEnabled;
     setNotificationsEnabled(value);
     try {
@@ -232,6 +309,26 @@ const SettingsScreen = () => {
         fallbackMessage: 'Failed to update notification preference. Please try again.',
         retryCallback: () => handleNotificationToggle(value),
       });
+    }
+  };
+
+  const handlePremiumIconToggle = (value: boolean) => {
+    if (Platform.OS === 'android') {
+      setPremiumIconPendingValue(value);
+      setPremiumIconModalVisible(true);
+    } else {
+      applyPremiumIcon(value);
+    }
+  };
+
+  const applyPremiumIcon = async (value: boolean) => {
+    const previous = premiumIconEnabled;
+    setPremiumIconEnabled(value);
+    try {
+      await setPremiumIcon(value);
+      await trackEvent('premium_icon_toggled', { enabled: value, platform: Platform.OS });
+    } catch {
+      setPremiumIconEnabled(previous);
     }
   };
 
@@ -317,16 +414,36 @@ const SettingsScreen = () => {
             </View>
             <View style={styles.switchContainer}>
               <Switch
-                value={notificationsEnabled ?? true}
+                value={systemNotificationPermission && (notificationsEnabled ?? true)}
                 onValueChange={handleNotificationToggle}
                 trackColor={{
                   false: '#929596',
-                  true: '#CF2E4E',
+                  true: colors.brand.primary,
                 }}
                 thumbColor={notificationsEnabled ? '#FFFFFF' : '#f4f3f4'}
               />
             </View>
           </View>
+
+          {/* Premium App Icon — only for subscribers */}
+          {hasSubscription && (
+            <View style={styles.menuItem}>
+              <View style={styles.menuItemText}>
+                <ThemeIcon color={colors.text.primary} />
+                <GlobalText style={[typography.bodyText, styles.menuText]}>
+                  {t('settings_screen.premium_icon', 'Premium App Icon')}
+                </GlobalText>
+              </View>
+              <View style={styles.switchContainer}>
+                <Switch
+                  value={premiumIconEnabled}
+                  onValueChange={handlePremiumIconToggle}
+                  trackColor={{ false: '#C9A84C', true: '#CF2E4E' }}
+                  thumbColor={premiumIconEnabled ? '#FFFFFF' : '#f4f3f4'}
+                />
+              </View>
+            </View>
+          )}
 
           {/* Auto Play Next Episode toggle */}
           <View style={styles.menuItem}>
@@ -342,7 +459,7 @@ const SettingsScreen = () => {
                 onValueChange={setAutoScrollEnabled}
                 trackColor={{
                   false: '#929596',
-                  true: '#CF2E4E',
+                  true: colors.brand.primary,
                 }}
                 thumbColor={autoScrollEnabled ? '#FFFFFF' : '#f4f3f4'}
               />
@@ -431,6 +548,11 @@ const SettingsScreen = () => {
           </Pressable>
         </View>
 
+        <NotificationEnableModal
+          visible={notificationEnableModalVisible}
+          onClose={() => setNotificationEnableModalVisible(false)}
+        />
+
         <ClearCacheModal
           visible={clearCacheModalVisible}
           onClose={() => setClearCacheModalVisible(false)}
@@ -440,6 +562,16 @@ const SettingsScreen = () => {
         <DeleteAccountModal
           visible={deleteAccountModalVisible}
           onClose={() => setDeleteAccountModalVisible(false)}
+        />
+
+        <PremiumIconModal
+          visible={premiumIconModalVisible}
+          enabling={premiumIconPendingValue}
+          onClose={() => setPremiumIconModalVisible(false)}
+          onConfirm={() => {
+            setPremiumIconModalVisible(false);
+            applyPremiumIcon(premiumIconPendingValue);
+          }}
         />
 
         <AppLanguageSelectionModal

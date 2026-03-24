@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -8,6 +8,7 @@ import {
   SafeAreaView,
   ActivityIndicator,
   Linking,
+  AppState,
 } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { scaleSize, scaleFontSize } from '@/utils/responsiveUtils';
@@ -72,6 +73,12 @@ const RewardsScreen = () => {
   const [referralRewardPerInvite, setReferralRewardPerInvite] = useState<number>(0);
   const [referralSystemActive, setReferralSystemActive] = useState(false);
 
+  // Pending external-link claim: set when user leaves to YouTube/Instagram/etc.
+  const pendingExternalClaimRef = useRef<string | null>(null);
+  // Tracks whether this screen is the active navigation screen.
+  const isFocusedRef = useRef(false);
+  const appStatePrevRef = useRef(AppState.currentState);
+
   const {
     checkInStatus,
     isLoading: isLoadingStatus,
@@ -115,13 +122,77 @@ const RewardsScreen = () => {
 
   useFocusEffect(
     React.useCallback(() => {
+      isFocusedRef.current = true;
       fetchCheckInStatus();
-      fetchAvailableRewards();
+      fetchAvailableRewards().then(() => {
+        // Case: user navigated away, came back to app, then navigated back to this screen
+        if (pendingExternalClaimRef.current) {
+          const taskType = pendingExternalClaimRef.current;
+          pendingExternalClaimRef.current = null;
+          executeClaim(taskType);
+        }
+      });
+      return () => {
+        isFocusedRef.current = false;
+      };
     }, [])
   );
 
+  // Case: user is already on this screen, opens external app, comes back (no navigation change)
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      const wasBackground =
+        appStatePrevRef.current === 'background' || appStatePrevRef.current === 'inactive';
+      if (
+        wasBackground &&
+        nextState === 'active' &&
+        isFocusedRef.current &&
+        pendingExternalClaimRef.current
+      ) {
+        const taskType = pendingExternalClaimRef.current;
+        pendingExternalClaimRef.current = null;
+        executeClaim(taskType);
+      }
+      appStatePrevRef.current = nextState;
+    });
+    return () => sub.remove();
+  }, []);
+
   const handleCheckIn = () => {
     performCheckInAction();
+  };
+
+  // Calls the claim API and shows the popup. Used both directly and after returning from external app.
+  const executeClaim = async (taskType: string) => {
+    setClaimingTaskType(taskType);
+    try {
+      const response = await claimReward(taskType);
+      if (response.data.success) {
+        const earned = response.data.coins_earned as number;
+
+        await trackEvent('reward_task_claimed', {
+          task_type: taskType,
+          coins_earned: earned,
+        });
+
+        setCoinsEarned(earned);
+        setRewardsPopupVisible(true);
+
+        if (rewardsPopupTimeoutRef.current) {
+          clearTimeout(rewardsPopupTimeoutRef.current);
+        }
+        rewardsPopupTimeoutRef.current = setTimeout(() => {
+          setRewardsPopupVisible(false);
+          rewardsPopupTimeoutRef.current = null;
+        }, 2000);
+
+        await Promise.all([refreshBalance(true), fetchAvailableRewards()]);
+      }
+    } catch (err: any) {
+      console.error('Failed to claim reward:', err);
+    } finally {
+      setClaimingTaskType(null);
+    }
   };
 
   const handleClaimReward = async (taskType: string, externalUrl: string | null) => {
@@ -152,41 +223,17 @@ const RewardsScreen = () => {
 
     if (externalUrl) {
       try {
+        // Store the pending claim — actual API call + popup happens when user returns to app
+        pendingExternalClaimRef.current = taskType;
         await Linking.openURL(externalUrl);
       } catch (err) {
         console.error('Failed to open external URL:', err);
+        pendingExternalClaimRef.current = null;
       }
+      return;
     }
 
-    setClaimingTaskType(taskType);
-    try {
-      const response = await claimReward(taskType);
-      if (response.data.success) {
-        const earned = response.data.coins_earned as number;
-
-        await trackEvent('reward_task_claimed', {
-          task_type: taskType,
-          coins_earned: earned,
-        });
-
-        setCoinsEarned(earned);
-        setRewardsPopupVisible(true);
-
-        if (rewardsPopupTimeoutRef.current) {
-          clearTimeout(rewardsPopupTimeoutRef.current);
-        }
-        rewardsPopupTimeoutRef.current = setTimeout(() => {
-          setRewardsPopupVisible(false);
-          rewardsPopupTimeoutRef.current = null;
-        }, 2000);
-
-        await Promise.all([refreshBalance(true), fetchAvailableRewards()]);
-      }
-    } catch (err: any) {
-      console.error('Failed to claim reward:', err);
-    } finally {
-      setClaimingTaskType(null);
-    }
+    await executeClaim(taskType);
   };
 
   return (
@@ -241,7 +288,9 @@ const RewardsScreen = () => {
                   return (
                     <>
                       <Text>{parts[0]}</Text>
-                      <Text style={{ color: '#FF9500', fontWeight: 'bold' }}>{count}</Text>
+                      <Text style={{ color: colors.brand.gradientStart, fontWeight: 'bold' }}>
+                        {count}
+                      </Text>
                       <Text>{parts[1]}</Text>
                     </>
                   );
@@ -322,7 +371,11 @@ const RewardsScreen = () => {
                   colors={
                     !checkInStatus?.can_checkin || isCheckingIn
                       ? ['#666', '#888']
-                      : ['#CF2E4E', '#FF9500']
+                      : [
+                          colors.brand.gradientStart,
+                          colors.brand.gradientMid,
+                          colors.brand.gradientEnd,
+                        ]
                   }
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
@@ -348,35 +401,37 @@ const RewardsScreen = () => {
         </Text>
 
         {/* Tasks */}
-        {availableRewards.map(({ task, can_claim }) => {
-          const Icon = TASK_ICON_MAP[task.task_type] ?? CoinIcon;
-          const btnKey = TASK_BTN_KEY_MAP[task.task_type] ?? 'follow';
-          const isClaiming = claimingTaskType === task.task_type;
+        {availableRewards
+          .filter(({ can_claim }) => can_claim)
+          .map(({ task, can_claim }) => {
+            const Icon = TASK_ICON_MAP[task.task_type] ?? CoinIcon;
+            const btnKey = TASK_BTN_KEY_MAP[task.task_type] ?? 'follow';
+            const isClaiming = claimingTaskType === task.task_type;
 
-          const btnText = isClaiming
-            ? ''
-            : can_claim
-              ? t(`rewards_screen.earn_rewards.buttons.${btnKey}`)
-              : t('rewards_screen.earn_rewards.buttons.claimed', 'Claimed');
+            const btnText = isClaiming
+              ? ''
+              : can_claim
+                ? t(`rewards_screen.earn_rewards.buttons.${btnKey}`)
+                : t('rewards_screen.earn_rewards.buttons.claimed', 'Claimed');
 
-          return (
-            <TaskItem
-              key={task.task_type}
-              Icon={Icon}
-              title={task.title}
-              reward={`+${task.coin_reward} ${t('profile_screen.coins')}`}
-              btnText={btnText}
-              canClaim={can_claim}
-              isClaiming={isClaiming}
-              themeTextColor={themeTextColor}
-              isDark={isDark}
-              bgColor={isDark ? '#212121' : colors.background.secondary}
-              onPress={
-                can_claim ? () => handleClaimReward(task.task_type, task.external_url) : undefined
-              }
-            />
-          );
-        })}
+            return (
+              <TaskItem
+                key={task.task_type}
+                Icon={Icon}
+                title={task.title}
+                reward={`+${task.coin_reward} ${t('profile_screen.coins')}`}
+                btnText={btnText}
+                canClaim={can_claim}
+                isClaiming={isClaiming}
+                themeTextColor={themeTextColor}
+                isDark={isDark}
+                bgColor={isDark ? '#212121' : colors.background.secondary}
+                onPress={
+                  can_claim ? () => handleClaimReward(task.task_type, task.external_url) : undefined
+                }
+              />
+            );
+          })}
 
         {referralSystemActive && (
           <TaskItem
@@ -429,41 +484,48 @@ const TaskItem = ({
   themeTextColor,
   bgColor,
   onPress,
-}: TaskItemProps) => (
-  <View style={[styles.taskContainer, { backgroundColor: bgColor }]}>
-    <View style={styles.taskLeftSection}>
-      <View style={styles.iconContainer}>
-        <Icon width={44} height={44} fill={themeTextColor} color={themeTextColor} />
-      </View>
-      <View>
-        <Text style={[styles.taskTitleText, { color: themeTextColor }]}>{title}</Text>
-        <View style={styles.rewardRow}>
-          <CoinIcon style={styles.rewardCoinIcon} width={16} height={16} />
-          <Text style={[styles.rewardValueText, { color: themeTextColor }]}>{reward}</Text>
+}: TaskItemProps) => {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.taskContainer, { backgroundColor: bgColor }]}>
+      <View style={styles.taskLeftSection}>
+        <View style={styles.iconContainer}>
+          <Icon width={44} height={44} fill={themeTextColor} color={themeTextColor} />
+        </View>
+        <View>
+          <Text style={[styles.taskTitleText, { color: themeTextColor }]}>{title}</Text>
+          <View style={styles.rewardRow}>
+            <CoinIcon style={styles.rewardCoinIcon} width={16} height={16} />
+            <Text style={[styles.rewardValueText, { color: themeTextColor }]}>{reward}</Text>
+          </View>
         </View>
       </View>
-    </View>
 
-    <TouchableOpacity
-      activeOpacity={0.8}
-      onPress={onPress}
-      disabled={isClaiming || (!canClaim && onPress === undefined)}
-    >
-      <LinearGradient
-        colors={canClaim ? ['#CF2E4E', '#FF9500'] : ['#666', '#888']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.actionButton}
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={onPress}
+        disabled={isClaiming || (!canClaim && onPress === undefined)}
       >
-        {isClaiming ? (
-          <ActivityIndicator size="small" color="#fff" />
-        ) : (
-          <Text style={[styles.actionBtnText, { color: themeTextColor }]}>{btnText}</Text>
-        )}
-      </LinearGradient>
-    </TouchableOpacity>
-  </View>
-);
+        <LinearGradient
+          colors={
+            canClaim
+              ? [colors.brand.gradientStart, colors.brand.gradientMid, colors.brand.gradientEnd]
+              : ['#666', '#888']
+          }
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.actionButton}
+        >
+          {isClaiming ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Text style={[styles.actionBtnText, { color: themeTextColor }]}>{btnText}</Text>
+          )}
+        </LinearGradient>
+      </TouchableOpacity>
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   container: { flex: 1 },

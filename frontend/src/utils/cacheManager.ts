@@ -62,7 +62,16 @@ export const formatBytes = (bytes: number): string => {
  * Estimates the size of a value in bytes
  */
 const estimateSize = (value: string): number => {
-  return new Blob([value]).size;
+  // Blob is not reliably available in React Native on Android.
+  // Use byte-length estimation instead (accounts for UTF-16 → UTF-8).
+  let bytes = 0;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x7f) bytes += 1;
+    else if (code <= 0x7ff) bytes += 2;
+    else bytes += 3;
+  }
+  return bytes;
 };
 
 /**

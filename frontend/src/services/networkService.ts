@@ -10,6 +10,11 @@ const networkClient = axios.create({
   },
 });
 
+/** Update networkClient base URL at runtime. */
+export const updateNetworkClientBaseUrl = (baseUrl: string): void => {
+  networkClient.defaults.baseURL = baseUrl;
+};
+
 export interface NetworkCheckResult {
   isConnected: boolean;
   error?: string;

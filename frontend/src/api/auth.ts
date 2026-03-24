@@ -10,13 +10,15 @@ export const sendOtp = (
   country_code: string,
   phone_number: string,
   full_name?: string,
-  date_of_birth?: string
+  date_of_birth?: string,
+  is_resend?: boolean
 ) =>
   apiClient.post('/user/send_otp/', {
     country_code,
     phone_number,
     ...(full_name && { full_name }),
     ...(date_of_birth && { date_of_birth }),
+    ...(is_resend && { is_resend: true }),
   });
 
 export const verifyOtp = async (
@@ -147,27 +149,73 @@ export const appleSignIn = (
   identity_token: string,
   full_name?: string,
   email?: string,
-  device_info?: Record<string, any>
+  device_info?: Record<string, any>,
+  referral_code?: string | null
 ) =>
   apiClient.post('/user/apple_auth/', {
     identity_token,
     ...(full_name && { full_name }),
     ...(email && { email }),
     ...(device_info && { device_info }),
+    ...(referral_code && { referral_code }),
   });
 
 export const googleSignIn = (
   id_token: string,
   full_name?: string,
   email?: string,
-  device_info?: Record<string, any>
+  device_info?: Record<string, any>,
+  referral_code?: string | null
 ) =>
   apiClient.post('/user/google_auth/', {
     id_token,
     ...(full_name && { full_name }),
     ...(email && { email }),
     ...(device_info && { device_info }),
+    ...(referral_code && { referral_code }),
   });
+
+// Email authentication
+export const checkEmailExists = (email: string) =>
+  apiClient.post('/user/check_email_exists/', { email });
+
+export const sendEmailOtp = (email: string, full_name?: string, date_of_birth?: string) =>
+  apiClient.post('/user/send_email_otp/', {
+    email,
+    ...(full_name && { full_name }),
+    ...(date_of_birth && { date_of_birth }),
+  });
+
+export const verifyEmailOtp = async (
+  verificationId: string,
+  email: string,
+  otp_code: string,
+  referral_code?: string | null
+) => {
+  try {
+    const deviceInfo = await getDeviceInfo();
+    const networkInfo = await getNetworkInfo();
+    const device_info = { ...deviceInfo, ...networkInfo };
+
+    return apiClient.post('/user/verify_email_otp/', {
+      verificationId,
+      otp_code,
+      email,
+      device_info,
+      ...(referral_code ? { referral_code } : {}),
+    });
+  } catch (error) {
+    console.error('[Auth] Failed to collect device info:', error);
+    return apiClient.post('/user/verify_email_otp/', {
+      verificationId,
+      otp_code,
+      email,
+      ...(referral_code ? { referral_code } : {}),
+    });
+  }
+};
+
+export const resendEmailOtp = (email: string) => apiClient.post('/user/send_email_otp/', { email });
 
 // Token validation - checks if the stored token is still valid
 export const validateToken = () => apiClient.get('/user/validate_token/');

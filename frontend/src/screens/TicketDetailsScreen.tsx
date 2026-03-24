@@ -28,7 +28,7 @@ import { RootStackParamList } from '../types/navigation';
 import { getTicketById, SupportTicket } from '@/api/ticket';
 
 import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
-import Logo from '@/assets/topBar/Logo.svg';
+import { KS_LOGO } from '@/constants/logos';
 import GreenCircle from '@/assets/tickets/green_circle.svg';
 import BlueCircle from '@/assets/tickets/blue_circle.svg';
 import Tick from '@/assets/tickets/tick.svg';
@@ -177,12 +177,14 @@ const TicketDetailsScreen: React.FC = () => {
   /** ================= MAIN CONTENT ================= */
   const MainContent = loading ? (
     <View style={styles.loadingContainer}>
-      <ActivityIndicator size="large" color="#CF2E4E" />
+      <ActivityIndicator size="large" color={colors.brand.primary} />
       <GlobalText style={styles.loadingText}>{t('ticket_details.loading')}</GlobalText>
     </View>
   ) : !ticketData ? (
     <View style={styles.loadingContainer}>
-      <GlobalText style={styles.errorText}>{t('ticket_details.error_loading')}</GlobalText>
+      <GlobalText style={[styles.errorText, { color: colors.brand.primary }]}>
+        {t('ticket_details.error_loading')}
+      </GlobalText>
     </View>
   ) : (
     <View style={[styles.mainPageScroll, styles.mainPageScrollContent]}>
@@ -351,7 +353,15 @@ const TicketDetailsScreen: React.FC = () => {
       {/* ================= HEADER ================= */}
       <View style={[styles.fixedHeader, { backgroundColor: colors.background.primary }]}>
         <View style={styles.logoContainer}>
-          <Logo width={scaleSize(26)} height={scaleSize(36)} />
+          <Image
+            source={KS_LOGO}
+            style={{
+              width: scaleSize(40),
+              height: scaleSize(40),
+              borderRadius: scaleSize(9),
+              overflow: 'hidden',
+            }}
+          />
         </View>
 
         <Pressable style={styles.header} onPress={() => navigation.goBack()}>
@@ -412,7 +422,6 @@ const styles = StyleSheet.create({
     marginTop: scaleSize(16),
   },
   errorText: {
-    color: '#CF2E4E',
     fontSize: scaleSize(16),
     textAlign: 'center',
   },

@@ -174,7 +174,7 @@ const WeekendPassScreen: React.FC = () => {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#CF2E4E" />
+          <ActivityIndicator size="large" color={colors.brand.primary} />
         </View>
       </SafeAreaView>
     );
@@ -477,7 +477,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       alignItems: 'center',
       marginBottom: scaleSize(20),
       borderWidth: 0.3,
-      borderColor: '#CF2E4E',
+      borderColor: colors.brand.primary,
       gap: scaleSize(24),
     },
     timerLabelRow: {
@@ -524,7 +524,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       width: '100%',
       borderRadius: scaleSize(8),
       borderWidth: 1,
-      borderColor: '#CF2E4E',
+      borderColor: colors.brand.primary,
       shadowColor: '#FF3B6A',
       shadowOffset: { width: 0, height: 0 },
       shadowOpacity: 0.4,
@@ -622,7 +622,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       width: scaleSize(40),
       height: scaleSize(40),
       borderRadius: scaleSize(8),
-      backgroundColor: '#CF2E4E26',
+      backgroundColor: '#E71F2C26',
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -670,7 +670,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       borderTopColor: colors.border.primary,
     },
     ctaButton: {
-      backgroundColor: '#CF2E4E',
+      backgroundColor: colors.brand.primary,
       borderRadius: scaleSize(37),
       height: scaleSize(59),
       paddingVertical: scaleSize(8),
@@ -689,7 +689,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       letterSpacing: 0.3,
     },
     errorText: {
-      color: '#CF2E4E',
+      color: colors.brand.primary,
       fontSize: scaleFontSize(13),
       fontFamily: 'Roboto_400Regular',
       textAlign: 'center',

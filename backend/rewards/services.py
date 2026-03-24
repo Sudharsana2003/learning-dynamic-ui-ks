@@ -257,23 +257,25 @@ class RewardService:
         )
 
     @staticmethod
-    def get_unified_reward_history(user, limit=50) -> List[dict]:
+    def get_unified_reward_history(user, page=1, page_size=20) -> dict:
         """
-        Retrieves unified history combining reward claims and daily check-ins.
+        Retrieves unified history combining reward claims and daily check-ins,
+        with pagination support.
+
+        Returns a dict with paginated items and metadata.
         """
         from daily_checkin.models import CheckInHistory
 
-        # Fetch reward claims
+        # Fetch all records (dataset is bounded: ~365 check-ins/year + handful of rewards)
         reward_claims = (
             UserRewardClaim.objects.filter(user=user)
             .select_related("task")
-            .order_by("-claimed_at")[:limit]
+            .order_by("-claimed_at")
         )
 
-        # Fetch daily check-in history
         checkin_history = CheckInHistory.objects.filter(user=user).order_by(
             "-checkin_date", "-created_at"
-        )[:limit]
+        )
 
         # Transform reward claims to unified format
         unified_history = []
@@ -308,10 +310,20 @@ class RewardService:
                 }
             )
 
-        # Sort by date (newest first) and apply limit
+        # Sort by date (newest first)
         unified_history.sort(key=lambda x: x["date"], reverse=True)
 
-        return unified_history[:limit]
+        total_count = len(unified_history)
+        offset = (page - 1) * page_size
+        items = unified_history[offset : offset + page_size]
+
+        return {
+            "items": items,
+            "total_count": total_count,
+            "has_next": (offset + page_size) < total_count,
+            "page": page,
+            "page_size": page_size,
+        }
 
     @staticmethod
     def get_total_coins_earned(user) -> int:

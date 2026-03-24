@@ -125,7 +125,10 @@ const ComingSoonCarousel: React.FC<Props> = ({ data, onReservePress }) => {
             key={idx}
             style={[
               styles.indicator,
-              idx === Math.min(activeIndex, indicatorsCount - 1) && styles.indicatorActive,
+              idx === Math.min(activeIndex, indicatorsCount - 1) && [
+                styles.indicatorActive,
+                { backgroundColor: colors.brand.primary },
+              ],
             ]}
           />
         ))}
@@ -208,7 +211,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#D9D9D9',
   },
   indicatorActive: {
-    backgroundColor: '#CF2E4E',
     width: 21,
     height: 5,
     borderRadius: 16,

@@ -355,6 +355,8 @@ urlpatterns = [
     ),
     # CDN Settings
     path("settings/cdn/", views.cdn_settings, name="cdn_settings"),
+    # OTP Provider Settings
+    path("settings/otp/", views.otp_settings, name="otp_settings"),
     # Reports and Analytics
     path("reports/coin-grants/", views.coin_grant_report, name="coin_grant_report"),
     path(

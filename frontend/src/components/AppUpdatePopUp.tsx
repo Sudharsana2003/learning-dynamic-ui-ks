@@ -171,7 +171,7 @@ const getStyles = (colors: any, dismissable: boolean) =>
     updateBtn: {
       width: '100%',
       height: scaleSize(44),
-      backgroundColor: '#CF2E4E',
+      backgroundColor: colors.brand.primary,
       borderRadius: scaleSize(12),
       justifyContent: 'center',
       alignItems: 'center',

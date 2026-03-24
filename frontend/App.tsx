@@ -98,8 +98,10 @@ import { extractReferralCodeFromUrl, storePendingReferralCode } from "./src/util
 import { useVersionCheck } from "./src/hooks/useVersionCheck";
 import { openAppStore } from './src/components/AppUpdatePopUp';
 import WeekendPassScreen  from "./src/components/video/WeekendPassScreen";
+import ManageMembershipScreen from "./src/screens/ManageMembershipScreen";
 
 import LoginPage from "./src/screens/LoginFlow/LoginPage";
+import EmailLoginPage from "./src/screens/LoginFlow/EmailLoginPage";
 import OTPPage from "./src/screens/LoginFlow/OTPPage";
 import VerificationPage from "./src/screens/LoginFlow/VerificationPage";
 
@@ -403,7 +405,7 @@ export default function App() {
   useEffect(() => {
     if (!isAuthenticated && navigationRef.isReady() && hasSeenOnboarding !== null) {
       const current = navigationRef.getCurrentRoute()?.name;
-      const validGuestScreens = ["LoginPage", "Onboarding", "AddUserInfoScreen", "OtpVerificationScreen", "VerificationSuccessScreen"];
+      const validGuestScreens = ["LoginPage", "EmailLoginPage", "Onboarding", "AddUserInfoScreen", "OtpVerificationScreen", "VerificationSuccessScreen"];
       if (current && !validGuestScreens.includes(current)) {
         navigationRef.reset({ index: 0, routes: [{ name: "LoginPage" }] });
       }
@@ -667,6 +669,10 @@ export default function App() {
                                   component={MembershipScreen}
                                 />
                                 <Stack.Screen
+                                  name="ManageMembershipScreen"
+                                  component={ManageMembershipScreen}
+                                />
+                                <Stack.Screen
                                   name="MembershipList"
                                   component={MembershipList}
                                 />
@@ -765,6 +771,10 @@ export default function App() {
                               <Stack.Screen
                                 name="LoginPage"
                                 component={LoginPage}
+                              />
+                              <Stack.Screen
+                                name="EmailLoginPage"
+                                component={EmailLoginPage}
                               />
                               <Stack.Screen
                                 name="AddUserInfoScreen"

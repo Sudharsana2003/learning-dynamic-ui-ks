@@ -38,27 +38,51 @@ def get_fallback_provider_name(primary_name: str) -> str:
 
 def get_otp_provider():
     """
-    Return an OTP provider instance based on the admin-configured OTPSettings.
+    Return the SMS provider for the initial OTP send.
 
     Priority:
-    1. OTPSettings.provider field (admin panel)
-    2. OTP_PROVIDER setting / env var  (fallback if DB lookup fails)
+    1. OTPSettings.provider field (CMS setting)
+    2. Hardcoded fallback if DB is unreachable
 
     Returns:
         OTPProviderBase instance
     """
-    # 1. Admin panel (DB)
     try:
         from otp.models import OTPSettings
 
         provider_name = OTPSettings.get_provider()
-        logger.info(f"[OTP] Using provider: {provider_name} (admin setting)")
+        logger.info(f"[OTP] Using send provider: {provider_name} (CMS setting)")
         return _get_provider_class(provider_name)()
     except Exception as e:
-        logger.error(f"[OTP] DB lookup failed: {e}. Falling back to settings.")
+        logger.error(f"[OTP] DB lookup failed: {e}. Falling back to default.")
 
-    # 2. Hardcoded fallback (DB unreachable)
     logger.info(
-        f"[OTP] Using provider: {PROVIDER_MESSAGE_CENTRAL} (hardcoded fallback)"
+        f"[OTP] Using send provider: {PROVIDER_MESSAGE_CENTRAL} (hardcoded fallback)"
+    )
+    return _get_provider_class(PROVIDER_MESSAGE_CENTRAL)()
+
+
+def get_otp_resend_provider():
+    """
+    Return the SMS provider for OTP resends.
+
+    Priority:
+    1. OTPSettings.resend_provider field (CMS setting)
+    2. Hardcoded fallback if DB is unreachable
+
+    Returns:
+        OTPProviderBase instance
+    """
+    try:
+        from otp.models import OTPSettings
+
+        provider_name = OTPSettings.get_resend_provider()
+        logger.info(f"[OTP] Using resend provider: {provider_name} (CMS setting)")
+        return _get_provider_class(provider_name)()
+    except Exception as e:
+        logger.error(f"[OTP] DB lookup failed: {e}. Falling back to default.")
+
+    logger.info(
+        f"[OTP] Using resend provider: {PROVIDER_MESSAGE_CENTRAL} (hardcoded fallback)"
     )
     return _get_provider_class(PROVIDER_MESSAGE_CENTRAL)()

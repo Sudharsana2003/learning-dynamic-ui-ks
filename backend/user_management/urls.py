@@ -4,16 +4,19 @@ from django.urls import include, path
 
 from user_management.views.auth_viewset import (
     apple_auth_view,
+    check_email_exists_view,
     check_user_exists_view,
     delete_account_view,
     get_user_profile,
     google_auth_view,
+    send_email_otp_view,
     send_otp_view,
     token_refresh_view,
     update_language,
     update_theme,
     update_user_profile,
     validate_token_view,
+    verify_email_otp_view,
     verify_otp_view,
 )
 from user_management.views.version_viewset import AppVersionViewSet
@@ -27,6 +30,10 @@ urlpatterns = [
     path("verify_otp/", verify_otp_view, name="verify-otp"),
     path("apple_auth/", apple_auth_view, name="apple-auth"),
     path("google_auth/", google_auth_view, name="google-auth"),
+    # Email authentication
+    path("check_email_exists/", check_email_exists_view, name="check-email-exists"),
+    path("send_email_otp/", send_email_otp_view, name="send-email-otp"),
+    path("verify_email_otp/", verify_email_otp_view, name="verify-email-otp"),
     # Standard endpoints
     path("check_user_exists/", check_user_exists_view, name="check-user-exists"),
     path("update_language/", update_language, name="update-language"),

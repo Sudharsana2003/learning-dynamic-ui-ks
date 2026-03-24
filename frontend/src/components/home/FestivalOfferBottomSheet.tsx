@@ -12,6 +12,7 @@ import InfoIcon from '../../assets/festivalOffer/Info Icon.svg';
 import BackIcon from '../common/BackIcon';
 import { PurchaseService, CoinPackage } from '../../services/PurchaseService';
 import { scaleSize, scaleFontSize, getResponsiveSpacing } from '../../utils/responsiveUtils';
+import { useTheme } from '../../contexts/ThemeContext';
 
 // Extended type: backend may include festival-specific pricing fields
 interface FestivalPackage extends CoinPackage {
@@ -64,6 +65,7 @@ const FestivalOfferBottomSheet: React.FC<FestivalOfferBottomSheetProps> = ({
   onClose,
   onPurchaseSuccess,
 }) => {
+  const { colors } = useTheme();
   const [purchasing, setPurchasing] = useState(false);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
 
@@ -213,11 +215,15 @@ const FestivalOfferBottomSheet: React.FC<FestivalOfferBottomSheetProps> = ({
               </View>
               {TERMS.map((term, i) => (
                 <View key={i} style={styles.termRow}>
-                  <GlobalText style={styles.termBullet}>•</GlobalText>
+                  <GlobalText style={[styles.termBullet, { color: colors.brand.primary }]}>
+                    •
+                  </GlobalText>
                   <GlobalText style={styles.termText}>{term}</GlobalText>
                 </View>
               ))}
-              <GlobalText style={styles.supportEmail}>support@kadhaishorts.com</GlobalText>
+              <GlobalText style={[styles.supportEmail, { color: colors.brand.primary }]}>
+                support@kadhaishorts.com
+              </GlobalText>
             </View>
           </View>
           {/* end body */}
@@ -236,6 +242,7 @@ interface PackageCardProps {
 }
 
 const PackageCard: React.FC<PackageCardProps> = ({ pkg, purchasing, onPurchase }) => {
+  const { colors } = useTheme();
   const sym = currencySymbol(pkg.currency);
   const hasDiscount = !!pkg.original_price && !!pkg.discount_percentage;
 
@@ -249,12 +256,16 @@ const PackageCard: React.FC<PackageCardProps> = ({ pkg, purchasing, onPurchase }
         colors={['#1A0A0F', '#5A1525']}
         start={{ x: 0, y: 0.5 }}
         end={{ x: 1, y: 0.5 }}
-        style={cardStyles.card}
+        style={[cardStyles.card, { borderColor: colors.brand.primary }]}
       >
         {/* 70% OFF badge — absolute top-right */}
         {hasDiscount && (
           <LinearGradient
-            colors={['#F98BA1', '#CF2E4E']}
+            colors={[
+              colors.brand.gradientStart,
+              colors.brand.gradientMid,
+              colors.brand.gradientEnd,
+            ]}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
             style={cardStyles.discountBadge}
@@ -306,7 +317,7 @@ const PackageCard: React.FC<PackageCardProps> = ({ pkg, purchasing, onPurchase }
           disabled={purchasing}
           style={({ pressed }) => [cardStyles.btnWrapper, pressed && { opacity: 0.85 }]}
         >
-          <View style={cardStyles.btn}>
+          <View style={[cardStyles.btn, { backgroundColor: colors.brand.primary }]}>
             <GlobalText style={cardStyles.btnText}>
               {purchasing ? 'Processing…' : 'Select Package'}
             </GlobalText>
@@ -336,7 +347,6 @@ const cardStyles = StyleSheet.create({
   card: {
     borderRadius: scaleSize(8),
     borderWidth: 0.5,
-    borderColor: '#CF2E4E',
     padding: getResponsiveSpacing(24),
     // Inner content gap: 24px as per spec
     gap: getResponsiveSpacing(24),
@@ -402,9 +412,9 @@ const cardStyles = StyleSheet.create({
     color: '#FFFFFF',
     flexGrow: 1,
   },
-  // Bonus badge — w:120, h:34, padding:8/16, radius:16, bg:#CF2E4E40
+  // Bonus badge — w:120, h:34, padding:8/16, radius:16, bg:#E71F2C40
   bonusBadge: {
-    backgroundColor: '#CF2E4E40',
+    backgroundColor: '#E71F2C40',
     borderRadius: scaleSize(16),
     paddingHorizontal: getResponsiveSpacing(16),
     paddingVertical: getResponsiveSpacing(8),
@@ -435,12 +445,11 @@ const cardStyles = StyleSheet.create({
     flexShrink: 1,
   },
 
-  // Button — w:384, h:37, radius:37px (pill), padding:8/16, bg:#CF2E4E
+  // Button — w:384, h:37, radius:37px (pill), padding:8/16
   btnWrapper: {
     borderRadius: scaleSize(37),
   },
   btn: {
-    backgroundColor: '#CF2E4E',
     borderRadius: scaleSize(37),
     paddingVertical: getResponsiveSpacing(8),
     paddingHorizontal: getResponsiveSpacing(16),
@@ -617,7 +626,6 @@ const styles = StyleSheet.create({
   },
   termBullet: {
     fontSize: scaleFontSize(13),
-    color: '#CF2E4E',
     marginTop: scaleSize(1),
   },
   termText: {
@@ -628,7 +636,6 @@ const styles = StyleSheet.create({
   },
   supportEmail: {
     fontSize: scaleFontSize(13),
-    color: '#CF2E4E',
     textAlign: 'center',
     borderTopWidth: 1,
     borderTopColor: '#333333',

@@ -48,7 +48,7 @@ const RewardsClaimedPopUp: React.FC<RewardsClaimedPopUpProps> = ({
             </Text>
 
             {/* Branding color (+X coins) stays red/orange */}
-            <Text style={styles.coinAmountText}>
+            <Text style={[styles.coinAmountText, { color: colors.brand.primary }]}>
               +{coinsEarned} {t('profile_screen.coins')}!
             </Text>
           </View>
@@ -111,7 +111,6 @@ const styles = StyleSheet.create({
     fontFamily: Platform.OS === 'ios' ? 'System' : 'Roboto',
     fontSize: 24,
     fontWeight: '700',
-    color: '#CF2E4E',
     textAlign: 'center',
     lineHeight: 24,
   },
