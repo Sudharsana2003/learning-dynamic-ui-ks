@@ -108,7 +108,12 @@ const ProfileScreen = () => {
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Get coin balance from global context (cached, instant display)
-  const { balance: coinBalance, refreshBalance, coinSystemEnabled } = useUserBalance();
+  const {
+    balance: coinBalance,
+    refreshBalance,
+    coinSystemEnabled,
+    membershipEnabled,
+  } = useUserBalance();
 
   // Toast hook for purchase success
   const { toastOpacity, toastMessage, toastSubMessage, showToast } = usePurchaseToast();
@@ -328,23 +333,24 @@ const ProfileScreen = () => {
           </View>
 
           {/* Membership Card */}
-          {subscriptionStatus?.has_subscription ? (
-            <PremiumMembershipCard
-              status={subscriptionStatus}
-              onManagePress={() => navigation.navigate('ManageMembershipScreen')}
-            />
-          ) : (
-            <JoinMembershipCard
-              discountPercent={16}
-              onJoinPress={() => {
-                trackEvent('membership_join_clicked', {
-                  source: 'profile_screen',
-                  platform: Platform.OS,
-                });
-                navigation.navigate('MembershipList');
-              }}
-            />
-          )}
+          {membershipEnabled &&
+            (subscriptionStatus?.has_subscription ? (
+              <PremiumMembershipCard
+                status={subscriptionStatus}
+                onManagePress={() => navigation.navigate('ManageMembershipScreen')}
+              />
+            ) : (
+              <JoinMembershipCard
+                discountPercent={16}
+                onJoinPress={() => {
+                  trackEvent('membership_join_clicked', {
+                    source: 'profile_screen',
+                    platform: Platform.OS,
+                  });
+                  navigation.navigate('MembershipList');
+                }}
+              />
+            ))}
 
           {/* My Coins Section */}
           {coinSystemEnabled && (

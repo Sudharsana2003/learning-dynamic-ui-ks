@@ -22,6 +22,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as AppleAuthentication from 'expo-apple-authentication';
 
 import { checkUserExists, sendOtp, appleSignIn, googleSignIn } from '@/api/auth';
+import { getPendingReferralCode, clearPendingReferralCode } from '@/utils/pendingReferral';
 import { phoneNumberSchema } from '@/schemas/validationSchemas';
 import { useAuthAnalytics } from '@/hooks/useAnalytics';
 import AnalyticsService from '@/services/AnalyticsService';
@@ -29,6 +30,7 @@ import { scaleSize, scaleFontSize } from '@/utils/responsiveUtils';
 import { identifyUser, trackEvent } from '@/services/posthog';
 import { getDeviceInfo, getNetworkInfo } from '@/utils/deviceInfo';
 import { resetAuthErrorHandling } from '@/api/apiClient';
+import openExternalLink from '@/utils/externalLinking';
 
 import ArrowSvg from '@assets/login/Arrow.svg';
 import { KS_HORIZONTAL_LOGO } from '@/constants/logos';
@@ -183,10 +185,19 @@ const LoginPage: React.FC = () => {
         ...(await getNetworkInfo()),
       };
 
+      const pendingReferralCode = await getPendingReferralCode();
+
       setLoading(true);
-      const res = await googleSignIn(idToken, fullName, googleUser.email ?? undefined, deviceInfo);
+      const res = await googleSignIn(
+        idToken,
+        fullName,
+        googleUser.email ?? undefined,
+        deviceInfo,
+        pendingReferralCode
+      );
 
       if (res?.data?.access) {
+        if (pendingReferralCode) await clearPendingReferralCode();
         await SecureStore.setItemAsync('accessToken', res.data.access);
         await SecureStore.setItemAsync('refreshToken', res.data.refresh);
         await SecureStore.setItemAsync('userId', String(res.data.user));
@@ -239,15 +250,19 @@ const LoginPage: React.FC = () => {
         ...(await getNetworkInfo()),
       };
 
+      const pendingReferralCode = await getPendingReferralCode();
+
       setLoading(true);
       const res = await appleSignIn(
         identityToken,
         resolvedFullName,
         email ?? undefined,
-        deviceInfo
+        deviceInfo,
+        pendingReferralCode
       );
 
       if (res?.data?.access) {
+        if (pendingReferralCode) await clearPendingReferralCode();
         await SecureStore.setItemAsync('accessToken', res.data.access);
         await SecureStore.setItemAsync('refreshToken', res.data.refresh);
         await SecureStore.setItemAsync('userId', String(res.data.user));
@@ -394,7 +409,19 @@ const LoginPage: React.FC = () => {
           {/* Terms */}
           <Text style={styles.termsText}>
             By continuing, you agree to our{' '}
-            <Text style={[{ color: colors.brand.primary }]}>Terms of Service & Privacy Policy</Text>
+            <Text
+              style={{ color: colors.brand.primary }}
+              onPress={() => openExternalLink('https://kadhaishorts.com/terms')}
+            >
+              Terms of Service
+            </Text>
+            {' & '}
+            <Text
+              style={{ color: colors.brand.primary }}
+              onPress={() => openExternalLink('https://kadhaishorts.com/privacy')}
+            >
+              Privacy Policy
+            </Text>
           </Text>
         </View>
       </View>

@@ -41,6 +41,7 @@ interface BuyCoinsModalProps {
   onClose: () => void;
   onPurchaseSuccess: () => void;
   onModalHide?: () => void;
+  membershipEnabled?: boolean;
 }
 
 const getPackageIcon = (pkg: CoinPackageExtended) => {
@@ -57,6 +58,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   userBalance,
   onClose,
   onPurchaseSuccess,
+  membershipEnabled = false,
 }) => {
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
@@ -386,7 +388,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
             </TouchableOpacity>
 
             {/* Active subscription banner */}
-            {subscriptionStatus?.has_subscription && (
+            {membershipEnabled && subscriptionStatus?.has_subscription && (
               <LinearGradient
                 colors={['rgba(46, 125, 50, 0.3)', 'rgba(27, 94, 32, 0.3)']}
                 style={styles.activeSubBanner}
@@ -403,65 +405,68 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
             )}
 
             {/* Membership section */}
-            <Text style={[typography.heading2, styles.sectionLabel, { marginTop: 24 }]}>
-              {t('membership.membership_title', { defaultValue: 'Membership' })}
-            </Text>
+            {membershipEnabled && (
+              <Text style={[typography.heading2, styles.sectionLabel, { marginTop: 24 }]}>
+                {t('membership.membership_title', { defaultValue: 'Membership' })}
+              </Text>
+            )}
 
-            {plansLoading ? (
-              <ActivityIndicator
-                color={colors.brand.gradientStart}
-                size="large"
-                style={{ marginVertical: 16 }}
-              />
-            ) : (
-              plans.map((plan) => {
-                const displayPlan = formatPlan(plan);
-                const isActive = subscriptionStatus?.plan_id === plan.id;
-                return (
-                  <TouchableOpacity
-                    key={plan.id}
-                    onPress={() =>
-                      navigation.navigate('DetailedMembershipScreen', { plan: displayPlan })
-                    }
-                    activeOpacity={0.8}
-                    style={{
-                      marginBottom: 16,
-                      marginTop: plan.billing_period === 'weekly' ? 12 : 0,
-                    }}
-                  >
-                    <LinearGradient
-                      colors={
-                        isActive
-                          ? ['rgba(46, 125, 50, 0.3)', 'rgba(27, 94, 32, 0.3)']
-                          : ['rgba(251, 215, 133, 0.2)', 'rgba(34, 25, 5, 0.2)']
+            {membershipEnabled &&
+              (plansLoading ? (
+                <ActivityIndicator
+                  color={colors.brand.gradientStart}
+                  size="large"
+                  style={{ marginVertical: 16 }}
+                />
+              ) : (
+                plans.map((plan) => {
+                  const displayPlan = formatPlan(plan);
+                  const isActive = subscriptionStatus?.plan_id === plan.id;
+                  return (
+                    <TouchableOpacity
+                      key={plan.id}
+                      onPress={() =>
+                        navigation.navigate('DetailedMembershipScreen', { plan: displayPlan })
                       }
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0.15 }}
-                      style={[styles.subCard, isActive && styles.subCardActive]}
+                      activeOpacity={0.8}
+                      style={{
+                        marginBottom: 16,
+                        marginTop: plan.billing_period === 'weekly' ? 12 : 0,
+                      }}
                     >
-                      <View style={styles.subCardContent}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.subCardTitle, isActive && { color: '#4CAF50' }]}>
-                            {displayPlan.title}
-                          </Text>
-                          <Text style={[styles.subCardDesc, { color: colors.text.primary }]}>
-                            {displayPlan.desc}
-                          </Text>
-                          <Text style={[styles.subCardAuto, { color: colors.text.muted }]}>
-                            {displayPlan.autoRenew}
-                          </Text>
+                      <LinearGradient
+                        colors={
+                          isActive
+                            ? ['rgba(46, 125, 50, 0.3)', 'rgba(27, 94, 32, 0.3)']
+                            : ['rgba(251, 215, 133, 0.2)', 'rgba(34, 25, 5, 0.2)']
+                        }
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0.15 }}
+                        style={[styles.subCard, isActive && styles.subCardActive]}
+                      >
+                        <View style={styles.subCardContent}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.subCardTitle, isActive && { color: '#4CAF50' }]}>
+                              {displayPlan.title}
+                            </Text>
+                            <Text style={[styles.subCardDesc, { color: colors.text.primary }]}>
+                              {displayPlan.desc}
+                            </Text>
+                            <Text style={[styles.subCardAuto, { color: colors.text.muted }]}>
+                              {displayPlan.autoRenew}
+                            </Text>
+                          </View>
+                          <View style={{ alignItems: 'flex-end' }}>
+                            <Text style={[styles.subCardPrice, { color: colors.text.primary }]}>
+                              {displayPlan.price}
+                            </Text>
+                            {plan.billing_period === 'weekly' && !isActive && (
+                              <Text style={styles.subCardOriginalPrice}>₹620.00</Text>
+                            )}
+                          </View>
                         </View>
-                        <View style={{ alignItems: 'flex-end' }}>
-                          <Text style={[styles.subCardPrice, { color: colors.text.primary }]}>
-                            {displayPlan.price}
-                          </Text>
-                          {plan.billing_period === 'weekly' && !isActive && (
-                            <Text style={styles.subCardOriginalPrice}>₹620.00</Text>
-                          )}
-                        </View>
-                      </View>
-                    </LinearGradient>
-                    {/* TODO: Limited Time badge temporarily disabled
+                      </LinearGradient>
+                      {/* TODO: Limited Time badge temporarily disabled
                     {plan.billing_period === 'weekly' && !isActive && (
                       <View style={styles.limitedTimeBadge}>
                         <Text style={styles.limitedTimeBadgeText}>
@@ -469,10 +474,10 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
                         </Text>
                       </View>
                     )} */}
-                  </TouchableOpacity>
-                );
-              })
-            )}
+                    </TouchableOpacity>
+                  );
+                })
+              ))}
           </ScrollView>
         </View>
       </View>

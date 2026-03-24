@@ -23,7 +23,8 @@
         "UIBackgroundModes": ["fetch"]
       },
       "entitlements": {
-        "com.apple.developer.applesignin": ["Default"]
+        "com.apple.developer.applesignin": ["Default"],
+        "com.apple.developer.associated-domains": ["applinks:kadhaishorts.com"]
       }
     },
     "android": {
@@ -52,6 +53,11 @@
               "scheme": "https",
               "host": "kadhaishorts.com",
               "pathPrefix": "/trailer"
+            },
+            {
+              "scheme": "https",
+              "host": "kadhaishorts.com",
+              "pathPrefix": "/referral"
             }
           ],
           "category": [
@@ -93,6 +99,19 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.445271163842-71561i329credsu5k4g27adl5ccbplh8"
         }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Premium",
+            "ios": "./src/assets/premium_ks.png",
+            "android": {
+              "foregroundImage": "./src/assets/premium_ks.png",
+              "backgroundColor": "#000000"
+            }
+          }
+        ]
       ]
     ],
     "notification": {

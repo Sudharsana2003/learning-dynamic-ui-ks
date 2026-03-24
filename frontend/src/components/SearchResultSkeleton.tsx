@@ -103,13 +103,6 @@ const SearchResultSkeleton: React.FC<SearchResultSkeletonProps> = ({ count = 6 }
               <Animated.View style={[styles.shimmerOverlay, shimmerStyle]} />
             </View>
           </View>
-
-          {/* Views pill placeholder */}
-          <View
-            style={[styles.viewsPillPlaceholder, { backgroundColor: colors.background.skeleton }]}
-          >
-            <Animated.View style={[styles.shimmerOverlay, shimmerStyle]} />
-          </View>
         </View>
       ))}
     </View>
@@ -157,13 +150,6 @@ const styles = StyleSheet.create({
   subtitlePlaceholder: {
     height: 12,
     borderRadius: 4,
-    overflow: 'hidden', // Important for shimmer effect
-  },
-  viewsPillPlaceholder: {
-    width: 60,
-    height: 20,
-    borderRadius: 5,
-    marginLeft: scaleSize(8),
     overflow: 'hidden', // Important for shimmer effect
   },
   // Industry standard shimmer overlay

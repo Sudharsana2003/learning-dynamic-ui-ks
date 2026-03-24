@@ -1,9 +1,12 @@
 .DS_Store
 .env*
 venv/
+.venv/
+.idea/
 __pycache__/
 frontend/ios/
 .claude
+
 
 # Firebase service account files (NEVER commit these!)
 backend/firebase/serviceaccount.json

@@ -319,7 +319,7 @@ const OtpVerificationScreen: React.FC = () => {
     setErrors({});
     try {
       const countryCodeNumber = countryCode?.replace('+', '') || '91';
-      const res = await sendOtp(countryCodeNumber, phoneNumber);
+      const res = await sendOtp(countryCodeNumber, phoneNumber, undefined, undefined, true);
 
       if (res?.data) {
         const newVerificationId = res?.data?.data?.verificationId;

@@ -7,16 +7,16 @@ from otp.models import OTPSettings
 class OTPSettingsAdmin(admin.ModelAdmin):
     """Admin for global OTP provider toggle."""
 
-    list_display = ("__str__", "provider", "updated_at")
+    list_display = ("__str__", "provider", "resend_provider", "updated_at")
     readonly_fields = ("updated_at",)
 
     fieldsets = (
         (
-            "Provider Toggle",
+            "Provider Settings",
             {
-                "fields": ("provider",),
+                "fields": ("provider", "resend_provider"),
                 "description": (
-                    "Select which SMS provider handles all OTP send/verify operations. "
+                    "Select which SMS provider handles OTP send and resend operations. "
                     "Changes take effect immediately."
                 ),
             },

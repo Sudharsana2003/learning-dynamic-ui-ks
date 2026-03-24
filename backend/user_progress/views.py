@@ -1382,42 +1382,6 @@ class VideoProgressBatchTrackingView(APIView):
                 f"created_new={created}"
             )
 
-            # Auto-bookmark: if user opens their 4th distinct episode of a show,
-            # add the show to the user's Following (idempotent — skips if already saved).
-            auto_bookmarked = False
-            auto_bookmarked_show_id = None
-            opened_episode_count = (
-                EpisodeResumeState.objects.filter(
-                    user=request.user,
-                    episode__show=episode.show,
-                )
-                .values("episode")
-                .distinct()
-                .count()
-            )
-            if opened_episode_count >= 4:
-                _, bookmark_created = SavedShow.objects.get_or_create(
-                    user=request.user, show=episode.show
-                )
-                if bookmark_created:
-                    auto_bookmarked = True
-                    auto_bookmarked_show_id = episode.show.id
-                    capture_event(
-                        "show_auto_bookmarked",
-                        request.user.id,
-                        {
-                            "show_id": episode.show.id,
-                            "show_title": episode.show.title,
-                            "opened_episodes": opened_episode_count,
-                            "trigger_episode_id": episode_id,
-                        },
-                    )
-                    invalidate_user_api_cache(request.user.id)
-                    logger.info(
-                        f"Auto-bookmarked show {episode.show.id} for user {request.user.id} "
-                        f"after opening {opened_episode_count} distinct episodes"
-                    )
-
             return Response(
                 {
                     "message": f"Batch progress tracked successfully ({len(progress_data)} data points)",
@@ -1426,8 +1390,6 @@ class VideoProgressBatchTrackingView(APIView):
                     "final_time": final_time,
                     "final_percentage": final_percentage,
                     "completed": watch_history.completion_percentage >= 90.0,
-                    "auto_bookmarked": auto_bookmarked,
-                    "show_id": auto_bookmarked_show_id,
                 }
             )
 

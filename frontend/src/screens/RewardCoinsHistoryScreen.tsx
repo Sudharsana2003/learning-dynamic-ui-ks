@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -8,7 +8,6 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useIsFocused } from '@react-navigation/native';
 import GlobalText from '../components/common/GlobalText';
 import { useTranslation } from 'react-i18next';
 import { typography } from '../theme/typography';
@@ -22,88 +21,86 @@ import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import BackButton from '../components/StyledBackButton';
 import CoinIcon from '../assets/profilePage/coin.svg';
 import EmptyIcon from '../assets/profilePage/empty.svg';
-import { RewardHistoryResponse, UnifiedHistoryItem } from '../types/rewardhistory';
-import { profileCacheService } from '../services/cache';
-import { useCacheScope } from '../hooks/useCacheScope';
-import { useCacheRefreshEvents } from '../hooks/useCacheRefreshEvents';
+import { UnifiedHistoryItem } from '../types/rewardhistory';
+import { getRewardHistory } from '../api/rewards';
+
+const PAGE_SIZE = 20;
 
 const RewardCoinsHistoryScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const isFocused = useIsFocused();
-  const scope = useCacheScope();
 
   const [unifiedHistory, setUnifiedHistory] = useState<UnifiedHistoryItem[]>([]);
   const [totalEarned, setTotalEarned] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [fromCache, setFromCache] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasNext, setHasNext] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const { handleError, error, hasError } = useErrorHandling('RewardCoinsHistoryScreen');
 
-  const fetchRewardHistory = useCallback(
-    async (forceRefresh = false) => {
+  // Prevent duplicate onEndReached calls
+  const isLoadingMoreRef = useRef(false);
+
+  const fetchPage = useCallback(
+    async (page: number, isRefresh = false) => {
       try {
-        if (forceRefresh) {
-          setRefreshing(true);
+        const response = await getRewardHistory(page, PAGE_SIZE);
+        const data = response.data;
+
+        if (isRefresh || page === 1) {
+          setUnifiedHistory(data.history || []);
+          setTotalEarned(data.total_earned || 0);
         } else {
-          setLoading(true);
+          setUnifiedHistory((prev) => [...prev, ...(data.history || [])]);
         }
 
-        const result = await profileCacheService.fetchRewardHistory(scope, forceRefresh);
-
-        setUnifiedHistory(result.data?.history || []);
-        setTotalEarned(result.data?.total_earned || 0);
-        setFromCache(result.fromCache);
-
-        await trackEvent('reward_history_loaded', {
-          total_items: result.data?.history?.length || 0,
-          total_claims: result.data?.total_claims || 0,
-          total_earned: result.data?.total_earned || 0,
-          from_cache: result.fromCache,
-          cache_state: result.state,
-          not_modified: result.notModified || false,
-          platform: Platform.OS,
-        });
+        setHasNext(data.has_next ?? false);
+        setCurrentPage(page);
       } catch (err: any) {
         handleError(err, 'Failed to fetch reward history');
         await trackEvent('reward_history_error', {
           error_message: err?.message || 'Unknown error',
           platform: Platform.OS,
         });
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
       }
     },
-    [scope, handleError]
+    [handleError]
   );
 
   useEffect(() => {
     const init = async () => {
-      await trackScreenView('RewardCoinsHistory', {
-        platform: Platform.OS,
-      });
-      await fetchRewardHistory();
+      await trackScreenView('RewardCoinsHistory', { platform: Platform.OS });
+      setLoading(true);
+      await fetchPage(1);
+      setLoading(false);
     };
     init();
   }, []);
 
-  useCacheRefreshEvents({
-    isFocused,
-    isStale: () => profileCacheService.isRewardHistoryStale(scope),
-    onRefresh: () => fetchRewardHistory(true),
-  });
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    isLoadingMoreRef.current = false;
+    await fetchPage(1, true);
+    setRefreshing(false);
+  }, [fetchPage]);
 
-  const handleRefresh = useCallback(() => {
-    fetchRewardHistory(true);
-  }, [fetchRewardHistory]);
+  const handleLoadMore = useCallback(async () => {
+    if (!hasNext || isLoadingMoreRef.current || loadingMore) return;
 
-  const handleBackPress = () => {
+    isLoadingMoreRef.current = true;
+    setLoadingMore(true);
+    await fetchPage(currentPage + 1);
+    setLoadingMore(false);
+    isLoadingMoreRef.current = false;
+  }, [hasNext, loadingMore, currentPage, fetchPage]);
+
+  const handleGoBack = useCallback(() => {
     navigation.goBack();
-  };
+  }, [navigation]);
 
   const formatDateTime = (dateString: string) => {
     try {
@@ -125,39 +122,40 @@ const RewardCoinsHistoryScreen = () => {
       const day = String(date.getDate()).padStart(2, '0');
       const month = months[date.getMonth()];
       const year = date.getFullYear();
-      const hours = String(date.getHours()).padStart(2, '0');
+      const displayHours = date.getHours() % 12 || 12;
       const minutes = String(date.getMinutes()).padStart(2, '0');
       const ampm = date.getHours() >= 12 ? 'PM' : 'AM';
-      const displayHours = date.getHours() % 12 || 12;
-
       return `${month} ${day}, ${year} • ${String(displayHours).padStart(2, '0')}:${minutes} ${ampm}`;
     } catch {
       return dateString;
     }
   };
 
-  const handleGoBack = useCallback(() => {
-    navigation.goBack();
-  }, [navigation]);
-
-  const renderRewardItem = ({ item }: { item: UnifiedHistoryItem }) => {
-    return (
-      <View style={styles.rewardCard}>
-        <View style={styles.rewardLeft}>
-          <GlobalText style={[typography.bodyText, styles.rewardTitle]}>{item.title}</GlobalText>
-          <GlobalText style={[typography.smallText, styles.rewardDate]}>
-            {formatDateTime(item.date)}
+  const renderRewardItem = ({ item }: { item: UnifiedHistoryItem }) => (
+    <View style={styles.rewardCard}>
+      <View style={styles.rewardLeft}>
+        <GlobalText style={[typography.bodyText, styles.rewardTitle]}>{item.title}</GlobalText>
+        <GlobalText style={[typography.smallText, styles.rewardDate]}>
+          {formatDateTime(item.date)}
+        </GlobalText>
+      </View>
+      <View style={styles.rewardRight}>
+        <View style={styles.amountRow}>
+          <GlobalText style={[typography.bodyText, styles.rewardAmount]}>
+            +{item.coins_earned}
           </GlobalText>
+          <CoinIcon width={scaleSize(16)} height={scaleSize(16)} style={styles.coinIconSmall} />
         </View>
-        <View style={styles.rewardRight}>
-          <View style={styles.amountRow}>
-            <GlobalText style={[typography.bodyText, styles.rewardAmount]}>
-              +{item.coins_earned}
-            </GlobalText>
-            <CoinIcon width={scaleSize(16)} height={scaleSize(16)} style={styles.coinIconSmall} />
-          </View>
-          <GlobalText style={[typography.smallText, { color: '#4CAF50' }]}>Active</GlobalText>
-        </View>
+        <GlobalText style={[typography.smallText, { color: '#4CAF50' }]}>Active</GlobalText>
+      </View>
+    </View>
+  );
+
+  const renderFooter = () => {
+    if (!loadingMore) return null;
+    return (
+      <View style={styles.footerLoader}>
+        <ActivityIndicator size="small" color={colors.text.primary} />
       </View>
     );
   };
@@ -184,7 +182,10 @@ const RewardCoinsHistoryScreen = () => {
         </View>
         <NetworkErrorFallback
           error={error}
-          onRetry={() => fetchRewardHistory()}
+          onRetry={() => {
+            setLoading(true);
+            fetchPage(1).finally(() => setLoading(false));
+          }}
           isRetrying={loading}
         />
       </SafeAreaView>
@@ -194,19 +195,18 @@ const RewardCoinsHistoryScreen = () => {
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>
       <View style={styles.header}>
-        <BackButton onPress={handleBackPress} color={colors.icon.primary} />
+        <BackButton onPress={handleGoBack} color={colors.icon.primary} />
         <GlobalText style={styles.headerTitle}>
           {t('reward_history.title', 'Reward Coins History')}
         </GlobalText>
       </View>
 
-      {loading && !refreshing ? (
+      {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.text.primary} />
         </View>
       ) : (
         <>
-          {/* Total Reward Coins Section - Only show if there are records */}
           {unifiedHistory.length > 0 && (
             <>
               <View style={styles.totalRewardSection}>
@@ -228,7 +228,6 @@ const RewardCoinsHistoryScreen = () => {
                 </View>
               </View>
 
-              {/* Reward History Section */}
               <GlobalText style={styles.sectionTitle}>
                 {t('reward_history.section_title', 'Reward History')}
               </GlobalText>
@@ -243,6 +242,9 @@ const RewardCoinsHistoryScreen = () => {
               unifiedHistory.length === 0 ? styles.emptyListContainer : styles.listContainer
             }
             ListEmptyComponent={renderEmptyState}
+            ListFooterComponent={renderFooter}
+            onEndReached={handleLoadMore}
+            onEndReachedThreshold={0.3}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
@@ -377,6 +379,10 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: scaleFontSize(16),
       color: colors.text.secondary,
       marginTop: scaleSize(8),
+    },
+    footerLoader: {
+      paddingVertical: scaleSize(16),
+      alignItems: 'center',
     },
   });
 

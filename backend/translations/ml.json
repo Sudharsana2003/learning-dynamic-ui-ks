@@ -89,7 +89,8 @@
     "title": "ഓഡിയോ ഭാഷ"
   },
   "quality_selection_modal": {
-    "title": "വീഡിയോ ഗുണനിലവാരം"
+    "title": "വീഡിയോ ഗുണനിലവാരം",
+    "premium_badge": "പ്രീമിയം"
   },
   "chat_screen": {
     "error": "പിശക്",

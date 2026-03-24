@@ -49,6 +49,8 @@ interface VideoPlayerWrapperProps {
   videoHeight?: number;
   isPinchingShared?: SharedValue<boolean>;
   pinchAllowedShared?: SharedValue<boolean>;
+  pinchEnabled?: boolean;
+  holdTo2xSpeedEnabled?: boolean;
 }
 
 const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
@@ -71,6 +73,8 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   videoHeight = 1920,
   isPinchingShared,
   pinchAllowedShared,
+  pinchEnabled = false,
+  holdTo2xSpeedEnabled = false,
 }) => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -81,19 +85,21 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   const scaleForCover =
     videoAspect > containerAspect ? videoAspect / containerAspect : containerAspect / videoAspect;
 
-  const [isZoomed, setIsZoomed] = useState(initialZoomed);
-  const zoomScale = useSharedValue(initialZoomed ? scaleForCover : 1);
-  const lastScale = useRef(initialZoomed ? scaleForCover : 1);
+  const effectiveInitialZoomed = pinchEnabled ? initialZoomed : true;
+  const [isZoomed, setIsZoomed] = useState(effectiveInitialZoomed);
+  const zoomScale = useSharedValue(effectiveInitialZoomed ? scaleForCover : 1);
+  const lastScale = useRef(effectiveInitialZoomed ? scaleForCover : 1);
 
   // Sync with context when preference changes from another episode
   useEffect(() => {
-    if (initialZoomed !== isZoomed) {
-      setIsZoomed(initialZoomed);
-      const target = initialZoomed ? scaleForCover : 1;
+    const target = pinchEnabled ? (initialZoomed ? scaleForCover : 1) : scaleForCover;
+    const newZoomed = pinchEnabled ? initialZoomed : true;
+    if (newZoomed !== isZoomed) {
+      setIsZoomed(newZoomed);
       zoomScale.value = withSpring(target, { damping: 20, stiffness: 300, mass: 0.5 });
       lastScale.current = target;
     }
-  }, [initialZoomed]);
+  }, [initialZoomed, pinchEnabled]);
 
   useEffect(() => {
     lastScale.current = isZoomed ? scaleForCover : 1;
@@ -105,6 +111,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   const playDebounceRef = useRef<NodeJS.Timeout | null>(null);
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
   const originalPlaybackRateRef = useRef<number>(1);
+  const lastTapTimeRef = useRef<number>(0);
 
   const overlayUIStyle = {
     opacity: showOverlayUI ? 1 : 0,
@@ -151,49 +158,54 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
         playDebounceRef.current = null;
       }
     };
-  }, [isPlaying, showLoader, suppressPlayButton, showThumbnailOverlay]);
+  }, [isPlaying, showLoader, suppressPlayButton, showThumbnailOverlay, forceShowPlay]);
 
   const handleZoomStateChange = (newZoomState: boolean) => {
     setIsZoomed(newZoomState);
     onZoomChange?.(newZoomState);
   };
 
-  const pinchGesture = Gesture.Pinch()
-    .onBegin(() => {
-      'worklet';
-      // Block pinch until the active video has loaded
-      if (pinchAllowedShared && !pinchAllowedShared.value) return;
-      // Set UI-thread gate immediately (zero latency)
-      if (isPinchingShared) isPinchingShared.value = true;
-    })
-    .onUpdate((event) => {
-      const clampedScale = Math.max(1.0, Math.min(scaleForCover, event.scale * lastScale.current));
-      zoomScale.value = clampedScale;
-    })
-    .onEnd(() => {
-      'worklet';
-      const currentScale = zoomScale.value;
+  const pinchGesture = pinchEnabled
+    ? Gesture.Pinch()
+        .onBegin(() => {
+          'worklet';
+          // Block pinch until the active video has loaded
+          if (pinchAllowedShared && !pinchAllowedShared.value) return;
+          // Set UI-thread gate immediately (zero latency)
+          if (isPinchingShared) isPinchingShared.value = true;
+        })
+        .onUpdate((event) => {
+          const clampedScale = Math.max(
+            1.0,
+            Math.min(scaleForCover, event.scale * lastScale.current)
+          );
+          zoomScale.value = clampedScale;
+        })
+        .onEnd(() => {
+          'worklet';
+          const currentScale = zoomScale.value;
 
-      const threshold = 1 + (scaleForCover - 1) / 2;
-      const targetScale = currentScale > threshold ? scaleForCover : 1.0;
+          const threshold = 1 + (scaleForCover - 1) / 2;
+          const targetScale = currentScale > threshold ? scaleForCover : 1.0;
 
-      lastScale.current = targetScale;
+          lastScale.current = targetScale;
 
-      const newZoomState = targetScale > 1.0;
+          const newZoomState = targetScale > 1.0;
 
-      zoomScale.value = withSpring(targetScale, {
-        damping: 20,
-        stiffness: 300,
-        mass: 0.5,
-      });
+          zoomScale.value = withSpring(targetScale, {
+            damping: 20,
+            stiffness: 300,
+            mass: 0.5,
+          });
 
-      runOnJS(handleZoomStateChange)(newZoomState);
-    })
-    .onFinalize(() => {
-      'worklet';
-      // Clear UI-thread gate
-      if (isPinchingShared) isPinchingShared.value = false;
-    });
+          runOnJS(handleZoomStateChange)(newZoomState);
+        })
+        .onFinalize(() => {
+          'worklet';
+          // Clear UI-thread gate
+          if (isPinchingShared) isPinchingShared.value = false;
+        })
+    : Gesture.Pinch().enabled(false); // no-op when pinch is disabled
 
   const playerControlsHeight = 80;
   const titleBottomPosition = playerControlsHeight + 5;
@@ -206,7 +218,8 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   const showPauseIcon =
     isPlaying && showOverlayUI && !showLoader && !suppressPlayButton && !showThumbnailOverlay;
   const handlePressIn = () => {
-    if (!player || !isPlaying || typeof player.playbackRate !== 'number') return;
+    if (!holdTo2xSpeedEnabled || !player || !isPlaying || typeof player.playbackRate !== 'number')
+      return;
     // Start long-press timer
     longPressTimerRef.current = setTimeout(() => {
       try {
@@ -298,6 +311,12 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
             }}
             onPressOut={handlePressOut}
             onPress={() => {
+              // Debounce rapid taps to prevent overlay flickering
+              const now = Date.now();
+              if (now - lastTapTimeRef.current < 300) {
+                return; // Ignore taps within 300ms
+              }
+              lastTapTimeRef.current = now;
               onScreenTap?.();
             }}
             delayLongPress={500}
