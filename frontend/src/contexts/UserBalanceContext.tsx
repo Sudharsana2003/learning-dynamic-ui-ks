@@ -24,6 +24,7 @@ interface UserBalanceContextType {
   isLoading: boolean;
   error: string | null;
   coinSystemEnabled: boolean;
+  membershipEnabled: boolean;
   refreshBalance: (forceRefresh?: boolean) => Promise<void>;
   updateBalance: (newBalance: number) => void;
   spendCoins: (amount: number) => void;
@@ -48,6 +49,7 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [error, setError] = useState<string | null>(null);
   const [lastFetch, setLastFetch] = useState<number>(0);
   const [coinSystemEnabled, setCoinSystemEnabled] = useState(false);
+  const [membershipEnabled, setMembershipEnabled] = useState(false);
   const userIdRef = useRef<number | null>(null);
 
   const buildCacheScope = useCallback((): CacheScope => {
@@ -79,17 +81,22 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
    * Check coin system status on mount
    */
   useEffect(() => {
-    const checkCoinSystemStatus = async () => {
+    const checkFeatureFlags = async () => {
       try {
-        const enabled = await FeatureFlagService.isCoinSystemEnabled();
-        setCoinSystemEnabled(enabled);
+        const [coinEnabled, membershipEnabledFlag] = await Promise.all([
+          FeatureFlagService.isCoinSystemEnabled(),
+          FeatureFlagService.isMembershipEnabled(),
+        ]);
+        setCoinSystemEnabled(coinEnabled);
+        setMembershipEnabled(membershipEnabledFlag);
       } catch (error) {
-        console.error('[Balance] Failed to check coin system status:', error);
+        console.error('[Balance] Failed to check feature flags:', error);
         setCoinSystemEnabled(false);
+        setMembershipEnabled(false);
       }
     };
 
-    checkCoinSystemStatus();
+    checkFeatureFlags();
   }, []);
 
   /**
@@ -381,6 +388,7 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         isLoading,
         error,
         coinSystemEnabled,
+        membershipEnabled,
         refreshBalance,
         updateBalance,
         spendCoins,

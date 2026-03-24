@@ -35,7 +35,6 @@ export type Show = {
   id: number;
   title: string;
   thumbnail?: string | null;
-  total_views: number;
 };
 
 const SearchScreen = () => {
@@ -246,15 +245,6 @@ const SearchScreen = () => {
     };
   }, []);
 
-  const formatViews = (views: number): string => {
-    if (views >= 1000000) {
-      return `${(views / 1000000).toFixed(1)}M`;
-    } else if (views >= 1000) {
-      return `${(views / 1000).toFixed(1)}K`;
-    }
-    return views.toString();
-  };
-
   const renderShow = ({ item, index }: { item: Show; index: number }) => {
     // Calculate global rank based on current page
     const globalIndex = (pagination.current_page - 1) * pagination.items_per_page + index;
@@ -310,13 +300,6 @@ const SearchScreen = () => {
             {item?.genre?.name}
           </GlobalText>
         </View>
-
-        {/* Views pill */}
-        <View style={[styles.viewsPill, { backgroundColor: '#3D3D3D' }]}>
-          <GlobalText style={[typography.smallText, styles.viewsText, { color: '#FFFFFF' }]}>
-            {`${formatViews(item.total_views || 0)} ${t('search_screen.views_suffix')}`}
-          </GlobalText>
-        </View>
       </TouchableOpacity>
     );
   };
@@ -364,15 +347,6 @@ const SearchScreen = () => {
             numberOfLines={1}
           >
             {item?.genre?.name}
-          </GlobalText>
-        </View>
-
-        {/* Views pill */}
-        <View style={styles.viewsPill}>
-          <GlobalText
-            style={[typography.smallText, styles.viewsText, { color: colors.text.muted }]}
-          >
-            {`${formatViews(item.total_views || 0)} ${t('search_screen.views_suffix')}`}
           </GlobalText>
         </View>
       </TouchableOpacity>
@@ -604,21 +578,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     subtitle: {
       marginTop: 2,
-    },
-
-    viewsPill: {
-      borderRadius: 5,
-      paddingTop: scaleSize(2),
-      paddingRight: scaleSize(6),
-      paddingBottom: scaleSize(2),
-      paddingLeft: scaleSize(6),
-      marginLeft: scaleSize(8),
-      gap: scaleSize(4),
-    },
-    viewsText: {
-      paddingVertical: scaleSize(2),
-      paddingHorizontal: scaleSize(4),
-      borderRadius: 5,
     },
 
     // Pagination loading styles

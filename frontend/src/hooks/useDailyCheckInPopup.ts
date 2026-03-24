@@ -5,12 +5,14 @@ import { getCheckInStatus } from '@/api/checkin';
 
 const DAILY_CHECKIN_POPUP_KEY = 'dailyCheckInPopupLastShown';
 
-export const useDailyCheckInPopup = () => {
+export const useDailyCheckInPopup = (enabled: boolean = true) => {
   const [shouldShowPopup, setShouldShowPopup] = useState(false);
   const appState = useRef(AppState.currentState);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
+
     // Check on mount
     checkAndShowPopup();
 
@@ -28,7 +30,7 @@ export const useDailyCheckInPopup = () => {
         abortControllerRef.current.abort();
       }
     };
-  }, []);
+  }, [enabled]);
 
   const checkAndShowPopup = async () => {
     if (abortControllerRef.current) {

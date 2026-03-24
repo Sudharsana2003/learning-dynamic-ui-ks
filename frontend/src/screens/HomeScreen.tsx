@@ -31,6 +31,7 @@ import {
   useContentAnalytics,
 } from '../hooks/useAnalytics';
 import { useExploreNavigation } from '../contexts/ExploreNavigationContext';
+import { useUserBalance } from '../contexts/UserBalanceContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useShowActions } from '../contexts/ShowActionsContext';
 import { useCacheScope } from '../hooks/useCacheScope';
@@ -121,8 +122,9 @@ const GenrePageHeader = React.memo(
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
+  const { coinSystemEnabled } = useUserBalance();
   const { shouldShowPopup: dailyCheckInVisible, hidePopup: hideDailyCheckInPopup } =
-    useDailyCheckInPopup();
+    useDailyCheckInPopup(coinSystemEnabled);
   const isFocused = useIsFocused();
   const flatListRef = useRef<FlatList<Section>>(null);
   const { t } = useTranslation();
@@ -1002,7 +1004,9 @@ const HomeScreen = () => {
           onConfirm={popupConfig.onConfirm}
           onCancel={hidePopup}
         />
-        <DailyCheckInPopUp visible={dailyCheckInVisible} onClose={hideDailyCheckInPopup} />
+        {coinSystemEnabled && (
+          <DailyCheckInPopUp visible={dailyCheckInVisible} onClose={hideDailyCheckInPopup} />
+        )}
         <AppUpdatePopUp
           visible={appUpdateVisible}
           onClose={() => setAppUpdateVisible(false)}

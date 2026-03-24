@@ -30,7 +30,7 @@ const MyWalletScreen: React.FC = () => {
   const navigation = useNavigation<MyWalletScreenNavigationProp>();
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const { balance: coinBalance } = useUserBalance();
+  const { balance: coinBalance, membershipEnabled } = useUserBalance();
   const { autoUnlockEnabled, setAutoUnlockEnabled } = useUserPreferences();
 
   return (
@@ -73,7 +73,7 @@ const MyWalletScreen: React.FC = () => {
         <TouchableOpacity
           activeOpacity={0.8}
           style={[styles.btnContainer, { borderColor: colors.brand.primary }]}
-          onPress={() => navigation.navigate('MembershipScreen')}
+          onPress={() => membershipEnabled && navigation.navigate('MembershipScreen')}
         >
           <LinearGradient
             colors={[

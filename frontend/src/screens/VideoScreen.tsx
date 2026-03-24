@@ -42,6 +42,7 @@ import PlaylistIcon from '@assets/videoPlayer/episodPlayIcon.svg';
 import OuterCircle from '@assets/exploreScreen/OuterCircle.svg';
 import SpeedPlayIcon from '@assets/exploreScreen/Play.svg';
 import EpisodesModalEnhanced from '@components/video/EpisodesModalEnhanced';
+import EpisodeUnlockSheet from '@components/video/EpisodeUnlockSheet';
 import UnlockEpisodeModal from '@components/video/UnlockEpisodeModal';
 import UnlockSuccessModal from '@components/video/UnlockSuccessModal';
 import VideoErrorModal from '@components/video/VideoErrorModal';
@@ -259,16 +260,29 @@ const VideoScreen = ({
   useEffect(() => {
     const fetchProtectionSettings = async () => {
       try {
-        const [screenshotProtection, screenrecordProtection, hdQuality] = await Promise.all([
+        const [
+          screenshotProtection,
+          screenrecordProtection,
+          hdQuality,
+          pinchToZoom,
+          holdTo2x,
+          ticketUnlock,
+        ] = await Promise.all([
           FeatureFlagService.isScreenshotProtectionEnabled(),
           FeatureFlagService.isScreenrecordProtectionEnabled(),
           FeatureFlagService.isHdQualityEnabled(),
+          FeatureFlagService.isPinchToZoomEnabled(),
+          FeatureFlagService.isHoldTo2xSpeedEnabled(),
+          FeatureFlagService.isShowLevelUnlockEnabled(),
         ]);
         setProtectionSettings({
           enable_screenshot_protection: screenshotProtection,
           enable_screenrecord_protection: screenrecordProtection,
         });
         setHdQualityEnabled(hdQuality);
+        setPinchToZoomEnabled(pinchToZoom);
+        setHoldTo2xSpeedEnabled(holdTo2x);
+        setShowLevelUnlockEnabled(ticketUnlock);
         setProtectionSettingsLoaded(true);
       } catch (error) {
         setProtectionSettings({
@@ -294,6 +308,7 @@ const VideoScreen = ({
   const [episodesVisible, setEpisodesVisible] = useState(false);
   const [episodesInitialTab, setEpisodesInitialTab] = useState<'synopsis' | 'episodes'>('episodes');
   const [languageVisible, setLanguageVisible] = useState(false);
+  const [episodeUnlockSheetVisible, setEpisodeUnlockSheetVisible] = useState(false);
   // selectedLanguage now comes from context - see useUserPreferences below
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
 
@@ -309,6 +324,9 @@ const VideoScreen = ({
   } | null>(null);
   const [protectionSettingsLoaded, setProtectionSettingsLoaded] = useState(false);
   const [hdQualityEnabled, setHdQualityEnabled] = useState(false);
+  const [pinchToZoomEnabled, setPinchToZoomEnabled] = useState(false);
+  const [holdTo2xSpeedEnabled, setHoldTo2xSpeedEnabled] = useState(false);
+  const [showLevelUnlockEnabled, setShowLevelUnlockEnabled] = useState(false);
 
   // --- Modal State Machine (replaces multiple boolean states) ---
   const modalStateMachine = useModalStateMachine();
@@ -337,6 +355,7 @@ const VideoScreen = ({
     refreshBalance,
     spendCoins: deductCoins,
     coinSystemEnabled,
+    membershipEnabled,
   } = useUserBalance();
 
   const [showId, setShowId] = useState<number | null>(null);
@@ -378,15 +397,13 @@ const VideoScreen = ({
 
   const controlTimeoutRef = useRef<any>(null);
 
-  // Overlay auto-hide state
-  const [overlayVisible, setOverlayVisible] = useState(true);
-  // Suppress play/pause button on the first overlay cycle (initial load).
-  // Becomes true after overlay hides for the first time, so the button
-  // only appears from the next overlay show onwards.
-  const [playPauseAllowed, setPlayPauseAllowed] = useState(false);
+  // Overlay auto-hide state — always starts hidden
+  const [overlayVisible, setOverlayVisible] = useState(false);
+  // Play/pause button is allowed immediately since overlay starts hidden
+  const [playPauseAllowed, setPlayPauseAllowed] = useState(true);
 
   // Animated opacity for overlay (DO NOT animate yet elsewhere)
-  const overlayOpacity = useRef(new Animated.Value(1)).current;
+  const overlayOpacity = useRef(new Animated.Value(0)).current;
 
   // Track user interaction (slider, taps, etc.)
   const isInteractingRef = useRef(false);
@@ -413,6 +430,19 @@ const VideoScreen = ({
       }
     };
   }, []);
+
+  // Reset overlay to hidden whenever this episode becomes active (e.g. scroll back)
+  useEffect(() => {
+    if (isActive) {
+      if (overlayHideTimerRef.current) {
+        clearTimeout(overlayHideTimerRef.current);
+        overlayHideTimerRef.current = null;
+      }
+      overlayOpacity.stopAnimation();
+      overlayOpacity.setValue(0);
+      setOverlayVisible(false);
+    }
+  }, [isActive]);
 
   useEffect(() => {
     if (userPaused) {
@@ -705,7 +735,7 @@ const VideoScreen = ({
     setLoadingStream(false);
     setCurrentPlayingLanguage(null); // Reset current playing language on episode change
     setVideoStarted(false); // Reset video started state for new episode
-    setPlayPauseAllowed(false); // Suppress play/pause button for first overlay cycle
+    setPlayPauseAllowed(true); // Overlay starts hidden, so button is immediately available
     autoPlayTriggeredRef.current = false;
     autoUnlockInProgressRef.current = false;
     preLoadedUrlRef.current = null;
@@ -1503,18 +1533,25 @@ const VideoScreen = ({
 
     if (isLocked) {
       setCurrentEpisode(currentEp);
-      const episodeCost = currentEp.coin_cost || 0;
-      const hasInsufficientCoins = (userBalance || 0) < episodeCost;
-      setShowInsufficientCoinsMessage(hasInsufficientCoins);
+      const isTicketMode = showLevelUnlockEnabled && !coinSystemEnabled && !membershipEnabled;
 
-      if (autoUnlockEnabled && !hasInsufficientCoins) {
-        handleAutoUnlock(currentEp);
+      if (isTicketMode) {
+        setEpisodeUnlockSheetVisible(true);
       } else {
-        modalStateMachine.showModal('unlock', currentEp);
-        refreshBalance(true);
+        const episodeCost = currentEp.coin_cost || 0;
+        const hasInsufficientCoins = (userBalance || 0) < episodeCost;
+        setShowInsufficientCoinsMessage(hasInsufficientCoins);
+
+        if (autoUnlockEnabled && !hasInsufficientCoins) {
+          handleAutoUnlock(currentEp);
+        } else {
+          modalStateMachine.showModal('unlock', currentEp);
+          refreshBalance(true);
+        }
       }
     } else {
       modalStateMachine.closeModal();
+      setEpisodeUnlockSheetVisible(false);
     }
   }, [
     isActive,
@@ -1654,7 +1691,6 @@ const VideoScreen = ({
           logStart(selectedQuality, selectedLanguage);
           // Don't set videoStarted here — wait for playingChange event
           // so the loader/thumbnail stays visible until the first frame renders.
-          showOverlay();
         } else {
           setVideoStarted(true);
           onVideoLoaded?.();
@@ -2312,8 +2348,10 @@ const VideoScreen = ({
 
     if (!isQualityAccessible(newQuality, isMember, hdQualityEnabled)) {
       setQualityVisible(false);
-      navigatedToMembershipRef.current = true;
-      navigation.navigate('MembershipList' as never);
+      if (membershipEnabled) {
+        navigatedToMembershipRef.current = true;
+        navigation.navigate('MembershipList' as never);
+      }
       return;
     }
 
@@ -2665,7 +2703,9 @@ const VideoScreen = ({
             forceShowPlay={userPaused}
             showOverlayUI={overlayVisible}
             onZoomChange={handleZoomChange}
-            initialZoomed={zoomToFill}
+            initialZoomed={pinchToZoomEnabled ? zoomToFill : true}
+            pinchEnabled={pinchToZoomEnabled}
+            holdTo2xSpeedEnabled={holdTo2xSpeedEnabled}
             isPinchingShared={isPinchingShared}
             pinchAllowedShared={pinchAllowedShared}
           />
@@ -2788,10 +2828,14 @@ const VideoScreen = ({
             })()
           }
           zoomToFill={zoomToFill}
-          onZoomToggle={() => {
-            handleZoomChange(!zoomToFill);
-            setSettingsVisible(false);
-          }}
+          onZoomToggle={
+            pinchToZoomEnabled
+              ? () => {
+                  handleZoomChange(!zoomToFill);
+                  setSettingsVisible(false);
+                }
+              : undefined
+          }
         />
         <SpeedSelectionModal
           visible={speedVisible}
@@ -2840,10 +2884,14 @@ const VideoScreen = ({
           onSelectQuality={handleQualityChange}
           isMember={isMember}
           hdQualityEnabled={hdQualityEnabled}
-          onUpgradePress={() => {
-            navigatedToMembershipRef.current = true;
-            navigation.navigate('MembershipList' as never);
-          }}
+          onUpgradePress={
+            membershipEnabled
+              ? () => {
+                  navigatedToMembershipRef.current = true;
+                  navigation.navigate('MembershipList' as never);
+                }
+              : undefined
+          }
         />
 
         {/* Episodes Drawer */}
@@ -2862,7 +2910,11 @@ const VideoScreen = ({
             onRequestUnlockModal={(episode) => {
               setEpisodesVisible(false);
               setCurrentEpisode(episode);
-              modalStateMachine.transitionToModal('unlock', episode);
+              if (showLevelUnlockEnabled && !coinSystemEnabled && !membershipEnabled) {
+                setEpisodeUnlockSheetVisible(true);
+              } else {
+                modalStateMachine.transitionToModal('unlock', episode);
+              }
             }}
             onShowPress={(showId) => {
               setEpisodesVisible(false);
@@ -2872,6 +2924,41 @@ const VideoScreen = ({
             initialTab={episodesInitialTab}
           />
         )}
+
+        {/* Ticket-mode unlock sheet — shown when both coin and membership systems are off */}
+        {showLevelUnlockEnabled &&
+          !coinSystemEnabled &&
+          !membershipEnabled &&
+          (() => {
+            const ep = currentEpisode;
+            const showObj = ep?.show || episodes[0]?.show;
+            const epIndex = episodes.findIndex((e: any) => e.id === ep?.id);
+            const epNumber = epIndex >= 0 ? epIndex + 1 : (ep?.episode_number ?? 1);
+            const total = episodes.length;
+            const epPrice = ep?.coin_cost ?? 2;
+            const seriesOriginal = total * epPrice;
+            const seriesPrice = Math.round(seriesOriginal * 0.25);
+            return (
+              <EpisodeUnlockSheet
+                visible={episodeUnlockSheetVisible}
+                onClose={() => setEpisodeUnlockSheetVisible(false)}
+                showTitle={showObj?.title ?? ''}
+                genre={showObj?.genre?.name ?? ''}
+                episodeNumber={epNumber}
+                totalEpisodes={total}
+                description={showObj?.description ?? ep?.name ?? ''}
+                ticketBalance={0}
+                freeEpisodeCount={5}
+                episodePrice={epPrice}
+                seriesPrice={seriesPrice}
+                seriesOriginalPrice={seriesOriginal}
+                seriesDiscountPercent={75}
+                onUnlockEpisode={() => setEpisodeUnlockSheetVisible(false)}
+                onUnlockSeries={() => setEpisodeUnlockSheetVisible(false)}
+                onReferFriends={() => setEpisodeUnlockSheetVisible(false)}
+              />
+            );
+          })()}
 
         {/* Unlock Episode Modal - Always render, adapts based on coin system status */}
         <UnlockEpisodeModal
@@ -2889,9 +2976,14 @@ const VideoScreen = ({
           allEpisodes={episodes}
           showInsufficientMessage={showInsufficientCoinsMessage}
           coinSystemEnabled={coinSystemEnabled}
-          onSubscribe={() => {
-            navigatedToMembershipRef.current = true;
-          }}
+          membershipEnabled={membershipEnabled}
+          onSubscribe={
+            membershipEnabled
+              ? () => {
+                  navigatedToMembershipRef.current = true;
+                }
+              : undefined
+          }
         />
 
         {coinSystemEnabled && (
@@ -2929,6 +3021,7 @@ const VideoScreen = ({
               onPurchaseSuccess={handlePurchaseSuccess}
               userBalance={userBalance ?? 0}
               episodeCost={currentEpisode?.coin_cost}
+              membershipEnabled={membershipEnabled}
             />
           </>
         )}

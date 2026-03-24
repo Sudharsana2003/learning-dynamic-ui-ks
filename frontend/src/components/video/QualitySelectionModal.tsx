@@ -18,7 +18,7 @@ type Props = {
   onSelectQuality: (quality: string) => void;
   isMember: boolean;
   hdQualityEnabled: boolean;
-  onUpgradePress: () => void;
+  onUpgradePress?: () => void;
 };
 
 const QualitySelectionModal: React.FC<Props> = ({
@@ -75,10 +75,10 @@ const QualitySelectionModal: React.FC<Props> = ({
             <TouchableOpacity
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                if (isLocked) {
+                if (isLocked && onUpgradePress) {
                   onClose();
                   onUpgradePress();
-                } else {
+                } else if (!isLocked) {
                   onSelectQuality(item);
                 }
               }}

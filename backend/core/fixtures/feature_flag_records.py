@@ -107,4 +107,48 @@ feature_flag_records = [
         "scope": "global",
         "allow_posthog_override": False,
     },
+    {
+        "key": "enable_membership",
+        "enabled": False,
+        "description": (
+            "Show membership/subscription UI across the app. "
+            "When disabled, all membership cards, subscription screens, and upgrade prompts are hidden. "
+            "Mirrors the enable_coin_system flag pattern."
+        ),
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
+    {
+        "key": "enable_hold_to_2x_speed",
+        "enabled": False,
+        "description": (
+            "Enable hold-to-2x-speed gesture on the video player. "
+            "When enabled, holding down on the video speeds playback to 2x; releasing restores normal speed."
+        ),
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
+    {
+        "key": "enable_pinch_to_zoom",
+        "enabled": False,
+        "description": (
+            "Enable pinch-to-zoom gesture on the video player. "
+            "When disabled, the video is always displayed in zoomed-to-cover mode "
+            "and the zoom toggle in player settings is hidden."
+        ),
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
+    {
+        "key": "enable_show_level_unlock",
+        "enabled": False,
+        "description": (
+            "Enable show-level (ticket-mode) unlock sheet on the video player. "
+            "When enabled and both enable_coin_system and enable_membership are disabled, "
+            "locked episodes show a bottom sheet offering per-episode or full-series purchase in INR "
+            "instead of the standard coin-based unlock modal."
+        ),
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
 ]
