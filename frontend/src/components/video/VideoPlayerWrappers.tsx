@@ -21,10 +21,12 @@ import GlobalText from '../common/GlobalText';
 import { useTranslation } from 'react-i18next';
 import PlayIcon from '@assets/videoPlayer/Play.svg';
 import PauseIcon from '@assets/videoPlayer/Pause.svg';
+import PlaylistIcon from '@assets/videoPlayer/episodPlayIcon.svg';
 import { VideoView } from 'expo-video';
 import { typography } from 'theme/typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFeedHeight } from '../../contexts/FeedHeightContext';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const { width, height } = Dimensions.get('window');
 
@@ -33,7 +35,10 @@ interface VideoPlayerWrapperProps {
   isPlaying: boolean;
   togglePlayback: () => void;
   episodeTitle: string;
+  episodePosition?: string;
   thumbnailUrl?: string;
+  wordArtUrl?: string;
+  showTitle?: string;
   showThumbnailOverlay?: boolean;
   duration?: number;
   suppressPlayButton?: boolean;
@@ -58,7 +63,10 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   isPlaying,
   togglePlayback,
   episodeTitle,
+  episodePosition,
   thumbnailUrl,
+  wordArtUrl,
+  showTitle,
   showThumbnailOverlay = false,
   suppressPlayButton = false,
   showLoader = false,
@@ -207,8 +215,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
         })
     : Gesture.Pinch().enabled(false); // no-op when pinch is disabled
 
-  const playerControlsHeight = 80;
-  const titleBottomPosition = playerControlsHeight + 5;
+  const titleBottomPosition = 16;
 
   // Validate player is in a usable state and has content before rendering
   // Note: expo-video player doesn't expose source property directly
@@ -426,7 +433,25 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
           </Pressable>
         </Animated.View>
 
-        {/* NEW Badge + Episode Title */}
+        {/* Bottom gradient behind title */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              height: 160 + insets.bottom,
+              zIndex: 20,
+            },
+            overlayUIStyle,
+          ]}
+        >
+          <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} style={{ flex: 1 }} />
+        </Animated.View>
+
+        {/* Show Title + Episode Info */}
         <Pressable
           pointerEvents={showOverlayUI && onTitlePress ? 'auto' : 'none'}
           onPress={onTitlePress}
@@ -455,9 +480,50 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
               {t('video_player.new_badge', 'New')}
             </GlobalText>
           </View>
-          <GlobalText style={[typography.heading2, { color: '#FFFFFF' }]}>
-            {episodeTitle}
-          </GlobalText>
+          {wordArtUrl ? (
+            <Image
+              source={{ uri: wordArtUrl }}
+              style={{ width: 160, height: 40 }}
+              resizeMode="contain"
+            />
+          ) : showTitle ? (
+            <GlobalText
+              style={[
+                typography.heading2,
+                { color: '#FFFFFF', fontFamily: 'Roboto_600SemiBold_Italic' },
+              ]}
+            >
+              {showTitle.toUpperCase()}
+            </GlobalText>
+          ) : null}
+          {episodeTitle ? (
+            <GlobalText
+              style={{
+                color: '#929596',
+                fontSize: 14,
+                fontFamily: 'Roboto_400Regular',
+                marginTop: 2,
+              }}
+            >
+              {episodePosition
+                ? `Ep ${episodePosition.split('/')[0]} \u2014 \u201c${episodeTitle}\u201d`
+                : episodeTitle}
+            </GlobalText>
+          ) : null}
+          {episodePosition ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+              <PlaylistIcon
+                width={13}
+                height={13}
+                color="#FFFFFF"
+                fill="#FFFFFF"
+                style={{ marginRight: 4 }}
+              />
+              <GlobalText style={{ color: '#FFFFFF', fontSize: 13, fontFamily: 'Roboto_700Bold' }}>
+                {`EP. ${episodePosition}`}
+              </GlobalText>
+            </View>
+          ) : null}
         </Pressable>
       </View>
     </GestureDetector>

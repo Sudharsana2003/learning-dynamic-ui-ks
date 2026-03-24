@@ -925,5 +925,13 @@
     "member_since": "సభ్యత్వ తేదీ",
     "days_left": "రోజులు మిగిలాయి",
     "valid_until": "చెల్లుబాటు వరకు"
+  },
+  "home_sections": {
+    "trending": "ట్రెండింగ్",
+    "coming_soon": "త్వరలో వస్తోంది",
+    "recommended": "సిఫార్సు చేసినవి",
+    "latest_releases": "తాజా విడుదలలు",
+    "all_shows": "అన్ని షోలు",
+    "explore_more": "మరింత చూడండి"
   }
 }

@@ -5,6 +5,7 @@ export interface Show {
   id: number;
   title: string;
   thumbnail: string;
+  word_art?: string;
   description: string;
   is_coming_soon: boolean;
   is_reserved?: boolean;

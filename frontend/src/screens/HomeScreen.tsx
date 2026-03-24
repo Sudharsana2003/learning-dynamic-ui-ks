@@ -11,13 +11,15 @@ import { loadMoreSectionData, reserveShowApi } from '../api/home';
 import { deleteReservedShows } from '../api/mylist';
 import { getTrailersForShow } from '../api/trailer';
 import { Genre, Show, PaginationInfo, PaginatedHomeData } from '../types/types';
+import GlobalText from '../components/common/GlobalText';
 import Topbar from '../components/home/Topbar';
 import GenreTabs, { GenreTabsHandle } from '../components/home/GenreTabs';
 import SwipableGenreContainer from '../components/home/SwipableGenreContainer';
 import HorizontalShowRow from '../components/home/HorizontalShowRow';
+import HeroBanner from '../components/home/HeroBanner';
+import AllShowsGrid from '../components/home/AllShowsGrid';
 import ReserveDrawer from '../components/home/ReserveDrawer';
 import StyledReservedPopup from '../components/StyledReservedPopup';
-import ComingSoonCarousel from '../components/home/comingSoonCarousel';
 import CoinPurchaseModal from '../components/home/CoinPurchaseModal';
 import { useNavigation, useIsFocused, useRoute } from '@react-navigation/native';
 import { usePurchaseToast } from '../hooks/usePurchaseToast';
@@ -41,7 +43,6 @@ import { ThemeColors } from '../theme/colors';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { ContinueWatchingSection } from '../components/ContinueWatchingSection';
-import { WatchAgainSection } from '../components/WatchAgainSection';
 import { trackScreenView } from '../services/posthog';
 import { useFocusEffect } from '@react-navigation/native';
 import AppUpdatePopUp from '../components/AppUpdatePopUp';
@@ -60,7 +61,7 @@ type Section = {
   key: string;
   title: string;
   data: Show[];
-  variant?: 'default' | 'comingSoon' | 'wide' | 'enhanced';
+  variant?: 'default' | 'comingSoon' | 'wide' | 'enhanced' | 'grid';
   pagination?: PaginationInfo;
 };
 
@@ -75,28 +76,29 @@ interface GenreTab {
 }
 
 // Extracted as a stable component so it doesn't re-mount when activeGenreIndex changes.
-// ContinueWatching/WatchAgain are ALWAYS rendered (never unmounted) to prevent flicker
-// on tab switch. Visibility is controlled via isVisible/isScreenFocused props so they
-// skip fetching when not active, but retain their data when the tab is revisited.
+// ContinueWatching is ALWAYS rendered (never unmounted) to prevent flicker on tab switch.
+// Visibility is controlled via isVisible/isScreenFocused props so it skips fetching
+// when not active, but retains its data when the tab is revisited.
 const GenrePageHeader = React.memo(
   ({
     isActive,
     genreId,
     isFocused,
     isHeaderVisible,
-    carouselData,
+    heroData,
     onSeriesPress,
-    onReservePress,
+    onHeroPress,
   }: {
     isActive: boolean;
     genreId: number | null;
     isFocused: boolean;
     isHeaderVisible: boolean;
-    carouselData: any[];
+    heroData: Show[];
     onSeriesPress: (showId: number, episodeId: number) => void;
-    onReservePress: (show: Show) => void;
+    onHeroPress: (show: Show) => void;
   }) => (
     <View>
+      <HeroBanner data={heroData} onPress={onHeroPress} />
       <ContinueWatchingSection
         key="home-continue-watching"
         onSeriesPress={onSeriesPress}
@@ -105,16 +107,6 @@ const GenrePageHeader = React.memo(
         isScreenFocused={isFocused && isActive}
         isVisible={isHeaderVisible && isActive}
       />
-      <WatchAgainSection
-        key="home-watch-again"
-        onSeriesPress={onSeriesPress}
-        limit={6}
-        genreId={genreId}
-        isVisible={isHeaderVisible && isActive}
-      />
-      {carouselData.length > 0 && (
-        <ComingSoonCarousel data={carouselData} onReservePress={onReservePress} />
-      )}
     </View>
   )
 );
@@ -490,7 +482,8 @@ const HomeScreen = () => {
       const sectionMap: { [key: string]: keyof PaginatedHomeData } = {
         latest: 'latest_releases',
         soon: 'coming_soon',
-        like: 'you_might_like',
+        recommended: 'you_might_like',
+        // trending and all_shows don't support pagination
       };
 
       const sectionName = sectionMap[sectionKey];
@@ -548,27 +541,59 @@ const HomeScreen = () => {
       const genreIndex = Number(genreIndexStr);
       const data = homeDataWithContextOverlay[genreIndex];
       if (!data) return;
+
+      const latestItems = data.latest_releases?.items ?? [];
+      const soonItems = data.coming_soon?.items ?? [];
+      const likeItems = data.you_might_like?.items ?? [];
+
+      // All shows grid: combine all sections, deduplicate by id
+      const seenIds = new Set<number>();
+      const allShows: Show[] = [];
+      [...latestItems, ...soonItems, ...likeItems].forEach((show) => {
+        if (!seenIds.has(show.id)) {
+          seenIds.add(show.id);
+          allShows.push(show);
+        }
+      });
+
       result[genreIndex] = [
+        // 3rd: Trending — first 5 items from latest_releases (quick glimpse)
         {
-          key: 'latest',
-          title: t('home_screen.latest_releases'),
-          data: data.latest_releases?.items ?? [],
-          pagination: data.latest_releases?.pagination,
+          key: 'trending',
+          title: t('home_sections.trending'),
+          data: latestItems.slice(0, 5),
           variant: 'enhanced' as const,
         },
+        // 4th: Coming Soon
         {
           key: 'soon',
           title: t('home_screen.coming_soon'),
-          data: data.coming_soon?.items ?? [],
+          data: soonItems,
           pagination: data.coming_soon?.pagination,
           variant: 'comingSoon' as const,
         },
+        // 5th: Recommended
         {
-          key: 'like',
-          title: t('home_screen.you_might_like'),
-          data: data.you_might_like?.items ?? [],
+          key: 'recommended',
+          title: t('home_sections.recommended'),
+          data: likeItems,
           pagination: data.you_might_like?.pagination,
           variant: 'wide' as const,
+        },
+        // 6th: Latest Releases — full paginated list
+        {
+          key: 'latest',
+          title: t('home_screen.latest_releases'),
+          data: latestItems,
+          pagination: data.latest_releases?.pagination,
+          variant: 'enhanced' as const,
+        },
+        // 7th: All Shows 2-column grid
+        {
+          key: 'all_shows',
+          title: t('home_sections.all_shows'),
+          data: allShows,
+          variant: 'grid' as const,
         },
       ].filter((section) => section.data && section.data.length > 0);
     });
@@ -731,60 +756,70 @@ const HomeScreen = () => {
     }, [])
   );
 
+  const handleShowPress = useCallback(
+    (show: Show, sectionKey: string, sectionTitle: string) => {
+      logUserInteraction('tap', `show_card_${show.id}`, 'card', {
+        show_id: show.id,
+        show_title: show.title,
+        section: sectionKey,
+        section_title: sectionTitle,
+      });
+      logContentInteraction('show_click_from_home', show.id.toString(), 'show', {
+        section: sectionKey,
+        section_title: sectionTitle,
+      });
+      let firstEpisodeId = null;
+      if (
+        (show as any).seasons &&
+        Array.isArray((show as any).seasons) &&
+        (show as any).seasons.length > 0
+      ) {
+        const firstSeason = (show as any).seasons[0];
+        firstEpisodeId = firstSeason.episodes?.[0]?.id;
+      }
+      if (!firstEpisodeId) {
+        firstEpisodeId = show.episodes?.[0]?.id;
+      }
+      navigation.navigate('VideoFeedScreen', {
+        showId: show.id,
+        ...(firstEpisodeId && { episodeId: firstEpisodeId }),
+      });
+    },
+    [navigation, logUserInteraction, logContentInteraction]
+  );
+
   const renderRow = useCallback(
-    ({ item }: ListRenderItemInfo<Section>) => (
-      <HorizontalShowRow
-        title={item.title}
-        data={item.data}
-        variant={item.variant}
-        pagination={item.pagination}
-        onLoadMore={() => loadMoreForSection(item.key)}
-        isLoading={sectionLoading[item.key] || false}
-        isVisible={visibleSectionKeys.has(item.key)}
-        onPressCard={(show) => {
-          // Track engagement analytics for show card interaction
-          logUserInteraction('tap', `show_card_${show.id}`, 'card', {
-            show_id: show.id,
-            show_title: show.title,
-            section: item.key,
-            section_title: item.title,
-          });
-
-          logContentInteraction('show_click_from_home', show.id.toString(), 'show', {
-            section: item.key,
-            section_title: item.title,
-          });
-
-          // Navigate with first episode if available (for immediate player display)
-          let firstEpisodeId = null;
-
-          if (
-            (show as any).seasons &&
-            Array.isArray((show as any).seasons) &&
-            (show as any).seasons.length > 0
-          ) {
-            const firstSeason = (show as any).seasons[0];
-            firstEpisodeId = firstSeason.episodes?.[0]?.id;
-          }
-
-          if (!firstEpisodeId) {
-            firstEpisodeId = show.episodes?.[0]?.id;
-          }
-
-          navigation.navigate('VideoFeedScreen', {
-            showId: show.id,
-            ...(firstEpisodeId && { episodeId: firstEpisodeId }),
-          });
-        }}
-        onReservePress={handleReservePress}
-      />
-    ),
+    ({ item }: ListRenderItemInfo<Section>) => {
+      if (item.variant === 'grid') {
+        return (
+          <AllShowsGrid
+            title={item.title}
+            data={item.data}
+            onPressCard={(show) => handleShowPress(show, item.key, item.title)}
+            onReservePress={handleReservePress}
+          />
+        );
+      }
+      return (
+        <HorizontalShowRow
+          title={item.title}
+          data={item.data}
+          variant={item.variant}
+          pagination={item.pagination}
+          onLoadMore={() => loadMoreForSection(item.key)}
+          isLoading={sectionLoading[item.key] || false}
+          isVisible={visibleSectionKeys.has(item.key)}
+          onPressCard={(show) => handleShowPress(show, item.key, item.title)}
+          onReservePress={handleReservePress}
+        />
+      );
+    },
     [
       navigation,
       handleReservePress,
+      handleShowPress,
       loadMoreForSection,
       sectionLoading,
-      isNewGenreSelected,
       visibleSectionKeys,
     ]
   );
@@ -807,37 +842,20 @@ const HomeScreen = () => {
     minimumViewTime: 100,
   }).current;
 
-  // Build Coming Soon carousel data for a given genre index
-  const getCarouselDataForGenre = useCallback(
-    (genreIndex: number) => {
-      const genreName = genres[genreIndex]?.name;
-      const isNew = genreName === t('home_screen.new_genre');
-      if (isNew || !genreName) return [];
-
-      const data = homeDataWithContextOverlay[genreIndex];
-      if (!data?.coming_soon?.items) return [];
-
-      return data.coming_soon.items
-        .filter((show: Show) => show?.genre?.name?.toLowerCase() === genreName.toLowerCase())
-        .map((show: Show) => ({
-          id: show.id,
-          title: show.title,
-          thumbnail_url: show.thumbnail,
-          genre: {
-            name: show.genre?.name || 'Comedy',
-            tag_image: show.genre?.tag_image,
-          },
-          episode_count: show.episode_count,
-          reserved_count: show.reserved_count,
-          description: show.description,
-        }));
-    },
-    [genres, homeDataWithContextOverlay, t]
-  );
-
   const handleSeriesPress = useCallback(
     (showId: number, episodeId: number) => {
       navigation.navigate('VideoFeedScreen', { showId, episodeId });
+    },
+    [navigation]
+  );
+
+  const handleHeroPress = useCallback(
+    (show: Show) => {
+      const firstEpisodeId = show.episodes?.[0]?.id;
+      navigation.navigate('VideoFeedScreen', {
+        showId: show.id,
+        ...(firstEpisodeId && { episodeId: firstEpisodeId }),
+      });
     },
     [navigation]
   );
@@ -846,7 +864,7 @@ const HomeScreen = () => {
     (genreIndex: number) => {
       const isActive = genreIndex === activeGenreIndex;
       const genreId = genres[genreIndex]?.id ?? null;
-      const carouselData = getCarouselDataForGenre(genreIndex);
+      const heroData = homeDataWithContextOverlay[genreIndex]?.latest_releases?.items ?? [];
 
       return (
         <GenrePageHeader
@@ -854,20 +872,21 @@ const HomeScreen = () => {
           genreId={genreId}
           isFocused={isFocused}
           isHeaderVisible={isHeaderVisible}
-          carouselData={carouselData}
+          heroData={heroData}
           onSeriesPress={handleSeriesPress}
-          onReservePress={handleReservePress}
+          onHeroPress={handleHeroPress}
         />
       );
     },
     [
       activeGenreIndex,
       genres,
-      getCarouselDataForGenre,
+      homeDataWithContextOverlay,
       isFocused,
       isHeaderVisible,
       handleSeriesPress,
       handleReservePress,
+      handleHeroPress,
     ]
   );
 

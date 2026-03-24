@@ -16,7 +16,9 @@ export type Episode = {
   thumbnail_url?: string;
   locked?: boolean;
   show?: {
+    title?: string;
     thumbnail?: string;
+    word_art?: string;
   };
 };
 

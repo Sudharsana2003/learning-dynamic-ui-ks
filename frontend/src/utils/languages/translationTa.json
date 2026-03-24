@@ -916,5 +916,13 @@
     "member_since": "உறுப்பினர் ஆனது",
     "days_left": "நாட்கள் மீதம்",
     "valid_until": "காலாவதி வரை"
+  },
+  "home_sections": {
+    "trending": "பிரபலமானவை",
+    "coming_soon": "விரைவில் வருகிறது",
+    "recommended": "பரிந்துரைகள்",
+    "latest_releases": "சமீபத்திய வெளியீடுகள்",
+    "all_shows": "அனைத்து நிகழ்ச்சிகள்",
+    "explore_more": "மேலும் பார்க்க"
   }
 }

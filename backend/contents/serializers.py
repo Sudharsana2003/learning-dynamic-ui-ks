@@ -126,6 +126,7 @@ class ShowListSerializer(serializers.ModelSerializer):
             "title",
             "description",
             "thumbnail",
+            "word_art",
             "genre",
             "is_coming_soon",
             "created_at",

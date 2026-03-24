@@ -31,7 +31,6 @@ import VideoFeedItem from '../components/VideoFeedItem';
 type RouteParams = {
   showId: number;
   episodeId?: number;
-  rewindSeconds?: number; // Seconds to rewind when arriving from notification
   isBookmarked?: boolean; // Hint from My List that show is bookmarked
 };
 
@@ -41,7 +40,7 @@ const VideoFeedScreen: React.FC = () => {
   const isFocused = useIsFocused();
   const params = route.params as RouteParams | undefined;
   const showId = params?.showId ?? 0;
-  const { episodeId: selectedEpisodeId, rewindSeconds, isBookmarked } = params || {};
+  const { episodeId: selectedEpisodeId, isBookmarked } = params || {};
 
   // Measure actual FlatList height at runtime — more reliable than Dimensions.get('window')
   // because the nav bar may hide when entering this screen, expanding the available space.
@@ -167,12 +166,12 @@ const VideoFeedScreen: React.FC = () => {
     }
   }, [activeIndex, episodes, trackEpisodeView]);
 
-  // Request auto-play when arriving from notification tap (rewindSeconds indicates notification origin)
+  // Request auto-play when arriving from notification tap
   useEffect(() => {
-    if (selectedEpisodeId && rewindSeconds !== undefined) {
+    if (selectedEpisodeId) {
       requestAutoPlay(selectedEpisodeId);
     }
-  }, [selectedEpisodeId, rewindSeconds, requestAutoPlay]);
+  }, [selectedEpisodeId, requestAutoPlay]);
 
   // Fetch playback data for visible episode - CRITICAL FOR STREAM LOADING
   // Uses cache to prevent duplicate API calls.
@@ -460,8 +459,6 @@ const VideoFeedScreen: React.FC = () => {
         prefetchStreamForNextEpisode={prefetchStreamForNextEpisode}
         showBookmarkState={showBookmarkState}
         setShowBookmarkState={setShowBookmarkState}
-        // Pass rewindSeconds only for the target episode (from notification tap)
-        rewindSeconds={item.id === selectedEpisodeId ? rewindSeconds : undefined}
         onVideoComplete={handleSelectEpisodeWithAnalytics}
       />
     );

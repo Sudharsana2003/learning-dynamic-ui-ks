@@ -18,6 +18,7 @@ type Props = {
   variant?: Variant;
   onReservePress?: () => void;
   showReserveButton?: boolean;
+  containerStyle?: object;
 };
 
 // Legacy fixed sizes (kept for compatibility)
@@ -37,6 +38,7 @@ const ShowCard = React.memo(function ShowCard({
   variant = 'default',
   onReservePress,
   showReserveButton = false,
+  containerStyle,
 }: Props) {
   const { W, H, IMAGE_H } = cardMetrics(variant);
   const { colors } = useTheme();
@@ -45,7 +47,7 @@ const ShowCard = React.memo(function ShowCard({
 
   return (
     <Pressable
-      style={[styles.card, { width: W, height: H }]}
+      style={[styles.card, { width: W, ...(variant !== 'wide' && { height: H }) }, containerStyle]}
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         const handler = shouldShowReserve ? onReservePress : onPress;

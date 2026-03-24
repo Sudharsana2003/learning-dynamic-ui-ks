@@ -869,5 +869,13 @@
     "member_since": "ಸದಸ್ಯತ್ವ ದಿನಾಂಕ",
     "days_left": "ದಿನಗಳು ಬಾಕಿ",
     "valid_until": "ಮಾನ್ಯ ವರೆಗೆ"
+  },
+  "home_sections": {
+    "trending": "ಟ್ರೆಂಡಿಂಗ್",
+    "coming_soon": "ಶೀಘ್ರದಲ್ಲೇ ಬರುತ್ತಿದೆ",
+    "recommended": "ಶಿಫಾರಸು ಮಾಡಲಾಗಿದೆ",
+    "latest_releases": "ಇತ್ತೀಚಿನ ಬಿಡುಗಡೆಯಗಳು",
+    "all_shows": "ಎಲ್ಲಾ ಕಾರ್ಯಕ್ರಮಗಳು",
+    "explore_more": "ಇನ್ನಷ್ಟು ಅನ್ವೇಷಿಸಿ"
   }
 }

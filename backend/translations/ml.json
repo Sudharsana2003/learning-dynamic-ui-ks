@@ -675,4 +675,13 @@
     "days_left": "ദിവസം ശേഷം",
     "valid_until": "വാലിഡ് ആണ്"
   }
+  ,
+"home_sections": {
+  "trending": "ട്രെൻഡിംഗ്",
+  "coming_soon": "ഉടൻ വരുന്നു",
+  "recommended": "ശുപാർശ ചെയ്തത്",
+  "latest_releases": "പുതിയ റിലീസുകൾ",
+  "all_shows": "എല്ലാ ഷോകളും",
+  "explore_more": "കൂടുതൽ കാണുക"
+}
 }

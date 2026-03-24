@@ -355,7 +355,7 @@
     "search": "Search"
   },
   "membership": {
-    "header_title": "Kadhai Shorts",
+    "header_title": "Kadhaishorts",
     "restore": "Restore",
     "membership_title": "Membership",
     "tips_title": "Tips",
@@ -531,7 +531,7 @@
   },
   "coins": {
     "header": {
-      "title": "Kadhai Shorts",
+      "title": "Kadhaishorts",
       "restore": "Restore"
     },
     "benefits": {
@@ -664,10 +664,10 @@
   },
   "video_screen": {
     "share": {
-      "fallback_episode_name": "this KadhaiShorts episode",
+      "fallback_episode_name": "this Kadhaishorts episode",
       "check_out_prefix": "Check out",
       "episode_label": "Episode",
-      "fallback_title": "KadhaiShorts Episode",
+      "fallback_title": "Kadhaishorts Episode",
       "error_title": "Share",
       "error_message": "Failed to share episode."
     },
@@ -851,7 +851,7 @@
     "term_3": "Subscriptions can be managed and auto-renewal can be turned off in Account Settings.",
     "term_4": "No refunds will be provided for unused portions of subscriptions.",
     "term_5": "Content availability may vary by region and is subject to change.",
-    "term_6": "Kadhai Shorts reserves the right to modify pricing and plans at any time."
+    "term_6": "Kadhaishorts reserves the right to modify pricing and plans at any time."
   },
   "weekend_pass": {
     "back": "Back",
@@ -925,5 +925,13 @@
     "member_since": "Member Since",
     "days_left": "days left",
     "valid_until": "Valid Until"
+  },
+  "home_sections": {
+    "trending": "Trending",
+    "coming_soon": "Coming Soon",
+    "recommended": "Recommended",
+    "latest_releases": "Latest Releases",
+    "all_shows": "All Shows",
+    "explore_more": "Explore More"
   }
 }

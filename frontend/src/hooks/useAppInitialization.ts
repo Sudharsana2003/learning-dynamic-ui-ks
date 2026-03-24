@@ -20,6 +20,7 @@ import { getDeviceLanguage } from '../i18n';
 import {
   useFonts,
   Roboto_600SemiBold,
+  Roboto_600SemiBold_Italic,
   Roboto_400Regular,
   Roboto_700Bold,
 } from '@expo-google-fonts/roboto';
@@ -153,6 +154,7 @@ export const useAppInitialization = (options: UseAppInitializationOptions = {}) 
   // Load fonts
   const [fontsLoaded, fontError] = useFonts({
     Roboto_600SemiBold,
+    Roboto_600SemiBold_Italic,
     Roboto_400Regular,
     Roboto_700Bold,
   });
