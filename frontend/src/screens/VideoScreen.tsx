@@ -408,6 +408,7 @@ const VideoScreen = ({
   // Track user interaction (slider, taps, etc.)
   const isInteractingRef = useRef(false);
   const blockOverlayToggleRef = useRef(false);
+  const previousIsActiveRef = useRef(isActive);
 
   const blockOverlayToggle = () => {
     blockOverlayToggleRef.current = true;
@@ -432,8 +433,12 @@ const VideoScreen = ({
   }, []);
 
   // Reset overlay to hidden whenever this episode becomes active (e.g. scroll back)
+  // Only fires when transitioning from inactive -> active to avoid interrupting overlay animations
   useEffect(() => {
-    if (isActive) {
+    const wasInactive = !previousIsActiveRef.current;
+    const isNowActive = isActive;
+
+    if (wasInactive && isNowActive) {
       if (overlayHideTimerRef.current) {
         clearTimeout(overlayHideTimerRef.current);
         overlayHideTimerRef.current = null;
@@ -442,6 +447,8 @@ const VideoScreen = ({
       overlayOpacity.setValue(0);
       setOverlayVisible(false);
     }
+
+    previousIsActiveRef.current = isActive;
   }, [isActive]);
 
   useEffect(() => {

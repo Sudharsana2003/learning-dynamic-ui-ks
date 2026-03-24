@@ -111,6 +111,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   const playDebounceRef = useRef<NodeJS.Timeout | null>(null);
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
   const originalPlaybackRateRef = useRef<number>(1);
+  const lastTapTimeRef = useRef<number>(0);
 
   const overlayUIStyle = {
     opacity: showOverlayUI ? 1 : 0,
@@ -157,7 +158,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
         playDebounceRef.current = null;
       }
     };
-  }, [isPlaying, showLoader, suppressPlayButton, showThumbnailOverlay]);
+  }, [isPlaying, showLoader, suppressPlayButton, showThumbnailOverlay, forceShowPlay]);
 
   const handleZoomStateChange = (newZoomState: boolean) => {
     setIsZoomed(newZoomState);
@@ -204,7 +205,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
           // Clear UI-thread gate
           if (isPinchingShared) isPinchingShared.value = false;
         })
-    : Gesture.Tap().maxDuration(0); // no-op when pinch is disabled
+    : Gesture.Pinch().enabled(false); // no-op when pinch is disabled
 
   const playerControlsHeight = 80;
   const titleBottomPosition = playerControlsHeight + 5;
@@ -310,6 +311,12 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
             }}
             onPressOut={handlePressOut}
             onPress={() => {
+              // Debounce rapid taps to prevent overlay flickering
+              const now = Date.now();
+              if (now - lastTapTimeRef.current < 300) {
+                return; // Ignore taps within 300ms
+              }
+              lastTapTimeRef.current = now;
               onScreenTap?.();
             }}
             delayLongPress={500}
