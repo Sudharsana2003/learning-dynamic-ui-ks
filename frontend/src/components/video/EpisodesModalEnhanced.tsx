@@ -1,17 +1,13 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { View, TouchableOpacity, Alert, Image, Animated } from 'react-native';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { View, TouchableOpacity, Alert, Image } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import BottomSheet from '../common/BottomSheet';
 import { useTranslation } from 'react-i18next';
-import RatingIcon from '@assets/videoPlayer/episodeDrawerIcons/RatingIcon.svg';
-import RightArrow from '@assets/videoPlayer/episodeDrawerIcons/RightArrow.svg';
 import SynopsisTab from './SynopsisTab';
 import EpisodesTab from './EpisodesTab';
 
 import { useUserBalance } from '../../contexts/UserBalanceContext';
 import { getShowEpisodes } from '../../api/video';
-import { getShowRatingStats } from '../../api/rating';
-import BottomSheetRating from './BottomSheetRating';
 import { typography } from 'theme/typography';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Episode, Season, ShowData } from '../../types/episode';
@@ -65,39 +61,11 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
     [seasons]
   );
 
-  // Rating state
-  const [averageRating, setAverageRating] = useState<number | null>(null);
-  const [totalRatings, setTotalRatings] = useState(0);
-  const [ratingModalVisible, setRatingModalVisible] = useState(false);
-  const [userHasRated, setUserHasRated] = useState(false);
-  const [openedEpisodesCount, setOpenedEpisodesCount] = useState(0);
-
-  // Rating gate toast
-  const [ratingGateToastMessage, setRatingGateToastMessage] = useState('');
-  const ratingGateToastOpacity = useRef(new Animated.Value(0)).current;
-
-  const showRatingGateToast = (message: string) => {
-    setRatingGateToastMessage(message);
-    Animated.timing(ratingGateToastOpacity, {
-      toValue: 1,
-      duration: 200,
-      useNativeDriver: true,
-    }).start();
-    setTimeout(() => {
-      Animated.timing(ratingGateToastOpacity, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }).start(() => setRatingGateToastMessage(''));
-    }, 3000);
-  };
-
-  const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
+  const { refreshBalance } = useUserBalance();
 
   useEffect(() => {
     if (visible) {
       setSelectedTab(initialTab);
-      setRatingModalVisible(false);
       // Don't pause video - let it continue playing while browsing episodes
     }
   }, [visible, initialTab]);
@@ -113,22 +81,8 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
         fetchShowEpisodes();
       }
       refreshBalance();
-      fetchRatingStats();
     }
   }, [visible, showId]);
-
-  const fetchRatingStats = async () => {
-    try {
-      const response = await getShowRatingStats(showId);
-      const data = response.data;
-      setAverageRating(data.average_rating ?? null);
-      setTotalRatings(data.total_ratings ?? 0);
-      setUserHasRated(data.user_rating != null);
-      setOpenedEpisodesCount(data.opened_episodes_count ?? 0);
-    } catch {
-      // Silent fail - keep defaults
-    }
-  };
 
   // Use API seasons data
   const displaySeasons = seasons.length > 0 ? seasons : [];
@@ -319,44 +273,6 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
                   </GlobalText>
                 </View>
               </View>
-
-              <TouchableOpacity
-                style={{ flexDirection: 'row', alignItems: 'center' }}
-                onPress={() => {
-                  if (!userHasRated && openedEpisodesCount < 4) {
-                    showRatingGateToast(
-                      t('episode_modal.rating_gate_message', 'Discover 3 episodes before you rate.')
-                    );
-                    return;
-                  }
-                  setRatingModalVisible(true);
-                }}
-                activeOpacity={0.7}
-              >
-                <RatingIcon
-                  width={14}
-                  height={14}
-                  style={{ marginRight: 4 }}
-                  color={colors.text.muted}
-                  fill={colors.text.muted}
-                />
-                <GlobalText style={[typography.smallText, { color: colors.text.muted }]}>
-                  {t('episode_modal.rated', '{{rating}} ({{total}}) Rated', {
-                    rating: averageRating !== null ? averageRating.toFixed(1) : '--',
-                    total:
-                      totalRatings >= 1000
-                        ? `${(totalRatings / 1000).toFixed(1)}K`
-                        : String(totalRatings),
-                  })}
-                </GlobalText>
-                <RightArrow
-                  width={18}
-                  height={20}
-                  style={{ marginLeft: 4 }}
-                  color={colors.text.muted}
-                  fill={colors.text.muted}
-                />
-              </TouchableOpacity>
             </View>
           </View>
         </View>
@@ -444,50 +360,6 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
               seasons={displaySeasons}
               onSeasonChange={handleSelectSeason}
             />
-          )}
-
-          {/* Rating Bottom Sheet - rendered inside BottomSheet's Modal so absolute positioning covers full screen */}
-          <BottomSheetRating
-            visible={ratingModalVisible}
-            showId={showId}
-            onClose={() => setRatingModalVisible(false)}
-            onSubmitSuccess={fetchRatingStats}
-          />
-
-          {/* Rating gate toast */}
-          {ratingGateToastMessage !== '' && (
-            <Animated.View
-              style={{
-                position: 'absolute',
-                bottom: 20,
-                left: 20,
-                right: 20,
-                backgroundColor: colors.background.input,
-                borderRadius: 12,
-                padding: 14,
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.25,
-                shadowRadius: 3.84,
-                elevation: 5,
-                zIndex: 9999,
-                opacity: ratingGateToastOpacity,
-                transform: [
-                  {
-                    translateY: ratingGateToastOpacity.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [20, 0],
-                    }),
-                  },
-                ],
-              }}
-            >
-              <GlobalText
-                style={[typography.smallText, { color: colors.text.primary, textAlign: 'center' }]}
-              >
-                {ratingGateToastMessage}
-              </GlobalText>
-            </Animated.View>
           )}
         </View>
       </BottomSheet>
