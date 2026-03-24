@@ -49,7 +49,7 @@ import { getVideoStream, switchVideoLanguage, sendQualityAnalytics } from 'api/v
 import { bookmarkShow, unbookmarkShow } from 'api/mylist';
 import { myListCacheService } from '../services/cache/MyListCacheService';
 import { useCacheScope } from '../hooks/useCacheScope';
-import { updateWatchProgress } from '../api/continueWatching';
+
 import { PLAYBACK_SPEEDS, DEFAULT_QUALITY } from 'manualData/VideoPlayer';
 import FeatureFlagService from '../services/FeatureFlagService';
 import {
@@ -69,7 +69,7 @@ import { useErrorHandling } from '../hooks/useErrorHandling';
 import { useSafeExpoVideoControls } from '../hooks/useSafeExpoVideoControls';
 import { useModalStateMachine } from '../hooks/useModalStateMachine';
 import { useVideoPlayerDebug } from '../utils/videoDebugUtils';
-import { useResumePosition } from '../hooks/useResumePosition';
+
 import { useLiveNotification } from '../contexts/LiveNotificationContext';
 import * as Notifications from 'expo-notifications';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
@@ -139,8 +139,6 @@ type VideoScreenProps = {
   // flag to indicate playback data is being fetched
   isLoadingPlayback?: boolean;
   onModalStateChange?: (hasOpenModal: boolean) => void;
-  // Seconds to rewind when arriving from notification tap (context refresh)
-  rewindSeconds?: number;
 
   // Video cache functions (shared from parent to avoid duplicate caches)
   getStreamData: (episodeId: number, languageCode?: string) => Promise<any>;
@@ -187,7 +185,6 @@ const VideoScreen = ({
   onVideoLoaded,
   isLoadingEpisodes = false,
   isLoadingPlayback = false,
-  rewindSeconds,
   getStreamData: getCachedOrFetchStream,
   getCachedStream,
   setCachedStream,
@@ -598,10 +595,6 @@ const VideoScreen = ({
     episodes.find((ep) => ep.id === episodeId)?.title ||
     episodes.find((ep) => ep.id === episodeId)?.name ||
     '';
-
-  // Resume position functionality
-  const { resumePosition, watchPercentage, updateProgress, setInitialPosition, canResume } =
-    useResumePosition(episodeId, 'mobile');
 
   // Check if current episode is locked
   const currentEp = episodes.find((ep) => ep.id === episodeId);
@@ -1222,42 +1215,6 @@ const VideoScreen = ({
     };
   }, [isNextVideo, isActive, effectiveStreamUrl, player, episodeId]);
 
-  // Set initial resume position from metadata (already fetched by useEpisodeAudioTracks)
-  useEffect(() => {
-    if (!episodeId || !streamData?.video_duration_seconds || !episodeMetadata) return;
-
-    // Check if user has previous watch progress
-    if (episodeMetadata.resume_position && episodeMetadata.watch_percentage) {
-      let resumeSeconds = episodeMetadata.resume_position;
-      const watchPercent = episodeMetadata.watch_percentage;
-
-      if (rewindSeconds && rewindSeconds > 0) {
-        resumeSeconds = Math.max(0, resumeSeconds - rewindSeconds);
-      }
-
-      // Set initial position for resume functionality
-      setInitialPosition(resumeSeconds, watchPercent);
-
-      const shouldRestorePosition = rewindSeconds ? true : watchPercent > 5 && watchPercent < 95;
-      if (shouldRestorePosition) {
-        // Set pending position restore for when player is ready
-        setPendingPositionRestore(resumeSeconds);
-      } else {
-        console.log(
-          '[VideoScreen] NOT auto-resuming (watchPercent:',
-          watchPercent,
-          'is outside 5-95% range, and no rewindSeconds)'
-        );
-      }
-    }
-  }, [
-    episodeId,
-    streamData?.video_duration_seconds,
-    episodeMetadata,
-    setInitialPosition,
-    rewindSeconds,
-  ]);
-
   // Initialize available qualities from frontend quality mapping
   useEffect(() => {
     const qualities = Object.keys(QUALITY_BANDWIDTH_MAP);
@@ -1653,9 +1610,6 @@ const VideoScreen = ({
       const progressPercent = (time / player.duration) * 100;
       logProgress(time, player.duration);
 
-      // Update resume position for continue watching functionality
-      updateProgress(time, player.duration);
-
       // Track completion when video reaches 98% or near end
       if (progressPercent >= 98 && time > 0) {
         logComplete(player.duration);
@@ -1905,13 +1859,21 @@ const VideoScreen = ({
     if (player) player.playbackRate = playbackSpeed;
   }, [playbackSpeed, player]);
 
-  // Immediate pause when video becomes inactive (out of focus/scroll)
+  // Immediate pause and reset to start when video becomes inactive (out of focus/scroll)
   useEffect(() => {
-    if (!isActive && player && player.playing) {
-      logState('IMMEDIATE_PAUSE_OUT_OF_FOCUS');
-      safePause();
+    if (!isActive && player) {
+      if (player.playing) {
+        logState('IMMEDIATE_PAUSE_OUT_OF_FOCUS');
+        safePause();
+      }
+      // Reset position to 0 so returning to this episode always starts fresh
+      try {
+        player.currentTime = 0;
+      } catch {
+        safeSeek(0);
+      }
     }
-  }, [isActive, player, safePause, logState]);
+  }, [isActive, player, safePause, safeSeek, logState]);
 
   useEffect(() => {
     if (!player) return;
@@ -1957,7 +1919,6 @@ const VideoScreen = ({
             data: {
               deeplink_path: `video/${episodeId}`,
               episode_id: episodeId,
-              rewindSeconds: 3,
             },
           },
           trigger: null,
@@ -2014,12 +1975,6 @@ const VideoScreen = ({
     // Clear any pending seek when episode changes
     setPendingSeekValue(null);
   }, [episodeId, isActive]);
-
-  // Mark episode as opened immediately when it becomes active (for rating gate)
-  useEffect(() => {
-    if (!isActive || !episodeId) return;
-    updateWatchProgress({ episode_id: episodeId, position_seconds: 0 }).catch(() => {});
-  }, [isActive, episodeId]);
 
   useEffect(() => {
     setIsInitialLoadComplete(false);
