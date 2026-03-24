@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation, useFocusEffect } from '@react-navigation/native'; // 1. Add useNavigation
 import BackButton from '@/components/StyledBackButton'; // 3. Add BackButton
-import { scaleSize, scaleFontSize } from '../utils/responsiveUtils'; // 4. Add scaleSize
+import { scaleSize } from '../utils/responsiveUtils'; // 4. Add scaleSize
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useEvent } from 'expo';
@@ -39,8 +39,6 @@ import LanguageSelectionModal from '../components/video/LanguageSelectionModal';
 import QualitySelectionModal from '../components/video/QualitySelectionModal';
 import VideoLoadingScreen from '../components/video/VideoLoadingScreen';
 import PlaylistIcon from '@assets/videoPlayer/episodPlayIcon.svg';
-import OuterCircle from '@assets/exploreScreen/OuterCircle.svg';
-import SpeedPlayIcon from '@assets/exploreScreen/Play.svg';
 import EpisodesModalEnhanced from '@components/video/EpisodesModalEnhanced';
 import EpisodeUnlockSheet from '@components/video/EpisodeUnlockSheet';
 import UnlockEpisodeModal from '@components/video/UnlockEpisodeModal';
@@ -379,9 +377,6 @@ const VideoScreen = ({
   const [videoStarted, setVideoStarted] = useState(false);
   const [showZoomPopup, setShowZoomPopup] = useState(false);
   const popupOpacity = useRef(new Animated.Value(0)).current;
-
-  const [autoBookmarkToastVisible, setAutoBookmarkToastVisible] = useState(false);
-  const autoBookmarkToastOpacity = useRef(new Animated.Value(0)).current;
 
   const autoPlayTriggeredRef = useRef(false);
   const autoUnlockInProgressRef = useRef(false);
@@ -1113,39 +1108,6 @@ const VideoScreen = ({
     if (isInList) removeFromList();
     else addToList();
   };
-
-  const handleAutoBookmark = useCallback(
-    (bookmarkedShowId: number) => {
-      setLocalIsInList(true);
-      addBookmarkedShow(bookmarkedShowId);
-      if (setShowBookmarkState) {
-        setShowBookmarkState({ showId: bookmarkedShowId, isBookmarked: true });
-      }
-      // Invalidate MyList following cache so the show appears immediately on next visit
-      myListCacheService.invalidateFollowing(cacheScope);
-      autoBookmarkToastOpacity.setValue(0);
-      setAutoBookmarkToastVisible(true);
-    },
-    [addBookmarkedShow, setShowBookmarkState, autoBookmarkToastOpacity, cacheScope]
-  );
-
-  // Start toast animation after the Animated.View is mounted (avoids native driver timing issue)
-  useEffect(() => {
-    if (!autoBookmarkToastVisible) return;
-    Animated.sequence([
-      Animated.timing(autoBookmarkToastOpacity, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      Animated.delay(2500),
-      Animated.timing(autoBookmarkToastOpacity, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-    ]).start(() => setAutoBookmarkToastVisible(false));
-  }, [autoBookmarkToastVisible, autoBookmarkToastOpacity]);
 
   // Fetches and caches video stream data for active episodes using new cache system
   useEffect(() => {
@@ -2628,54 +2590,6 @@ const VideoScreen = ({
           />
         </Animated.View>
 
-        {/* Speed Control Button - Top Right */}
-        <Animated.View
-          style={{
-            position: 'absolute',
-            top: insets.top > 0 ? insets.top + screenHeight * 0.001 : scaleSize(20),
-            right: scaleSize(16),
-            zIndex: 99,
-            opacity: overlayOpacity,
-            alignItems: 'center',
-          }}
-          pointerEvents={overlayVisible ? 'box-none' : 'none'}
-        >
-          <TouchableOpacity
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              blockOverlayToggle();
-              setSpeedVisible(true);
-              unblockOverlayToggle();
-            }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
-            accessibilityRole="button"
-            accessibilityLabel={t('overlay_controls.speed')}
-          >
-            <View style={{ width: scaleSize(24), height: scaleSize(24) }}>
-              <OuterCircle
-                width={scaleSize(21.5)}
-                height={scaleSize(21.5)}
-                style={{ position: 'absolute', top: scaleSize(1.25), left: scaleSize(1.25) }}
-              />
-              <SpeedPlayIcon
-                width={scaleSize(7)}
-                height={scaleSize(8)}
-                style={{ position: 'absolute', top: scaleSize(8), left: scaleSize(9) }}
-              />
-            </View>
-            <GlobalText
-              style={{
-                fontSize: scaleFontSize(16),
-                fontWeight: '400',
-                color: '#FFFFFF',
-                lineHeight: scaleFontSize(16),
-              }}
-            >
-              {t('overlay_controls.speed')}
-            </GlobalText>
-          </TouchableOpacity>
-        </Animated.View>
-
         {/* Video Progress Tracker Component */}
         <VideoProgressTracker
           player={player}
@@ -2683,7 +2597,6 @@ const VideoScreen = ({
           duration={duration}
           isActive={isActive}
           onCurrentTimeUpdate={handleCurrentTimeUpdate}
-          onAutoBookmark={handleAutoBookmark}
         />
 
         {/* Video Player — render underneath loader so it initializes early */}
@@ -3177,28 +3090,6 @@ const VideoScreen = ({
           visible={screenRecordingModalVisible}
           onClose={handleScreenRecordingModalClose}
         />
-        {/* Auto-bookmark toast — rendered last so it appears above everything */}
-        {autoBookmarkToastVisible && (
-          <Animated.View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: '45%',
-              alignSelf: 'center',
-              backgroundColor: 'rgba(20,20,20,0.75)',
-              paddingHorizontal: 20,
-              paddingVertical: 10,
-              minWidth: 220,
-              borderRadius: 8,
-              opacity: autoBookmarkToastOpacity,
-              zIndex: 9999,
-            }}
-          >
-            <GlobalText style={{ color: '#fff', fontSize: 13, textAlign: 'center' }}>
-              {t('video_screen.auto_bookmarked_toast')}
-            </GlobalText>
-          </Animated.View>
-        )}
       </View>
     </ErrorBoundary>
   );
