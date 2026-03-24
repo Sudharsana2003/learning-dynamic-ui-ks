@@ -7,7 +7,6 @@ import {
   AppState,
   LayoutChangeEvent,
   Dimensions,
-  TouchableOpacity,
   Image,
   StyleSheet,
 } from 'react-native';
@@ -16,12 +15,10 @@ import GlobalText from '../components/common/GlobalText';
 import { useNavigation, useFocusEffect } from '@react-navigation/native'; // 1. Add useNavigation
 import BackButton from '@/components/StyledBackButton'; // 3. Add BackButton
 import { scaleSize } from '../utils/responsiveUtils'; // 4. Add scaleSize
-import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useEvent } from 'expo';
 import { useVideoPlayer } from 'expo-video';
 import * as Haptics from 'expo-haptics';
-import Slider from '@react-native-community/slider';
 import { spendCoins } from '../api/coin';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import { useUserBalance } from '../contexts/UserBalanceContext';
@@ -48,7 +45,6 @@ import UnlockErrorModal from '@components/video/UnlockErrorModal';
 import BuyCoinsModal from '@components/video/BuyCoinsModal';
 import VideoProgressTracker from '../components/video/VideoProgressTracker';
 import VideoNetworkBanner from '../components/video/VideoNetworkBanner';
-import { typography } from 'theme/typography';
 import { getVideoStream, switchVideoLanguage, sendQualityAnalytics } from 'api/video';
 import { bookmarkShow, unbookmarkShow } from 'api/mylist';
 import { myListCacheService } from '../services/cache/MyListCacheService';
@@ -214,7 +210,6 @@ const VideoScreen = ({
     logStart,
     logPause,
     logResume,
-    logSeek,
     logComplete,
     logQualityChange,
     logAudioTrackChange,
@@ -2552,6 +2547,8 @@ const VideoScreen = ({
             thumbnailUrl={displayThumbnail}
             duration={duration}
             episodeTitle={episodeTitle}
+            showTitle={episodes[0]?.show?.title}
+            episodePosition={episodePosition}
             showThumbnailOverlay={isLocked || !videoStarted || pendingPositionRestore !== null} // Show thumbnail until player is actually playing (and during resume seek to hide frame-0 flash)
             suppressPlayButton={
               sourceChangeInProgress || pendingPositionRestore !== null || !playPauseAllowed
@@ -2596,25 +2593,6 @@ const VideoScreen = ({
           videoStarted={videoStarted}
           isActive={isActive}
         />
-
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            {
-              position: 'absolute',
-              bottom: 0,
-              width: '100%',
-              height: 200 + Math.max(insets.bottom, 10),
-              zIndex: 5,
-            },
-            { opacity: overlayOpacity },
-          ]}
-        >
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.7)']}
-            style={{ width: '100%', height: '100%' }}
-          />
-        </Animated.View>
 
         {/* Overlay Controls (My List wired) */}
         {overlayVisible && (
@@ -2910,89 +2888,27 @@ const VideoScreen = ({
           </Animated.View>
         )}
 
-        {/* Progress Slider */}
-        <Animated.View
-          pointerEvents={overlayVisible ? 'box-none' : 'none'}
-          style={[
-            {
-              position: 'absolute',
-              bottom: Math.max(insets.bottom, 10),
-              width: '100%',
-              backgroundColor: 'rgba(0,0,0,0.4)',
-              padding: 10,
-              zIndex: 15,
-            },
-            { opacity: overlayOpacity },
-          ]}
+        {/* Instagram-style thin seekbar — always visible at bottom edge */}
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            width: '100%',
+            height: 3,
+            backgroundColor: 'rgba(255,255,255,0.25)',
+            zIndex: 15,
+          }}
         >
-          <TouchableOpacity
-            onPress={() => {
-              blockOverlayToggle();
-              setEpisodesInitialTab('synopsis');
-              setEpisodesVisible(true);
-              unblockOverlayToggle();
-            }}
+          <View
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingLeft: 10,
-            }}
-          >
-            <PlaylistIcon width={13} height={13} style={{ marginRight: 3, marginTop: 2 }} />
-            <GlobalText style={[typography.smallText, { color: '#FFFFFF' }]}>
-              {seasonPrefix ? `${seasonPrefix} · ` : ''}
-              {t('video_screen.episode_counter')} {episodePosition}
-            </GlobalText>
-          </TouchableOpacity>
-
-          <Slider
-            style={{ width: '100%', height: 40 }}
-            minimumValue={0}
-            maximumValue={duration}
-            value={sliderCurrentTime}
-            minimumTrackTintColor="#fff"
-            maximumTrackTintColor="#999"
-            thumbTintColor="#fff"
-            tapToSeek={true}
-            onSlidingStart={() => {
-              isInteractingRef.current = true;
-              blockOverlayToggle();
-            }}
-            onValueChange={(value) => {
-              // Provide immediate visual feedback during dragging
-              setSliderCurrentTime(value);
-            }}
-            onSlidingComplete={(value) => {
-              isInteractingRef.current = false;
-              unblockOverlayToggle();
-
-              if (player) {
-                const oldTime = sliderCurrentTime;
-
-                // Haptic feedback for seek completion
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-                // Set pending seek value to prevent slider snap-back
-                setPendingSeekValue(value);
-
-                // Perform the seek operation
-                safeSeek(value);
-
-                // Keep the slider at the user's chosen position
-                setSliderCurrentTime(value);
-
-                // Log the seek operation
-                logSeek(oldTime, value);
-
-                // Safety fallback: clear pending seek after 3 seconds if not cleared by position detection
-                // This prevents the slider from getting stuck if seek detection fails
-                setTimeout(() => {
-                  setPendingSeekValue(null);
-                }, 3000);
-              }
+              width:
+                duration > 0 ? `${Math.min((sliderCurrentTime / duration) * 100, 100)}%` : '0%',
+              height: '100%',
+              backgroundColor: '#FFFFFF',
             }}
           />
-        </Animated.View>
+        </View>
 
         {screenshotModalVisible && (
           <BlurView
