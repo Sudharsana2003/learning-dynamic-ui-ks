@@ -358,6 +358,7 @@ def show_create(request):
                         else None
                     ),
                     thumbnail=request.POST.get("thumbnail_url", "").strip() or None,
+                    word_art=request.POST.get("word_art_url", "").strip() or None,
                     tags=request.POST.get("tags", "").strip() or "",
                     is_coming_soon=request.POST.get("is_coming_soon") == "on",
                 )
@@ -502,6 +503,11 @@ def show_edit(request, show_id):
                 if thumbnail_url:
                     show.thumbnail = thumbnail_url
                     update_fields.append("thumbnail")
+
+                word_art_url = request.POST.get("word_art_url", "").strip()
+                if word_art_url:
+                    show.word_art = word_art_url
+                    update_fields.append("word_art")
 
                 show.save(update_fields=update_fields)
 

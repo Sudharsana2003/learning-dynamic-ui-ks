@@ -2506,6 +2506,7 @@ class SearchView(APIView):
                     "id": show.id,
                     "title": show.title,
                     "thumbnail": show.thumbnail if show.thumbnail else None,
+                    "word_art": show.word_art if show.word_art else None,
                     "description": show.description,
                     "genre": (
                         {
@@ -2573,6 +2574,7 @@ class SearchView(APIView):
                         "id": rec.id,
                         "title": rec.title,
                         "thumbnail": rec.thumbnail or None,
+                        "word_art": rec.word_art or None,
                         "description": rec.description,
                         "genre": (
                             {
@@ -3166,6 +3168,7 @@ def continue_watching_series(request):
                 "show_title": show.title,
                 # Use thumbnail field, fallback to None if empty
                 "show_thumbnail": show.thumbnail or None,
+                "show_word_art": show.word_art or None,
                 "season_count": season_count,
                 "next_episode": {
                     "episode_id": next_episode.id,
@@ -3370,6 +3373,7 @@ def watch_again_series(request):
                 "show_title": show.title,
                 # Use thumbnail field, fallback to None if empty
                 "show_thumbnail": show.thumbnail or None,
+                "show_word_art": show.word_art or None,
                 "season_count": season_count,
                 "first_episode": {
                     "episode_id": first_episode.id,

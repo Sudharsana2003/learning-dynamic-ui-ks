@@ -610,6 +610,8 @@ const VideoScreen = ({
   // Display thumbnail for locked episodes, otherwise use video thumbnail
   const showThumbnail = currentEp?.show?.thumbnail;
   const displayThumbnail = isLocked ? showThumbnail : thumbnailUrl;
+  const wordArtUrl = currentEp?.show?.word_art;
+  const showTitle = currentEp?.show?.title || currentEp?.show_title;
 
   // Initialize video player with stable source management
   // Always initialize with null and update source via replace() to avoid state issues
@@ -2545,9 +2547,10 @@ const VideoScreen = ({
               unblockOverlayToggle();
             }}
             thumbnailUrl={displayThumbnail}
+            wordArtUrl={wordArtUrl}
+            showTitle={showTitle}
             duration={duration}
             episodeTitle={episodeTitle}
-            showTitle={episodes[0]?.show?.title}
             episodePosition={episodePosition}
             showThumbnailOverlay={isLocked || !videoStarted || pendingPositionRestore !== null} // Show thumbnail until player is actually playing (and during resume seek to hide frame-0 flash)
             suppressPlayButton={

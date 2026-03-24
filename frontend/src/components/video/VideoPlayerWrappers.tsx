@@ -35,9 +35,10 @@ interface VideoPlayerWrapperProps {
   isPlaying: boolean;
   togglePlayback: () => void;
   episodeTitle: string;
-  showTitle?: string;
   episodePosition?: string;
   thumbnailUrl?: string;
+  wordArtUrl?: string;
+  showTitle?: string;
   showThumbnailOverlay?: boolean;
   duration?: number;
   suppressPlayButton?: boolean;
@@ -62,9 +63,10 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   isPlaying,
   togglePlayback,
   episodeTitle,
-  showTitle,
   episodePosition,
   thumbnailUrl,
+  wordArtUrl,
+  showTitle,
   showThumbnailOverlay = false,
   suppressPlayButton = false,
   showLoader = false,
@@ -478,7 +480,13 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
               {t('video_player.new_badge', 'New')}
             </GlobalText>
           </View>
-          {showTitle ? (
+          {wordArtUrl ? (
+            <Image
+              source={{ uri: wordArtUrl }}
+              style={{ width: 160, height: 40 }}
+              resizeMode="contain"
+            />
+          ) : showTitle ? (
             <GlobalText
               style={[
                 typography.heading2,

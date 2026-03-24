@@ -575,6 +575,11 @@ urlpatterns = [
         api_views.upload_show_thumbnail,
         name="api_upload_show_thumbnail",
     ),
+    path(
+        "api/shows/upload-word-art/",
+        api_views.upload_show_word_art,
+        name="api_upload_show_word_art",
+    ),
     # Feature Flag Management (Super Admin only)
     path("feature-flags/", views.feature_flag_list, name="feature_flag_list"),
     path(
