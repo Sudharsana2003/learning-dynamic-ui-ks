@@ -923,5 +923,13 @@
     "member_since": "সদস্যতার তারিখ",
     "days_left": "দিন বাকি",
     "valid_until": "বৈধ পর্যন্ত"
+  },
+  "home_sections": {
+    "trending": "ট্রেন্ডিং",
+    "coming_soon": "শীঘ্রই আসছে",
+    "recommended": "প্রস্তাবিত",
+    "latest_releases": "সর্বশেষ মুক্তি",
+    "all_shows": "সব শো",
+    "explore_more": "আরও দেখুন"
   }
 }

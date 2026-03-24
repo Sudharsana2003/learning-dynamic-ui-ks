@@ -923,5 +923,13 @@
     "member_since": "सदस्यता तिथि",
     "days_left": "दिन बचे",
     "valid_until": "वैध तक"
+  },
+  "home_sections": {
+    "trending": "ट्रेंडिंग",
+    "coming_soon": "जल्द आ रहा है",
+    "recommended": "सुझावित",
+    "latest_releases": "नवीनतम रिलीज़",
+    "all_shows": "सभी शो",
+    "explore_more": "और देखें"
   }
 }

@@ -86,9 +86,9 @@ export const getResponsiveCardDimensions = (
   variant: 'default' | 'comingSoon' | 'wide' | 'small'
 ) => {
   const baseMetrics = {
-    default: { W: 133, H: 250, IMAGE_H: 191, GAP: 10 },
+    default: { W: 162, H: 285, IMAGE_H: 220, GAP: 10 },
     comingSoon: { W: 133, H: 230, IMAGE_H: 191, GAP: 10 },
-    wide: { W: 208, H: 253, IMAGE_H: 130, GAP: 10 },
+    wide: { W: 208, H: 195, IMAGE_H: 130, GAP: 10 },
     small: { W: 110, H: 205, IMAGE_H: 145, GAP: 8 },
   };
 
