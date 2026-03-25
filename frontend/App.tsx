@@ -41,10 +41,8 @@ import DevToolsMenu from './src/components/DevToolsMenu';
  */
 
 // Screens
-import PhoneNumberVerifyScreen from "./src/screens/PhoneNumberVerifyScreen";
 import AddUserInfoScreen from "./src/screens/AddUserInfoScreen";
 import OnboardingScreen from "./src/screens/OnboardingScreen";
-import OtpVerificationScreen from "./src/screens/OtpVerificationScreen";
 import VerificationSuccessScreen from "./src/screens/VerificationSuccessScreen";
 import VideoFeedScreen from "./src/screens/VideoFeedScreen";
 import EpisodeEntryScreen from "./src/screens/EpisodeEntryScreen";
@@ -405,7 +403,7 @@ export default function App() {
   useEffect(() => {
     if (!isAuthenticated && navigationRef.isReady() && hasSeenOnboarding !== null) {
       const current = navigationRef.getCurrentRoute()?.name;
-      const validGuestScreens = ["LoginPage", "EmailLoginPage", "Onboarding", "AddUserInfoScreen", "OtpVerificationScreen", "VerificationSuccessScreen"];
+      const validGuestScreens = ["LoginPage", "EmailLoginPage", "Onboarding", "AddUserInfoScreen", "OTPPage", "VerificationSuccessScreen"];
       if (current && !validGuestScreens.includes(current)) {
         navigationRef.reset({ index: 0, routes: [{ name: "LoginPage" }] });
       }
@@ -753,10 +751,6 @@ export default function App() {
                                 <Stack.Screen
                                   name="GenreScreen"
                                   component={GenreScreen}
-                                />
-                                <Stack.Screen
-                                  name="OtpVerificationScreen"
-                                  component={OtpVerificationScreen}
                                 />
                               </Stack.Group>
                             </>

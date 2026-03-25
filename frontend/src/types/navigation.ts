@@ -11,8 +11,6 @@ export type RootStackParamList = {
     accessToken?: string;
     prefillName?: string;
   };
-  OtpVerificationScreen: { phoneNumber: string };
-
   // Main App Screens
   Home: undefined;
   Search: undefined;
