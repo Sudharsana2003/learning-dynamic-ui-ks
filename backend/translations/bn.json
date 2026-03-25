@@ -288,7 +288,11 @@
     "audio_language_accessibility": "অডিও ভাষা {{language}}",
     "video_quality_accessibility": "ভিডিও মান {{quality}}",
     "playback_speed_accessibility": "প্লেব্যাক গতি {{speed}}x",
-    "modal_accessibility": "সেটিংস মডাল"
+    "modal_accessibility": "সেটিংস মডাল",
+    "subtitles": "সাবটাইটেল",
+    "subtitles_on": "চালু",
+    "subtitles_off": "বন্ধ",
+    "subtitles_accessibility": "সাবটাইটেল {{status}}"
   },
   "settings_screen": {
     "title": "সেটিংস",
@@ -409,7 +413,24 @@
     "watch_show": "শো দেখুন",
     "reserve_now": "এখনই সংরক্ষণ করুন",
     "unreserve": "সংরক্ষণ বাতিল করুন",
-    "speed": "গতি"
+    "speed": "গতি",
+    "captions": "সাবটাইটেল"
+  },
+  "caption_settings": {
+    "title": "সাবটাইটেল সেটিংস",
+    "enable": "সাবটাইটেল সক্ষম করুন",
+    "language_label": "ভাষা",
+    "language_title": "সাবটাইটেল ভাষা",
+    "background": "পটভূমি",
+    "position_label": "অবস্থান",
+    "position_bottom": "নীচে",
+    "position_lower_middle": "নিচের মাঝখানে",
+    "position_middle": "মাঝখানে",
+    "font_size_label": "ফন্ট সাইজ",
+    "font_small": "ছোট",
+    "font_normal": "সাধারণ",
+    "font_large": "বড়",
+    "confirm": "নিশ্চিত করুন"
   },
   "unlock_episode_modal": {
     "title": "এপিসোড আনলক করুন",

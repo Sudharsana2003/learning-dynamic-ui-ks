@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, TouchableOpacity, Dimensions } from 'react-native';
+import { View, TouchableOpacity } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import * as Haptics from 'expo-haptics';
 
@@ -8,11 +8,10 @@ import AddToListIcon from '@assets/videoPlayer/AddToList.svg';
 import AddToListFilledIcon from '@assets/videoPlayer/AddToListFilledIcon.svg';
 import PlaylistIcon from '@assets/videoPlayer/episodPlayIcon.svg';
 import ShareIcon from '@assets/videoPlayer/shareIcon.svg';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { typography } from 'theme/typography';
 import { useTranslation } from 'react-i18next';
 import { scaleSize } from '../../utils/responsiveUtils';
-
-const { height } = Dimensions.get('window');
 
 const OverlayControls: React.FC<any> = ({
   onSettingsPress,
@@ -20,6 +19,8 @@ const OverlayControls: React.FC<any> = ({
   isInList,
   onShare,
   onEpisodesPress,
+  captionsEnabled,
+  onCaptionToggle,
 }) => {
   const { t } = useTranslation();
 
@@ -48,6 +49,31 @@ const OverlayControls: React.FC<any> = ({
           {t('overlay_controls.settings')}
         </GlobalText>
       </TouchableOpacity>
+
+      {/* Caption Toggle */}
+      {onCaptionToggle && (
+        <TouchableOpacity
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            onCaptionToggle();
+          }}
+          style={{ marginVertical: 12, alignItems: 'center' }}
+        >
+          <MaterialCommunityIcons
+            name={captionsEnabled ? 'subtitles' : 'subtitles-outline'}
+            size={30}
+            color={captionsEnabled ? '#E71F2C' : '#FFFFFF'}
+          />
+          <GlobalText
+            style={[
+              typography.smallText,
+              { fontSize: 12, marginTop: 4, color: captionsEnabled ? '#FF6B81' : '#FFFFFF' },
+            ]}
+          >
+            {t('overlay_controls.captions', 'Subtitles')}
+          </GlobalText>
+        </TouchableOpacity>
+      )}
 
       {/* Add to List */}
       <TouchableOpacity

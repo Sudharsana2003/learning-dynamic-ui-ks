@@ -151,7 +151,11 @@
     "audio_language_accessibility": "ഓഡിയോ ഭാഷ {{language}}",
     "video_quality_accessibility": "വീഡിയോ ഗുണനിലവാരം {{quality}}",
     "playback_speed_accessibility": "പ്ലേബാക്ക് വേഗത {{speed}}x",
-    "modal_accessibility": "ക്രമീകരണ മോഡൽ"
+    "modal_accessibility": "ക്രമീകരണ മോഡൽ",
+    "subtitles": "സബ്ടൈറ്റിലുകൾ",
+    "subtitles_on": "ഓൺ",
+    "subtitles_off": "ഓഫ്",
+    "subtitles_accessibility": "സബ്ടൈറ്റിലുകൾ {{status}}"
   },
   "settings_screen": {
     "title": "ക്രമീകരണങ്ങൾ",
@@ -254,7 +258,24 @@
     "watch_show": "ഷോ കാണുക",
     "reserve_now": "ഇപ്പോൾ റിസർവ് ചെയ്യുക",
     "unreserve": "റിസർവേഷൻ റദ്ദാക്കുക",
-    "speed": "വേഗത"
+    "speed": "വേഗത",
+    "captions": "സബ്ടൈറ്റിലുകൾ"
+  },
+  "caption_settings": {
+    "title": "സബ്ടൈറ്റിൽ സെറ്റിംഗ്സ്",
+    "enable": "സബ്ടൈറ്റിലുകൾ പ്രവർത്തനക്ഷമമാക്കുക",
+    "language_label": "ഭാഷ",
+    "language_title": "സബ്ടൈറ്റിൽ ഭാഷ",
+    "background": "പശ്ചാത്തലം",
+    "position_label": "സ്ഥാനം",
+    "position_bottom": "താഴെ",
+    "position_lower_middle": "താഴത്തെ മധ്യം",
+    "position_middle": "മധ്യം",
+    "font_size_label": "ഫോണ്ട് വലുപ്പം",
+    "font_small": "ചെറുത്",
+    "font_normal": "സാധാരണ",
+    "font_large": "വലുത്",
+    "confirm": "സ്ഥിരീകരിക്കുക"
   },
   "unlock_episode_modal": {
     "title": "എപ്പിസോഡ് അൺലോക്ക് ചെയ്യുക",

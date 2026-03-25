@@ -754,6 +754,132 @@ class BunnyStreamClient:
                 error_code="RESUMABLE_UPLOAD_FAILED",
             )
 
+    # --- Caption/Subtitle Methods ---
+
+    def upload_caption(
+        self, video_id: str, language: str, vtt_content: str
+    ) -> BunnyResponse:
+        """
+        Upload a WebVTT caption/subtitle file to a Bunny Stream video.
+
+        Uses Bunny CDN captions API:
+        PUT /library/{libraryId}/videos/{videoId}/captions/{srclang}
+
+        Args:
+            video_id: Bunny video GUID
+            language: Language code, max 3 lowercase a-z chars (e.g. 'en', 'ta', 'tae')
+            vtt_content: WebVTT file content as string
+
+        Returns:
+            BunnyResponse indicating success or failure
+        """
+        import base64
+
+        try:
+            url = f"{self.base_url}/library/{self.library_id}/videos/{video_id}/captions/{language}"
+            headers = {
+                "AccessKey": self.api_key,
+                "Content-Type": "application/json",
+            }
+            # Bunny API expects captionsFile as base64-encoded VTT content
+            encoded_content = base64.b64encode(vtt_content.encode("utf-8")).decode(
+                "utf-8"
+            )
+            payload = {
+                "srclang": language,
+                "label": language,
+                "captionsFile": encoded_content,
+            }
+
+            logger.info(
+                f"Uploading caption to Bunny for video {video_id}, language: {language}"
+            )
+            response = requests.post(url, headers=headers, json=payload, timeout=30)
+
+            if response.status_code in [200, 201]:
+                logger.info(
+                    f"Successfully uploaded caption to Bunny for video {video_id}, language: {language}"
+                )
+                return BunnyResponse.success_response(
+                    {
+                        "video_id": video_id,
+                        "language": language,
+                        "message": f"Caption '{language}' uploaded successfully",
+                    }
+                )
+            else:
+                error_msg = f"HTTP {response.status_code}: {response.text}"
+                logger.error(
+                    f"Failed to upload caption to Bunny for video {video_id}: {error_msg}"
+                )
+                return BunnyResponse.error_response(
+                    error=f"Failed to upload caption: {error_msg}",
+                    error_code="CAPTION_UPLOAD_FAILED",
+                )
+        except Exception as e:
+            logger.error(
+                f"Exception uploading caption to Bunny for video {video_id}: {e}"
+            )
+            return BunnyResponse.error_response(
+                error=f"Failed to upload caption: {str(e)}",
+                error_code="CAPTION_UPLOAD_EXCEPTION",
+            )
+
+    def delete_caption(self, video_id: str, language: str) -> BunnyResponse:
+        """
+        Delete a caption/subtitle track from a Bunny Stream video.
+
+        Uses Bunny CDN captions API:
+        DELETE /library/{libraryId}/videos/{videoId}/captions/{srclang}
+
+        Args:
+            video_id: Bunny video GUID
+            language: BCP 47 language tag to delete
+
+        Returns:
+            BunnyResponse indicating success or failure
+        """
+        try:
+            url = f"{self.base_url}/library/{self.library_id}/videos/{video_id}/captions/{language}"
+            headers = {
+                "AccessKey": self.api_key,
+                "Content-Type": "application/json",
+            }
+
+            logger.info(
+                f"Deleting caption from Bunny for video {video_id}, language: {language}"
+            )
+            response = requests.delete(url, headers=headers, timeout=30)
+
+            if response.status_code in [200, 204]:
+                logger.info(
+                    f"Successfully deleted caption from Bunny for video {video_id}, language: {language}"
+                )
+                return BunnyResponse.success_response(
+                    {
+                        "video_id": video_id,
+                        "language": language,
+                        "message": f"Caption '{language}' deleted successfully",
+                    }
+                )
+            else:
+                error_msg = f"HTTP {response.status_code}: {response.text}"
+                logger.error(
+                    f"Failed to delete caption from Bunny for video {video_id}: {error_msg}"
+                )
+                return BunnyResponse.error_response(
+                    error=f"Failed to delete caption: {error_msg}",
+                    error_code="CAPTION_DELETE_FAILED",
+                )
+        except Exception as e:
+            logger.error(
+                f"Exception deleting caption from Bunny for video {video_id}: {e}"
+            )
+            return BunnyResponse.error_response(
+                error=f"Failed to delete caption: {str(e)}",
+                error_code="CAPTION_DELETE_EXCEPTION",
+            )
+
 
 # Utility functions for compatibility with existing Cloudflare patterns
 

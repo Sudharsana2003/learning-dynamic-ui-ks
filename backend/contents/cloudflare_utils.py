@@ -607,6 +607,138 @@ class CloudflareStreamClient:
                 error=f"Failed to delete video: {str(e)}", error_code="DELETE_FAILED"
             )
 
+    # --- Caption/Subtitle Methods ---
+
+    def upload_caption(
+        self, video_id: str, language: str, vtt_content: str
+    ) -> CloudflareResponse:
+        """
+        Upload a WebVTT caption/subtitle file to a Cloudflare Stream video.
+
+        Uses direct HTTP PUT to Cloudflare API with multipart form data,
+        bypassing the SDK which has encoding issues with the file parameter.
+
+        Args:
+            video_id: Cloudflare video identifier
+            language: Language code (e.g. 'en', 'ta', 'tae' for Tanglish)
+            vtt_content: WebVTT file content as string
+
+        Returns:
+            CloudflareResponse indicating success or failure
+        """
+        import requests as http_requests
+
+        try:
+            base = "https://api.cloudflare.com/client/v4"
+            url = f"{base}/accounts/{self.account_id}/stream/{video_id}/captions/{language}"
+            headers = {
+                "Authorization": f"Bearer {self.api_token}",
+            }
+            files = {
+                "file": ("captions.vtt", vtt_content.encode("utf-8"), "text/vtt"),
+            }
+
+            logger.info(f"Uploading caption for video {video_id}, language: {language}")
+            response = http_requests.put(url, headers=headers, files=files, timeout=30)
+
+            if response.status_code in [200, 201]:
+                logger.info(
+                    f"Successfully uploaded caption for video {video_id}, language: {language}"
+                )
+                return CloudflareResponse.success_response(
+                    {
+                        "video_id": video_id,
+                        "language": language,
+                        "message": f"Caption '{language}' uploaded successfully",
+                    }
+                )
+            else:
+                error_msg = f"HTTP {response.status_code}: {response.text}"
+                logger.error(
+                    f"Failed to upload caption for video {video_id}: {error_msg}"
+                )
+                return CloudflareResponse.error_response(
+                    error=f"Failed to upload caption: {error_msg}",
+                    error_code="CAPTION_UPLOAD_FAILED",
+                )
+        except Exception as e:
+            logger.error(
+                f"Failed to upload caption for video {video_id}, language {language}: {e}"
+            )
+            return CloudflareResponse.error_response(
+                error=f"Failed to upload caption: {str(e)}",
+                error_code="CAPTION_UPLOAD_FAILED",
+            )
+
+    def delete_caption(self, video_id: str, language: str) -> CloudflareResponse:
+        """
+        Delete a caption/subtitle track from a Cloudflare Stream video.
+
+        Args:
+            video_id: Cloudflare video identifier
+            language: BCP 47 language tag to delete
+
+        Returns:
+            CloudflareResponse indicating success or failure
+        """
+        try:
+            logger.info(f"Deleting caption for video {video_id}, language: {language}")
+            self.client.stream.captions.language.delete(
+                language,
+                account_id=self.account_id,
+                identifier=video_id,
+            )
+            logger.info(
+                f"Successfully deleted caption for video {video_id}, language: {language}"
+            )
+            return CloudflareResponse.success_response(
+                {
+                    "video_id": video_id,
+                    "language": language,
+                    "message": f"Caption '{language}' deleted successfully",
+                }
+            )
+        except Exception as e:
+            logger.error(
+                f"Failed to delete caption for video {video_id}, language {language}: {e}"
+            )
+            return CloudflareResponse.error_response(
+                error=f"Failed to delete caption: {str(e)}",
+                error_code="CAPTION_DELETE_FAILED",
+            )
+
+    def list_captions(self, video_id: str) -> CloudflareResponse:
+        """
+        List all caption/subtitle tracks for a Cloudflare Stream video.
+
+        Args:
+            video_id: Cloudflare video identifier
+
+        Returns:
+            CloudflareResponse containing list of caption tracks
+        """
+        try:
+            result = self.client.stream.captions.get(
+                account_id=self.account_id,
+                identifier=video_id,
+            )
+            captions = []
+            for caption in result:
+                captions.append(
+                    {
+                        "language": getattr(caption, "language", ""),
+                        "label": getattr(caption, "label", ""),
+                        "status": getattr(caption, "status", ""),
+                    }
+                )
+            return CloudflareResponse.success_response({"captions": captions})
+        except Exception as e:
+            logger.error(f"Failed to list captions for video {video_id}: {e}")
+            return CloudflareResponse.error_response(
+                error=f"Failed to list captions: {str(e)}",
+                error_code="CAPTION_LIST_FAILED",
+            )
+
     def create_signed_token(self, video_id: str, **kwargs) -> str:
         """
         Creates a self-signed JWT token for secure video access using Option 2.

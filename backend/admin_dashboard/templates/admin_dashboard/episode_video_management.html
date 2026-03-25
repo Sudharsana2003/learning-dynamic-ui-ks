@@ -988,6 +988,97 @@
                             </div>
                         </div>
 
+                        <!-- Subtitles Section -->
+                        <div class="mt-4 border-top pt-3">
+                            <h6 class="mb-3"><i class="fas fa-closed-captioning me-2"></i>Subtitles</h6>
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Language</th>
+                                            <th>Status</th>
+                                            <th class="text-end">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for row in track.subtitle_rows %}
+                                        <tr id="sub-row-{{ track.language.code }}-{{ row.subtitle_language_code }}">
+                                            <td>
+                                                <strong>{{ row.subtitle_label }}</strong>
+                                                {% if row.is_episode_level %}
+                                                    <span class="badge bg-info bg-opacity-25 text-info ms-1" style="font-size: 0.65rem;">Shared</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if row.uploaded %}
+                                                    {% if row.is_episode_level %}
+                                                        {% if row.cf_synced_here %}
+                                                            <span class="badge bg-success"><i class="fas fa-check"></i> CF</span>
+                                                        {% else %}
+                                                            <span class="badge bg-secondary">CF</span>
+                                                        {% endif %}
+                                                        {% if row.bunny_synced_here %}
+                                                            <span class="badge bg-success"><i class="fas fa-check"></i> Bunny</span>
+                                                        {% else %}
+                                                            <span class="badge bg-secondary">Bunny</span>
+                                                        {% endif %}
+                                                    {% else %}
+                                                        {% if row.cloudflare_uploaded %}
+                                                            <span class="badge bg-success"><i class="fas fa-check"></i> CF</span>
+                                                        {% else %}
+                                                            <span class="badge bg-secondary">CF</span>
+                                                        {% endif %}
+                                                        {% if row.bunny_uploaded %}
+                                                            <span class="badge bg-success"><i class="fas fa-check"></i> Bunny</span>
+                                                        {% else %}
+                                                            <span class="badge bg-secondary">Bunny</span>
+                                                        {% endif %}
+                                                    {% endif %}
+                                                    {% if row.has_backup %}
+                                                        <span class="badge bg-success"><i class="fas fa-cloud"></i></span>
+                                                    {% endif %}
+                                                {% else %}
+                                                    <span class="text-muted"><i class="fas fa-minus-circle me-1"></i>Not uploaded</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="text-end">
+                                                <div class="btn-group btn-group-sm" id="sub-actions-{{ track.language.code }}-{{ row.subtitle_language_code }}">
+                                                    {% if row.uploaded %}
+                                                        <label class="btn btn-outline-primary" title="Replace">
+                                                            <i class="fas fa-upload"></i>
+                                                            <input type="file" accept=".vtt,.srt" class="d-none"
+                                                                   onchange="handleSubtitleUpload('{{ track.id }}', '{{ row.subtitle_language_code }}', '{{ row.subtitle_label }}', {{ row.is_episode_level|yesno:'true,false' }}, this)">
+                                                        </label>
+                                                        <button class="btn btn-outline-warning" title="Re-sync to providers"
+                                                                onclick="handleSubtitleResync('{{ track.id }}', '{{ row.subtitle_language_code }}', {{ row.is_episode_level|yesno:'true,false' }})">
+                                                            <i class="fas fa-sync-alt"></i>
+                                                        </button>
+                                                        <button class="btn btn-outline-danger" title="Delete"
+                                                                onclick="handleSubtitleDelete('{{ track.id }}', '{{ row.subtitle_language_code }}', '{{ row.subtitle_label }}', {{ row.is_episode_level|yesno:'true,false' }})">
+                                                            <i class="fas fa-trash"></i>
+                                                        </button>
+                                                    {% else %}
+                                                        <label class="btn btn-primary" title="Upload VTT or SRT">
+                                                            <i class="fas fa-upload me-1"></i>Upload
+                                                            <input type="file" accept=".vtt,.srt" class="d-none"
+                                                                   onchange="handleSubtitleUpload('{{ track.id }}', '{{ row.subtitle_language_code }}', '{{ row.subtitle_label }}', {{ row.is_episode_level|yesno:'true,false' }}, this)">
+                                                        </label>
+                                                    {% endif %}
+                                                </div>
+                                                <!-- Loading spinner (hidden by default) -->
+                                                <span class="spinner-border spinner-border-sm text-primary d-none"
+                                                      id="sub-spinner-{{ track.language.code }}-{{ row.subtitle_language_code }}"
+                                                      role="status">
+                                                    <span class="visually-hidden">Loading...</span>
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
                         </div><!-- End language-track-item -->
                     </div><!-- End tab-pane -->
                 {% empty %}
@@ -2658,5 +2749,96 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
+
+// ============================================================
+// Subtitle / Caption Functions
+// ============================================================
+
+// --- Subtitle helpers ---
+
+function _subSpinner(trackId, langCode, show) {
+    // trackId = "27_ta", extract audio lang code
+    const audioLang = trackId.split('_').pop();
+    const spinner = document.getElementById(`sub-spinner-${audioLang}-${langCode}`);
+    const actions = document.getElementById(`sub-actions-${audioLang}-${langCode}`);
+    if (spinner) spinner.classList.toggle('d-none', !show);
+    if (actions) actions.classList.toggle('d-none', show);
+}
+
+function _subRequest(trackId, langCode, label, opts) {
+    _subSpinner(trackId, langCode, true);
+
+    fetch(opts.url, {
+        method: opts.method,
+        headers: { 'X-CSRFToken': CSRF_TOKEN, ...(opts.extraHeaders || {}) },
+        body: opts.body || null,
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            showNotification(opts.successMsg || `${label} subtitle updated!`, 'success');
+            if (data.errors && data.errors.length > 0) {
+                showNotification(`Some providers failed: ${data.errors.join(', ')}`, 'warning');
+            }
+            location.reload();
+        } else {
+            showNotification(`Failed: ${data.error}`, 'error');
+            _subSpinner(trackId, langCode, false);
+        }
+    })
+    .catch(err => {
+        showNotification(`Error: ${err}`, 'error');
+        _subSpinner(trackId, langCode, false);
+    });
+}
+
+function handleSubtitleUpload(trackId, langCode, label, isEpisodeLevel, inputEl) {
+    const file = inputEl.files[0];
+    if (!file) return;
+    inputEl.value = '';
+
+    const formData = new FormData();
+    formData.append('subtitle_language_code', langCode);
+    formData.append('subtitle_label', label);
+    formData.append('file', file);
+
+    const url = isEpisodeLevel
+        ? `/dashboard/api/episodes/${EPISODE_ID}/subtitles/upload/`
+        : `/dashboard/api/audio-tracks/${trackId}/subtitles/upload/`;
+
+    _subRequest(trackId, langCode, label, {
+        url,
+        method: 'POST',
+        body: formData,
+        successMsg: `${label} subtitle uploaded!`,
+    });
+}
+
+function handleSubtitleDelete(trackId, langCode, label, isEpisodeLevel) {
+    if (!confirm(`Delete "${label}" subtitle from all providers?`)) return;
+
+    const url = isEpisodeLevel
+        ? `/dashboard/api/episodes/${EPISODE_ID}/subtitles/${langCode}/delete/`
+        : `/dashboard/api/audio-tracks/${trackId}/subtitles/${langCode}/delete/`;
+
+    _subRequest(trackId, langCode, label, {
+        url,
+        method: 'DELETE',
+        successMsg: `${label} subtitle deleted.`,
+    });
+}
+
+function handleSubtitleResync(trackId, langCode, isEpisodeLevel) {
+    const url = isEpisodeLevel
+        ? `/dashboard/api/episodes/${EPISODE_ID}/subtitles/${langCode}/resync/`
+        : `/dashboard/api/audio-tracks/${trackId}/subtitles/${langCode}/resync/`;
+
+    _subRequest(trackId, langCode, '', {
+        url,
+        method: 'POST',
+        successMsg: 'Re-sync complete!',
+    });
+}
+
 </script>
 {% endblock %}

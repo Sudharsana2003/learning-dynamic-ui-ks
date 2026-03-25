@@ -2088,6 +2088,77 @@ class EpisodeMetadata(models.Model):
         return f"Metadata for {self.episode.title}"
 
 
+class EpisodeSubtitle(models.Model):
+    """
+    Subtitle/caption track for an episode's audio language video.
+
+    Two scopes:
+    - Episode-level (audio_language=NULL): Shared across all audio tracks (e.g. English subs).
+      Uploaded once, pushed to every audio language video on both providers.
+    - Audio-specific (audio_language set): Only for that audio track (e.g. Tamil, Tanglish).
+
+    VTT files are uploaded to Cloudflare + Bunny directly. Azure Blob stores a backup copy only.
+    Frontend fetches captions directly from the stream provider, never from our server.
+    """
+
+    episode = models.ForeignKey(
+        Episode, on_delete=models.CASCADE, related_name="subtitles"
+    )
+    # NULL = episode-level subtitle shared across all audio languages
+    audio_language = models.ForeignKey(
+        Language,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        help_text="NULL for episode-level subtitles (e.g. English), set for audio-specific (e.g. Tamil, Tanglish)",
+    )
+    subtitle_language_code = models.CharField(
+        max_length=10,
+        help_text="Language code (max 3 chars a-z): en, ta, tae (Tanglish), hi, hie (Hinglish), etc.",
+    )
+    subtitle_label = models.CharField(
+        max_length=50,
+        help_text="Display label: English, Tamil, Tanglish, etc.",
+    )
+
+    # Azure Blob backup (never served to users)
+    vtt_backup = models.FileField(
+        upload_to="subtitles/",
+        blank=True,
+        null=True,
+        help_text="Backup copy in Azure Blob. Not served to users.",
+    )
+
+    # Provider upload status for audio-specific subtitles
+    cloudflare_uploaded = models.BooleanField(default=False)
+    bunny_uploaded = models.BooleanField(default=False)
+
+    # Provider sync status for episode-level subtitles (per audio language video)
+    # Format: {"ta": {"cloudflare": true, "bunny": true}, "hi": {"cloudflare": true, "bunny": false}}
+    provider_sync_status = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Per-audio-language sync status for episode-level subtitles",
+    )
+
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("episode", "audio_language", "subtitle_language_code")
+        ordering = ["episode", "audio_language", "subtitle_language_code"]
+
+    def __str__(self):
+        scope = self.audio_language.code if self.audio_language else "all"
+        return f"{self.episode.title} [{scope}] - {self.subtitle_label}"
+
+    @property
+    def is_episode_level(self):
+        """Episode-level subtitles are shared across all audio tracks."""
+        return self.audio_language is None
+
+
 class Season(models.Model):
     show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="seasons")
     number = models.PositiveIntegerField()

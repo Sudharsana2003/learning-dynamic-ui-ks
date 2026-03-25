@@ -493,6 +493,42 @@ urlpatterns = [
         api_views.refresh_language_version_status,
         name="api_refresh_language_status",
     ),
+    # --- Subtitle / Caption routes ---
+    path(
+        "api/episodes/<int:episode_id>/subtitles/upload/",
+        api_views.upload_episode_subtitle,
+        name="api_upload_episode_subtitle",
+    ),
+    path(
+        "api/episodes/<int:episode_id>/subtitles/<str:subtitle_lang_code>/delete/",
+        api_views.delete_episode_subtitle,
+        name="api_delete_episode_subtitle",
+    ),
+    path(
+        "api/episodes/<int:episode_id>/subtitles/",
+        api_views.list_episode_subtitles,
+        name="api_list_episode_subtitles",
+    ),
+    path(
+        "api/episodes/<int:episode_id>/subtitles/<str:subtitle_lang_code>/resync/",
+        api_views.resync_episode_subtitle,
+        name="api_resync_episode_subtitle",
+    ),
+    path(
+        "api/audio-tracks/<str:track_id>/subtitles/upload/",
+        api_views.upload_track_subtitle,
+        name="api_upload_track_subtitle",
+    ),
+    path(
+        "api/audio-tracks/<str:track_id>/subtitles/<str:subtitle_lang_code>/delete/",
+        api_views.delete_track_subtitle,
+        name="api_delete_track_subtitle",
+    ),
+    path(
+        "api/audio-tracks/<str:track_id>/subtitles/<str:subtitle_lang_code>/resync/",
+        api_views.resync_track_subtitle,
+        name="api_resync_track_subtitle",
+    ),
     path(
         "api/episodes/<int:episode_id>/refresh-cloudflare-status/",
         api_views.refresh_cloudflare_status,

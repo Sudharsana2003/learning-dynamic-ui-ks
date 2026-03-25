@@ -21,9 +21,11 @@ type Props = {
   onLanguagePress: () => void;
   onSpeedPress: () => void;
   onQualityPress: () => void;
+  onCaptionPress?: () => void;
   playbackSpeed: number;
   selectedLanguage: string;
   selectedQuality: string;
+  captionsEnabled?: boolean;
   hideLanguage?: boolean;
   zoomToFill?: boolean;
   onZoomToggle?: () => void;
@@ -35,9 +37,11 @@ const SettingsModal: React.FC<Props> = ({
   onLanguagePress,
   onSpeedPress,
   onQualityPress,
+  onCaptionPress,
   playbackSpeed,
   selectedLanguage,
   selectedQuality,
+  captionsEnabled = false,
   hideLanguage = false,
   zoomToFill = false,
   onZoomToggle,
@@ -49,7 +53,7 @@ const SettingsModal: React.FC<Props> = ({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      height={hideLanguage ? 280 : 350}
+      height={hideLanguage ? 340 : 410}
       containerStyle={{ padding: 16 }}
     >
       {/* Header */}
@@ -169,6 +173,52 @@ const SettingsModal: React.FC<Props> = ({
         </View>
         <RightArrowIcon width={20} height={20} style={{ marginLeft: 'auto' }} />
       </TouchableOpacity>
+
+      {/* Subtitles / Captions */}
+      {onCaptionPress && (
+        <TouchableOpacity
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: 16,
+            paddingHorizontal: 4,
+            minHeight: 48,
+          }}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            onCaptionPress();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t('settings_modal.subtitles_accessibility', {
+            status: captionsEnabled ? 'On' : 'Off',
+          })}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          activeOpacity={0.7}
+        >
+          <MaterialCommunityIcons
+            name="subtitles-outline"
+            size={22}
+            color={colors.text.muted}
+            style={{ marginRight: 12 }}
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
+              {t('settings_modal.subtitles', 'Subtitles')}:
+            </GlobalText>
+            <GlobalText
+              style={[
+                typography.bodyText,
+                { marginLeft: 6, color: colors.text.muted, fontWeight: 'bold' },
+              ]}
+            >
+              {captionsEnabled
+                ? t('settings_modal.subtitles_on', 'On')
+                : t('settings_modal.subtitles_off', 'Off')}
+            </GlobalText>
+          </View>
+          <RightArrowIcon width={22} height={22} style={{ marginLeft: 'auto' }} />
+        </TouchableOpacity>
+      )}
 
       {/* Zoom Mode */}
       {onZoomToggle && (

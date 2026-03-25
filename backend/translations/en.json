@@ -278,7 +278,11 @@
     "audio_language_accessibility": "Audio language {{language}}",
     "video_quality_accessibility": "Video quality {{quality}}",
     "playback_speed_accessibility": "Playback speed {{speed}}x",
-    "modal_accessibility": "Settings modal"
+    "modal_accessibility": "Settings modal",
+    "subtitles": "Subtitles",
+    "subtitles_on": "On",
+    "subtitles_off": "Off",
+    "subtitles_accessibility": "Subtitles {{status}}"
   },
   "settings_screen": {
     "title": "Settings",
@@ -374,7 +378,24 @@
     "watch_show": "Watch Show",
     "reserve_now": "Reserve Now",
     "unreserve": "Unreserve",
-    "speed": "Speed"
+    "speed": "Speed",
+    "captions": "Subtitles"
+  },
+  "caption_settings": {
+    "title": "Subtitle Settings",
+    "enable": "Enable Subtitles",
+    "language_label": "Language",
+    "language_title": "Subtitle Language",
+    "background": "Background",
+    "position_label": "Position",
+    "position_bottom": "Bottom",
+    "position_lower_middle": "Lower-Middle",
+    "position_middle": "Middle",
+    "font_size_label": "Font Size",
+    "font_small": "Small",
+    "font_normal": "Normal",
+    "font_large": "Large",
+    "confirm": "Confirm"
   },
   "unlock_episode_modal": {
     "title": "Unlock Episode",

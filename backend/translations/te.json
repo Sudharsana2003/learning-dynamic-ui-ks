@@ -276,7 +276,11 @@
     "audio_language_accessibility": "ఆడియో భాష {{language}}",
     "video_quality_accessibility": "వీడియో నాణ్యత {{quality}}",
     "playback_speed_accessibility": "ప్లేబ్యాక్ వేగం {{speed}}x",
-    "modal_accessibility": "సెట్టింగ్లు మోడల్"
+    "modal_accessibility": "సెట్టింగ్లు మోడల్",
+    "subtitles": "సబ్‌టైటిల్స్",
+    "subtitles_on": "ఆన్",
+    "subtitles_off": "ఆఫ్",
+    "subtitles_accessibility": "సబ్‌టైటిల్స్ {{status}}"
   },
   "settings_screen": {
     "title": "సెట్టింగ్లు",
@@ -350,7 +354,24 @@
     "watch_show": "షో చూడండి",
     "reserve_now": "ఇప్పుడు రిజర్వ్ చేయండి",
     "unreserve": "రిజర్వేషన్ రద్దు చేయండి",
-    "speed": "వేగం"
+    "speed": "వేగం",
+    "captions": "సబ్‌టైటిల్స్"
+  },
+  "caption_settings": {
+    "title": "సబ్‌టైటిల్ సెట్టింగ్‌లు",
+    "enable": "సబ్‌టైటిల్స్ ప్రారంభించు",
+    "language_label": "భాష",
+    "language_title": "సబ్‌టైటిల్ భాష",
+    "background": "నేపథ్యం",
+    "position_label": "స్థానం",
+    "position_bottom": "దిగువ",
+    "position_lower_middle": "దిగువ మధ్య",
+    "position_middle": "మధ్య",
+    "font_size_label": "ఫాంట్ సైజు",
+    "font_small": "చిన్న",
+    "font_normal": "సాధారణ",
+    "font_large": "పెద్ద",
+    "confirm": "నిర్ధారించు"
   },
   "unlock_episode_modal": {
     "title": "ఎపిసోడ్ అన్‌లాక్ చేయండి",

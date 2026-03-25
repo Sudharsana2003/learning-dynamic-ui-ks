@@ -151,7 +151,11 @@
     "audio_language_accessibility": "ಆಡಿಯೋ ಭಾಷೆ {{language}}",
     "video_quality_accessibility": "ವೀಡಿಯೋ ಗುಣಮಟ್ಟ {{quality}}",
     "playback_speed_accessibility": "ಪ್ಲೇಬ್ಯಾಕ್ ವೇಗ {{speed}}x",
-    "modal_accessibility": "ಸೆಟ್ಟಿಂಗ್‌ಗಳ ಮೋಡಲ್"
+    "modal_accessibility": "ಸೆಟ್ಟಿಂಗ್‌ಗಳ ಮೋಡಲ್",
+    "subtitles": "ಉಪಶೀರ್ಷಿಕೆಗಳು",
+    "subtitles_on": "ಆನ್",
+    "subtitles_off": "ಆಫ್",
+    "subtitles_accessibility": "ಉಪಶೀರ್ಷಿಕೆಗಳು {{status}}"
   },
   "settings_screen": {
     "title": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
@@ -253,7 +257,24 @@
     "watch_show": "ಶೋ ವೀಕ್ಷಿಸಿ",
     "reserve_now": "ಈಗ ರಿಜರ್ವ್ ಮಾಡಿ",
     "unreserve": "ರಿಜರ್ವೇಶನ್ ರದ್ದುಗೊಳಿಸಿ",
-    "speed": "ವೇಗ"
+    "speed": "ವೇಗ",
+    "captions": "ಉಪಶೀರ್ಷಿಕೆಗಳು"
+  },
+  "caption_settings": {
+    "title": "ಉಪಶೀರ್ಷಿಕೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+    "enable": "ಉಪಶೀರ್ಷಿಕೆಗಳನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿ",
+    "language_label": "ಭಾಷೆ",
+    "language_title": "ಉಪಶೀರ್ಷಿಕೆ ಭಾಷೆ",
+    "background": "ಹಿನ್ನೆಲೆ",
+    "position_label": "ಸ್ಥಾನ",
+    "position_bottom": "ಕೆಳಗೆ",
+    "position_lower_middle": "ಕೆಳ ಮಧ್ಯ",
+    "position_middle": "ಮಧ್ಯ",
+    "font_size_label": "ಅಕ್ಷರ ಗಾತ್ರ",
+    "font_small": "ಚಿಕ್ಕ",
+    "font_normal": "ಸಾಮಾನ್ಯ",
+    "font_large": "ದೊಡ್ಡ",
+    "confirm": "ದೃಢೀಕರಿಸಿ"
   },
   "unlock_episode_modal": {
     "title": "ಎಪಿಸೋಡ್ ಅನ್‌ಲಾಕ್ ಮಾಡಿ",

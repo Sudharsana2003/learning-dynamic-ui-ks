@@ -288,7 +288,11 @@
     "audio_language_accessibility": "ऑडियो भाषा {{language}}",
     "video_quality_accessibility": "वीडियो गुणवत्ता {{quality}}",
     "playback_speed_accessibility": "प्लेबैक गति {{speed}}x",
-    "modal_accessibility": "सेटिंग्स मॉडल"
+    "modal_accessibility": "सेटिंग्स मॉडल",
+    "subtitles": "उपशीर्षक",
+    "subtitles_on": "चालू",
+    "subtitles_off": "बंद",
+    "subtitles_accessibility": "उपशीर्षक {{status}}"
   },
   "settings_screen": {
     "title": "सेटिंग्स",
@@ -409,7 +413,24 @@
     "watch_show": "शो देखें",
     "reserve_now": "अभी आरक्षित करें",
     "unreserve": "आरक्षण रद्द करें",
-    "speed": "गति"
+    "speed": "गति",
+    "captions": "उपशीर्षक"
+  },
+  "caption_settings": {
+    "title": "उपशीर्षक सेटिंग्स",
+    "enable": "उपशीर्षक सक्षम करें",
+    "language_label": "भाषा",
+    "language_title": "उपशीर्षक भाषा",
+    "background": "पृष्ठभूमि",
+    "position_label": "स्थिति",
+    "position_bottom": "नीचे",
+    "position_lower_middle": "निचला मध्य",
+    "position_middle": "मध्य",
+    "font_size_label": "फ़ॉन्ट आकार",
+    "font_small": "छोटा",
+    "font_normal": "सामान्य",
+    "font_large": "बड़ा",
+    "confirm": "पुष्टि करें"
   },
   "unlock_episode_modal": {
     "title": "एपिसोड अनलॉक करें",

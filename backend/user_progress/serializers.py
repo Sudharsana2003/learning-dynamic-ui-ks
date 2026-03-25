@@ -202,6 +202,11 @@ class EpisodePlaybackSerializer(serializers.Serializer):
     has_weekend_pass = serializers.BooleanField(required=False, default=False)
     weekend_pass_expires_at = serializers.CharField(required=False, allow_null=True)
 
+    # Subtitles
+    subtitles = serializers.ListField(
+        child=serializers.DictField(), required=False, default=list
+    )
+
 
 class VideoAccessRequestSerializer(serializers.Serializer):
     """Serializer for video access requests with language support"""

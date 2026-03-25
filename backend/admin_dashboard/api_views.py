@@ -18,7 +18,7 @@ from admin_dashboard.permissions import (
 )
 from contents.bunny_stream_utils import BunnyStreamClient
 from contents.cloudflare_utils import CloudflareStreamClient
-from contents.models import Episode, Trailer
+from contents.models import Episode, EpisodeSubtitle, Trailer
 from language.models import Language
 
 logger = logging.getLogger(__name__)
@@ -1776,4 +1776,493 @@ def upload_show_word_art(request):
 
     except Exception as e:
         logger.error(f"Error uploading word art: {e}", exc_info=True)
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+# ============================================================
+# Subtitle / Caption API Views
+# ============================================================
+
+
+def _srt_to_vtt(srt_content: str) -> str:
+    """Convert SRT subtitle format to WebVTT format."""
+    import re
+
+    lines = srt_content.strip().split("\n")
+    vtt_lines = ["WEBVTT", ""]
+
+    for line in lines:
+        # Convert SRT timestamps (comma) to VTT (dot): 00:00:01,000 -> 00:00:01.000
+        line = re.sub(
+            r"(\d{2}:\d{2}:\d{2}),(\d{3})",
+            r"\1.\2",
+            line,
+        )
+        # Skip sequence numbers (lines that are just digits)
+        if line.strip().isdigit():
+            continue
+        vtt_lines.append(line)
+
+    return "\n".join(vtt_lines)
+
+
+def _get_vtt_content(uploaded_file) -> str:
+    """Read uploaded file and convert to VTT if SRT."""
+    content = uploaded_file.read().decode("utf-8")
+    filename = uploaded_file.name.lower()
+
+    if filename.endswith(".srt"):
+        content = _srt_to_vtt(content)
+    elif not filename.endswith(".vtt"):
+        raise ValueError("Only .vtt and .srt files are accepted")
+
+    if not content.strip().startswith("WEBVTT"):
+        raise ValueError("Invalid VTT file: must start with WEBVTT header")
+
+    return content
+
+
+def _upload_caption_to_providers(
+    episode, audio_lang_code, subtitle_lang_code, vtt_content
+):
+    """
+    Upload a VTT caption to both Cloudflare and Bunny for a specific audio language video.
+
+    Returns:
+        (cloudflare_ok: bool, bunny_ok: bool, errors: list)
+    """
+    cf_ok, bunny_ok = False, False
+    errors = []
+
+    cf_video_id = episode.get_language_video_id(audio_lang_code, "cloudflare")
+    bunny_video_id = episode.get_language_video_id(audio_lang_code, "bunny")
+
+    if cf_video_id:
+        try:
+            client = CloudflareStreamClient()
+            result = client.upload_caption(cf_video_id, subtitle_lang_code, vtt_content)
+            cf_ok = result.success
+            if not result.success:
+                errors.append(f"Cloudflare ({audio_lang_code}): {result.error}")
+        except Exception as e:
+            errors.append(f"Cloudflare ({audio_lang_code}): {str(e)}")
+
+    if bunny_video_id:
+        try:
+            client = BunnyStreamClient()
+            result = client.upload_caption(
+                bunny_video_id, subtitle_lang_code, vtt_content
+            )
+            bunny_ok = result.success
+            if not result.success:
+                errors.append(f"Bunny ({audio_lang_code}): {result.error}")
+        except Exception as e:
+            errors.append(f"Bunny ({audio_lang_code}): {str(e)}")
+
+    return cf_ok, bunny_ok, errors
+
+
+def _delete_caption_from_providers(episode, audio_lang_code, subtitle_lang_code):
+    """Delete a caption from both Cloudflare and Bunny for a specific audio language video."""
+    errors = []
+
+    cf_video_id = episode.get_language_video_id(audio_lang_code, "cloudflare")
+    bunny_video_id = episode.get_language_video_id(audio_lang_code, "bunny")
+
+    if cf_video_id:
+        try:
+            client = CloudflareStreamClient()
+            client.delete_caption(cf_video_id, subtitle_lang_code)
+        except Exception as e:
+            errors.append(f"Cloudflare ({audio_lang_code}): {str(e)}")
+
+    if bunny_video_id:
+        try:
+            client = BunnyStreamClient()
+            client.delete_caption(bunny_video_id, subtitle_lang_code)
+        except Exception as e:
+            errors.append(f"Bunny ({audio_lang_code}): {str(e)}")
+
+    return errors
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["POST"])
+def upload_episode_subtitle(request, episode_id):
+    """
+    Upload an episode-level subtitle (shared across all audio languages).
+    Single upload pushes VTT to every audio language video on both providers + Azure backup.
+    """
+    try:
+        episode = get_object_or_404(Episode, id=episode_id)
+        subtitle_lang_code = request.POST.get("subtitle_language_code")
+        subtitle_label = request.POST.get("subtitle_label", subtitle_lang_code)
+        uploaded_file = request.FILES.get("file")
+
+        if not subtitle_lang_code or not uploaded_file:
+            return JsonResponse(
+                {"error": "subtitle_language_code and file are required"}, status=400
+            )
+
+        vtt_content = _get_vtt_content(uploaded_file)
+
+        # Get all audio languages that have videos
+        active_languages = Language.objects.filter(
+            is_active=True, is_audio_supported=True
+        )
+        sync_status = {}
+        all_errors = []
+
+        for lang in active_languages:
+            cf_vid = episode.get_language_video_id(lang.code, "cloudflare")
+            bunny_vid = episode.get_language_video_id(lang.code, "bunny")
+            if not cf_vid and not bunny_vid:
+                continue
+
+            cf_ok, bunny_ok, errors = _upload_caption_to_providers(
+                episode, lang.code, subtitle_lang_code, vtt_content
+            )
+            sync_status[lang.code] = {"cloudflare": cf_ok, "bunny": bunny_ok}
+            all_errors.extend(errors)
+
+        # Save/update DB record
+        from django.core.files.base import ContentFile
+
+        subtitle, created = EpisodeSubtitle.objects.update_or_create(
+            episode=episode,
+            audio_language=None,
+            subtitle_language_code=subtitle_lang_code,
+            defaults={
+                "subtitle_label": subtitle_label,
+                "cloudflare_uploaded": any(
+                    s.get("cloudflare") for s in sync_status.values()
+                ),
+                "bunny_uploaded": any(s.get("bunny") for s in sync_status.values()),
+                "provider_sync_status": sync_status,
+                "is_active": True,
+            },
+        )
+
+        # Save Azure backup
+        uploaded_file.seek(0)
+        backup_filename = f"{episode_id}_shared_{subtitle_lang_code}.vtt"
+        subtitle.vtt_backup.save(
+            backup_filename, ContentFile(vtt_content.encode("utf-8")), save=True
+        )
+
+        return JsonResponse(
+            {
+                "success": True,
+                "subtitle_id": subtitle.id,
+                "created": created,
+                "sync_status": sync_status,
+                "errors": all_errors,
+            }
+        )
+
+    except ValueError as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    except Exception as e:
+        logger.error(f"Error uploading episode subtitle: {e}", exc_info=True)
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["POST"])
+def upload_track_subtitle(request, track_id):
+    """
+    Upload an audio-specific subtitle (e.g. Tamil, Tanglish for Tamil audio track).
+    Pushes VTT to that audio track's Cloudflare + Bunny videos + Azure backup.
+    """
+    try:
+        parts = track_id.split("_")
+        audio_lang_code = parts[-1]
+        episode_id = "_".join(parts[:-1])
+
+        episode = get_object_or_404(Episode, id=episode_id)
+        audio_language = get_object_or_404(Language, code=audio_lang_code)
+
+        subtitle_lang_code = request.POST.get("subtitle_language_code")
+        subtitle_label = request.POST.get("subtitle_label", subtitle_lang_code)
+        uploaded_file = request.FILES.get("file")
+
+        if not subtitle_lang_code or not uploaded_file:
+            return JsonResponse(
+                {"error": "subtitle_language_code and file are required"}, status=400
+            )
+
+        vtt_content = _get_vtt_content(uploaded_file)
+
+        cf_ok, bunny_ok, errors = _upload_caption_to_providers(
+            episode, audio_lang_code, subtitle_lang_code, vtt_content
+        )
+
+        # Save/update DB record
+        from django.core.files.base import ContentFile
+
+        subtitle, created = EpisodeSubtitle.objects.update_or_create(
+            episode=episode,
+            audio_language=audio_language,
+            subtitle_language_code=subtitle_lang_code,
+            defaults={
+                "subtitle_label": subtitle_label,
+                "cloudflare_uploaded": cf_ok,
+                "bunny_uploaded": bunny_ok,
+                "is_active": True,
+            },
+        )
+
+        # Save Azure backup
+        uploaded_file.seek(0)
+        backup_filename = f"{episode_id}_{audio_lang_code}_{subtitle_lang_code}.vtt"
+        subtitle.vtt_backup.save(
+            backup_filename, ContentFile(vtt_content.encode("utf-8")), save=True
+        )
+
+        return JsonResponse(
+            {
+                "success": True,
+                "subtitle_id": subtitle.id,
+                "created": created,
+                "cloudflare_uploaded": cf_ok,
+                "bunny_uploaded": bunny_ok,
+                "errors": errors,
+            }
+        )
+
+    except ValueError as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    except Exception as e:
+        logger.error(f"Error uploading track subtitle: {e}", exc_info=True)
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["DELETE"])
+def delete_episode_subtitle(request, episode_id, subtitle_lang_code):
+    """Delete an episode-level subtitle from all providers + Azure backup."""
+    try:
+        episode = get_object_or_404(Episode, id=episode_id)
+        subtitle = get_object_or_404(
+            EpisodeSubtitle,
+            episode=episode,
+            audio_language=None,
+            subtitle_language_code=subtitle_lang_code,
+        )
+
+        all_errors = []
+        # Delete from all audio language videos
+        active_languages = Language.objects.filter(
+            is_active=True, is_audio_supported=True
+        )
+        for lang in active_languages:
+            cf_vid = episode.get_language_video_id(lang.code, "cloudflare")
+            bunny_vid = episode.get_language_video_id(lang.code, "bunny")
+            if not cf_vid and not bunny_vid:
+                continue
+            errors = _delete_caption_from_providers(
+                episode, lang.code, subtitle_lang_code
+            )
+            all_errors.extend(errors)
+
+        # Delete Azure backup and DB record
+        if subtitle.vtt_backup:
+            subtitle.vtt_backup.delete(save=False)
+        subtitle.delete()
+
+        return JsonResponse({"success": True, "errors": all_errors})
+    except Exception as e:
+        logger.error(f"Error deleting episode subtitle: {e}", exc_info=True)
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["DELETE"])
+def delete_track_subtitle(request, track_id, subtitle_lang_code):
+    """Delete an audio-specific subtitle from providers + Azure backup."""
+    try:
+        parts = track_id.split("_")
+        audio_lang_code = parts[-1]
+        episode_id = "_".join(parts[:-1])
+
+        episode = get_object_or_404(Episode, id=episode_id)
+        audio_language = get_object_or_404(Language, code=audio_lang_code)
+
+        subtitle = get_object_or_404(
+            EpisodeSubtitle,
+            episode=episode,
+            audio_language=audio_language,
+            subtitle_language_code=subtitle_lang_code,
+        )
+
+        errors = _delete_caption_from_providers(
+            episode, audio_lang_code, subtitle_lang_code
+        )
+
+        if subtitle.vtt_backup:
+            subtitle.vtt_backup.delete(save=False)
+        subtitle.delete()
+
+        return JsonResponse({"success": True, "errors": errors})
+    except Exception as e:
+        logger.error(f"Error deleting track subtitle: {e}", exc_info=True)
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_any_cms_role
+@require_http_methods(["GET"])
+def list_episode_subtitles(request, episode_id):
+    """List all subtitles for an episode (both episode-level and audio-specific)."""
+    try:
+        episode = get_object_or_404(Episode, id=episode_id)
+        subtitles = EpisodeSubtitle.objects.filter(episode=episode, is_active=True)
+
+        result = {
+            "episode_level": [],
+            "audio_specific": {},
+        }
+
+        for sub in subtitles:
+            entry = {
+                "id": sub.id,
+                "subtitle_language_code": sub.subtitle_language_code,
+                "subtitle_label": sub.subtitle_label,
+                "cloudflare_uploaded": sub.cloudflare_uploaded,
+                "bunny_uploaded": sub.bunny_uploaded,
+                "has_backup": bool(sub.vtt_backup),
+                "updated_at": sub.updated_at.isoformat(),
+            }
+
+            if sub.is_episode_level:
+                entry["provider_sync_status"] = sub.provider_sync_status
+                result["episode_level"].append(entry)
+            else:
+                lang_code = sub.audio_language.code
+                if lang_code not in result["audio_specific"]:
+                    result["audio_specific"][lang_code] = []
+                result["audio_specific"][lang_code].append(entry)
+
+        return JsonResponse({"success": True, **result})
+    except Exception as e:
+        logger.error(f"Error listing subtitles: {e}", exc_info=True)
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["POST"])
+def resync_episode_subtitle(request, episode_id, subtitle_lang_code):
+    """Re-sync an episode-level subtitle from Azure backup to failed providers."""
+    try:
+        episode = get_object_or_404(Episode, id=episode_id)
+        subtitle = get_object_or_404(
+            EpisodeSubtitle,
+            episode=episode,
+            audio_language=None,
+            subtitle_language_code=subtitle_lang_code,
+        )
+
+        if not subtitle.vtt_backup:
+            return JsonResponse(
+                {"error": "No backup file available for resync"}, status=400
+            )
+
+        vtt_content = subtitle.vtt_backup.read().decode("utf-8")
+        sync_status = subtitle.provider_sync_status or {}
+        all_errors = []
+
+        active_languages = Language.objects.filter(
+            is_active=True, is_audio_supported=True
+        )
+        for lang in active_languages:
+            cf_vid = episode.get_language_video_id(lang.code, "cloudflare")
+            bunny_vid = episode.get_language_video_id(lang.code, "bunny")
+            if not cf_vid and not bunny_vid:
+                continue
+
+            existing = sync_status.get(lang.code, {})
+            needs_cf = cf_vid and not existing.get("cloudflare")
+            needs_bunny = bunny_vid and not existing.get("bunny")
+
+            if not needs_cf and not needs_bunny:
+                continue
+
+            cf_ok, bunny_ok, errors = _upload_caption_to_providers(
+                episode, lang.code, subtitle_lang_code, vtt_content
+            )
+            sync_status[lang.code] = {
+                "cloudflare": existing.get("cloudflare") or cf_ok,
+                "bunny": existing.get("bunny") or bunny_ok,
+            }
+            all_errors.extend(errors)
+
+        subtitle.provider_sync_status = sync_status
+        subtitle.cloudflare_uploaded = any(
+            s.get("cloudflare") for s in sync_status.values()
+        )
+        subtitle.bunny_uploaded = any(s.get("bunny") for s in sync_status.values())
+        subtitle.save()
+
+        return JsonResponse(
+            {
+                "success": True,
+                "sync_status": sync_status,
+                "errors": all_errors,
+            }
+        )
+    except Exception as e:
+        logger.error(f"Error resyncing subtitle: {e}", exc_info=True)
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["POST"])
+def resync_track_subtitle(request, track_id, subtitle_lang_code):
+    """Re-sync an audio-specific subtitle from Azure backup to failed providers."""
+    try:
+        parts = track_id.split("_")
+        audio_lang_code = parts[-1]
+        episode_id = "_".join(parts[:-1])
+
+        episode = get_object_or_404(Episode, id=episode_id)
+        audio_language = get_object_or_404(Language, code=audio_lang_code)
+
+        subtitle = get_object_or_404(
+            EpisodeSubtitle,
+            episode=episode,
+            audio_language=audio_language,
+            subtitle_language_code=subtitle_lang_code,
+        )
+
+        if not subtitle.vtt_backup:
+            return JsonResponse(
+                {"error": "No backup file available for resync"}, status=400
+            )
+
+        vtt_content = subtitle.vtt_backup.read().decode("utf-8")
+
+        cf_ok, bunny_ok, errors = _upload_caption_to_providers(
+            episode, audio_lang_code, subtitle_lang_code, vtt_content
+        )
+
+        subtitle.cloudflare_uploaded = subtitle.cloudflare_uploaded or cf_ok
+        subtitle.bunny_uploaded = subtitle.bunny_uploaded or bunny_ok
+        subtitle.save()
+
+        return JsonResponse(
+            {
+                "success": True,
+                "cloudflare_uploaded": subtitle.cloudflare_uploaded,
+                "bunny_uploaded": subtitle.bunny_uploaded,
+                "errors": errors,
+            }
+        )
+    except Exception as e:
+        logger.error(f"Error resyncing track subtitle: {e}", exc_info=True)
         return JsonResponse({"error": str(e)}, status=500)

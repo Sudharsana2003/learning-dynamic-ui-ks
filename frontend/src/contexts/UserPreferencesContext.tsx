@@ -35,6 +35,22 @@ interface UserPreferences {
   selectedLanguage: string;
 }
 
+export interface CaptionPreferences {
+  enabled: boolean;
+  language: string;
+  showBackground: boolean;
+  position: 'bottom' | 'lower_middle' | 'middle';
+  fontSize: 'small' | 'normal' | 'large';
+}
+
+const DEFAULT_CAPTION_PREFS: CaptionPreferences = {
+  enabled: false,
+  language: 'en',
+  showBackground: true,
+  position: 'bottom',
+  fontSize: 'normal',
+};
+
 interface UserPreferencesContextType {
   selectedLanguage: string; // audio language for video playback
   setSelectedLanguage: (language: string) => Promise<void>;
@@ -60,6 +76,9 @@ interface UserPreferencesContextType {
   setZoomToFill: (enabled: boolean) => void;
   autoScrollEnabled: boolean;
   setAutoScrollEnabled: (enabled: boolean) => Promise<void>;
+  // Caption/subtitle preferences
+  captionPrefs: CaptionPreferences;
+  setCaptionPrefs: (prefs: Partial<CaptionPreferences>) => void;
 }
 
 const UserPreferencesContext = createContext<UserPreferencesContextType | undefined>(undefined);
@@ -83,6 +102,7 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
   const [autoUnlockEnabled, setAutoUnlockEnabledState] = useState<boolean>(false);
   const [zoomToFill, setZoomToFillState] = useState<boolean>(false);
   const [autoScrollEnabled, setAutoScrollEnabledState] = useState<boolean>(true);
+  const [captionPrefs, setCaptionPrefsState] = useState<CaptionPreferences>(DEFAULT_CAPTION_PREFS);
 
   // Centralized function to resolve and apply language
   const resolveAndApplyLanguage = useCallback(
@@ -135,6 +155,13 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
         const storedAutoUnlock = await AsyncStorage.getItem('autoUnlockEnabled');
         if (storedAutoUnlock === 'true') {
           setAutoUnlockEnabledState(true);
+        }
+
+        const storedCaptionPrefs = await AsyncStorage.getItem('captionPrefs');
+        if (storedCaptionPrefs) {
+          try {
+            setCaptionPrefsState({ ...DEFAULT_CAPTION_PREFS, ...JSON.parse(storedCaptionPrefs) });
+          } catch {}
         }
 
         if (storedLanguage) {
@@ -382,6 +409,14 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
     }
   }, []);
 
+  const setCaptionPrefs = useCallback((partial: Partial<CaptionPreferences>) => {
+    setCaptionPrefsState((prev) => {
+      const updated = { ...prev, ...partial };
+      AsyncStorage.setItem('captionPrefs', JSON.stringify(updated));
+      return updated;
+    });
+  }, []);
+
   // Register initial zoom super property once loaded
   useEffect(() => {
     if (!isLoading) {
@@ -458,6 +493,8 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
         setZoomToFill,
         autoScrollEnabled,
         setAutoScrollEnabled,
+        captionPrefs,
+        setCaptionPrefs,
       }}
     >
       {children}

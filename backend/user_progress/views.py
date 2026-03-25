@@ -437,10 +437,12 @@ class EpisodeVideoStreamView(APIView):
             # Step 4: Generate authenticated streaming URL with validated duration and language support
             step_start = time.time()
             try:
-                stream_url, active_provider = self._create_provider_stream_url(
-                    episode=episode,
-                    expires_in=safe_duration,
-                    language_code=preferred_language,
+                stream_url, active_provider, stream_video_id = (
+                    self._create_provider_stream_url(
+                        episode=episode,
+                        expires_in=safe_duration,
+                        language_code=preferred_language,
+                    )
                 )
                 logger.info(f"Signed URL generated: {time.time() - step_start:.3f}s")
             except Exception as e:
@@ -505,6 +507,8 @@ class EpisodeVideoStreamView(APIView):
                     if active_provider == "bunny"
                     else "cloudflare_manifest"
                 ),
+                # Video ID for caption URL construction on frontend
+                "video_id": stream_video_id,
             }
 
             # Successful access with security details
@@ -672,7 +676,7 @@ class EpisodeVideoStreamView(APIView):
         Create streaming URL based on episode's preferred provider and language.
 
         Returns:
-            tuple: (stream_url, active_provider)
+            tuple: (stream_url, active_provider, video_id)
         """
         from contents.provider_service import ProviderSelectionService
 
@@ -699,7 +703,7 @@ class EpisodeVideoStreamView(APIView):
                 video_id, expires_in
             )
 
-        return stream_url, active_provider
+        return stream_url, active_provider, video_id
 
     def _create_bunny_stream_url(self, episode, expires_in=1800):
         """
@@ -1009,6 +1013,37 @@ class EpisodePlaybackView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [VideoAccessThrottle]
 
+    def _get_subtitles(self, episode):
+        """Get available subtitle tracks and caption base URL for an episode."""
+        from contents.models import EpisodeSubtitle
+
+        subtitles = EpisodeSubtitle.objects.filter(
+            episode=episode, is_active=True
+        ).select_related("audio_language")
+
+        tracks = []
+        seen = set()
+        for sub in subtitles:
+            key = (
+                sub.audio_language.code if sub.audio_language else None,
+                sub.subtitle_language_code,
+            )
+            if key in seen:
+                continue
+            seen.add(key)
+            tracks.append(
+                {
+                    "language_code": sub.subtitle_language_code,
+                    "label": sub.subtitle_label,
+                    "audio_language": (
+                        sub.audio_language.code if sub.audio_language else None
+                    ),
+                    "is_episode_level": sub.is_episode_level,
+                }
+            )
+
+        return tracks
+
     def _get_audio_tracks_for_provider(self, episode, provider):
         """Get audio tracks from translation fields for specific provider"""
         from language.models import Language
@@ -1195,6 +1230,8 @@ class EpisodePlaybackView(APIView):
                 # Weekend pass information
                 "has_weekend_pass": access_check.get("has_weekend_pass", False),
                 "weekend_pass_expires_at": access_check.get("weekend_pass_expires_at"),
+                # Subtitles
+                "subtitles": self._get_subtitles(episode),
             }
 
             serializer = EpisodePlaybackSerializer(playback_data)

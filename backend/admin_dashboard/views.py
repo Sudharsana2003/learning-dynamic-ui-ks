@@ -1248,6 +1248,114 @@ def episode_detail(request, episode_id):
         }
         audio_tracks.append(track)
 
+    # Subtitle language options per audio language
+    subtitle_options_map = {
+        "ta": [
+            {"code": "ta", "label": "Tamil"},
+            {"code": "tae", "label": "Tanglish"},
+        ],
+        "hi": [
+            {"code": "hi", "label": "Hindi"},
+            {"code": "hie", "label": "Hinglish"},
+        ],
+        "te": [
+            {"code": "te", "label": "Telugu"},
+            {"code": "tee", "label": "Tenglish"},
+        ],
+        "kn": [
+            {"code": "kn", "label": "Kannada"},
+            {"code": "kne", "label": "Kanglish"},
+        ],
+        "ml": [
+            {"code": "ml", "label": "Malayalam"},
+            {"code": "mle", "label": "Manglish"},
+        ],
+        "bn": [
+            {"code": "bn", "label": "Bengali"},
+            {"code": "bne", "label": "Banglish"},
+        ],
+    }
+
+    # Load subtitles for this episode
+    from contents.models import EpisodeSubtitle
+
+    episode_subtitles = EpisodeSubtitle.objects.filter(
+        episode=episode, is_active=True
+    ).select_related("audio_language")
+
+    episode_level_subs = []
+    track_subs = {}  # keyed by audio language code
+    for sub in episode_subtitles:
+        sub_data = {
+            "id": sub.id,
+            "subtitle_language_code": sub.subtitle_language_code,
+            "subtitle_label": sub.subtitle_label,
+            "cloudflare_uploaded": sub.cloudflare_uploaded,
+            "bunny_uploaded": sub.bunny_uploaded,
+            "provider_sync_status": sub.provider_sync_status,
+            "has_backup": bool(sub.vtt_backup),
+        }
+        if sub.is_episode_level:
+            episode_level_subs.append(sub_data)
+        else:
+            lang_code = sub.audio_language.code
+            track_subs.setdefault(lang_code, []).append(sub_data)
+
+    # Build unified subtitle list per track: English (episode-level) + audio-specific
+    # English appears in every track; check if it's uploaded via episode_level_subs
+    en_sub = next(
+        (s for s in episode_level_subs if s["subtitle_language_code"] == "en"), None
+    )
+
+    for track in audio_tracks:
+        lang_code = track["language"].code
+        track_specific_subs = track_subs.get(lang_code, [])
+        uploaded_codes = {s["subtitle_language_code"] for s in track_specific_subs}
+
+        # Build full subtitle slot list for this track
+        # English (shared/episode-level) always first
+        all_options = [{"code": "en", "label": "English", "is_episode_level": True}]
+        # Then audio-specific options
+        for opt in subtitle_options_map.get(lang_code, []):
+            all_options.append({**opt, "is_episode_level": False})
+
+        # Build final list with upload status
+        subtitle_rows = []
+        for opt in all_options:
+            code = opt["code"]
+            if opt["is_episode_level"] and en_sub:
+                # English uploaded at episode level — show sync status for this track
+                sync = en_sub.get("provider_sync_status", {}).get(lang_code, {})
+                subtitle_rows.append(
+                    {
+                        **en_sub,
+                        "is_episode_level": True,
+                        "cf_synced_here": sync.get("cloudflare", False),
+                        "bunny_synced_here": sync.get("bunny", False),
+                        "uploaded": True,
+                    }
+                )
+            elif code in uploaded_codes:
+                existing = next(
+                    s
+                    for s in track_specific_subs
+                    if s["subtitle_language_code"] == code
+                )
+                subtitle_rows.append(
+                    {**existing, "is_episode_level": False, "uploaded": True}
+                )
+            else:
+                subtitle_rows.append(
+                    {
+                        "subtitle_language_code": code,
+                        "subtitle_label": opt["label"],
+                        "is_episode_level": opt["is_episode_level"],
+                        "uploaded": False,
+                    }
+                )
+
+        track["subtitle_rows"] = subtitle_rows
+
     context = {
         "episode": episode,
         "audio_tracks": audio_tracks,

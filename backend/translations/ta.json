@@ -274,7 +274,11 @@
     "audio_language_accessibility": "ஆடியோ மொழி {{language}}",
     "video_quality_accessibility": "வீடியோ தரம் {{quality}}",
     "playback_speed_accessibility": "பின்னணி வேகம் {{speed}}x",
-    "modal_accessibility": "அமைப்புகள் மாதிரி"
+    "modal_accessibility": "அமைப்புகள் மாதிரி",
+    "subtitles": "வசனங்கள்",
+    "subtitles_on": "இயக்கு",
+    "subtitles_off": "நிறுத்து",
+    "subtitles_accessibility": "வசனங்கள் {{status}}"
   },
   "settings_screen": {
     "title": "அமைப்புகள்",
@@ -345,7 +349,24 @@
     "watch_show": "நிகழ்ச்சியை பார்க்கவும்",
     "reserve_now": "இப்போது முன்பதிவு செய்யவும்",
     "unreserve": "முன்பதிவை ரத்து செய்யவும்",
-    "speed": "வேகம்"
+    "speed": "வேகம்",
+    "captions": "வசனங்கள்"
+  },
+  "caption_settings": {
+    "title": "வசன அமைப்புகள்",
+    "enable": "வசனங்களை இயக்கு",
+    "language_label": "மொழி",
+    "language_title": "வசன மொழி",
+    "background": "பின்னணி",
+    "position_label": "நிலை",
+    "position_bottom": "கீழே",
+    "position_lower_middle": "கீழ் நடு",
+    "position_middle": "நடு",
+    "font_size_label": "எழுத்து அளவு",
+    "font_small": "சிறிய",
+    "font_normal": "சாதாரண",
+    "font_large": "பெரிய",
+    "confirm": "உறுதிசெய்"
   },
   "unlock_episode_modal": {
     "title": "எபிசோட் திறக்கவும்",

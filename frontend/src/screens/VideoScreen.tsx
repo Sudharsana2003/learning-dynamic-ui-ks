@@ -16,11 +16,12 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native'; // 1. 
 import BackButton from '@/components/StyledBackButton'; // 3. Add BackButton
 import { scaleSize } from '../utils/responsiveUtils'; // 4. Add scaleSize
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEvent } from 'expo';
 import { useVideoPlayer } from 'expo-video';
 import * as Haptics from 'expo-haptics';
 import { spendCoins } from '../api/coin';
-import { useUserPreferences } from '../contexts/UserPreferencesContext';
+import { useUserPreferences, CaptionPreferences } from '../contexts/UserPreferencesContext';
 import { useUserBalance } from '../contexts/UserBalanceContext';
 import { useShowActions } from '../contexts/ShowActionsContext';
 import { useEpisodeAudioTracks } from '../hooks/useEpisodeAudioTracks';
@@ -34,6 +35,8 @@ import SettingsModal from '../components/video/SettingsModal';
 import SpeedSelectionModal from '../components/video/SpeedSelectionModal';
 import LanguageSelectionModal from '../components/video/LanguageSelectionModal';
 import QualitySelectionModal from '../components/video/QualitySelectionModal';
+import CaptionSettingsModal from '../components/video/CaptionSettingsModal';
+import { useSubtitles, SubtitleTrack } from '../hooks/useSubtitles';
 import VideoLoadingScreen from '../components/video/VideoLoadingScreen';
 import PlaylistIcon from '@assets/videoPlayer/episodPlayIcon.svg';
 import EpisodesModalEnhanced from '@components/video/EpisodesModalEnhanced';
@@ -50,7 +53,7 @@ import { bookmarkShow, unbookmarkShow } from 'api/mylist';
 import { myListCacheService } from '../services/cache/MyListCacheService';
 import { useCacheScope } from '../hooks/useCacheScope';
 
-import { PLAYBACK_SPEEDS, DEFAULT_QUALITY } from 'manualData/VideoPlayer';
+import { PLAYBACK_SPEEDS, DEFAULT_QUALITY, CAPTION_LANGUAGES } from 'manualData/VideoPlayer';
 import FeatureFlagService from '../services/FeatureFlagService';
 import {
   QUALITY_BANDWIDTH_MAP,
@@ -293,6 +296,8 @@ const VideoScreen = ({
   const [episodeUnlockSheetVisible, setEpisodeUnlockSheetVisible] = useState(false);
   // selectedLanguage now comes from context - see useUserPreferences below
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
+
+  const [captionSettingsVisible, setCaptionSettingsVisible] = useState(false);
 
   const [screenshotModalVisible, setScreenshotModalVisible] = useState(false);
   const [screenRecordingModalVisible, setScreenRecordingModalVisible] = useState(false);
@@ -656,10 +661,31 @@ const VideoScreen = ({
     zoomToFill,
     setZoomToFill,
     autoScrollEnabled,
+    captionPrefs,
+    setCaptionPrefs,
   } = useUserPreferences();
+
+  // Alias for existing references throughout the component
+  const captionSettings = captionPrefs;
+  const setCaptionSettings = (updater: (prev: CaptionPreferences) => CaptionPreferences) => {
+    setCaptionPrefs(updater(captionPrefs));
+  };
 
   const { languages: activeLanguages } = useLanguages();
   const isZoomed = zoomToFill;
+
+  // Subtitles
+  const subtitleTracks: SubtitleTrack[] = episodePlayback?.subtitles ?? [];
+
+  const { activeCueText, availableTracks: availableSubtitleTracks } = useSubtitles({
+    subtitleTracks,
+    currentAudioLanguage: currentPlayingLanguage || selectedLanguage,
+    selectedSubtitleLanguage: captionSettings.language,
+    currentTime: sliderCurrentTime,
+    enabled: captionSettings.enabled,
+    streamUrl: streamData?.stream_url,
+    provider: streamData?.provider,
+  });
 
   // When a video finishes:
   // - If autoScrollEnabled: scroll to next unlocked episode, or to a locked one if autoUnlockEnabled
@@ -2552,6 +2578,73 @@ const VideoScreen = ({
           isActive={isActive}
         />
 
+        {/* Subtitle Overlay */}
+        {captionSettings.enabled && activeCueText && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              zIndex: 12,
+              alignItems: 'center',
+              paddingHorizontal: 20,
+              ...(captionSettings.position === 'bottom' && { bottom: scaleSize(140) }),
+              ...(captionSettings.position === 'lower_middle' && { bottom: '30%' }),
+              ...(captionSettings.position === 'middle' && { top: '42%' }),
+            }}
+          >
+            <View
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 4,
+                backgroundColor: captionSettings.showBackground
+                  ? 'rgba(0, 0, 0, 0.65)'
+                  : 'transparent',
+              }}
+            >
+              <GlobalText
+                style={{
+                  color: '#FFFFFF',
+                  textAlign: 'center',
+                  fontSize:
+                    captionSettings.fontSize === 'small'
+                      ? 14
+                      : captionSettings.fontSize === 'large'
+                        ? 22
+                        : 18,
+                  fontWeight: '500',
+                  textShadowColor: 'rgba(0, 0, 0, 0.8)',
+                  textShadowOffset: { width: 1, height: 1 },
+                  textShadowRadius: 2,
+                }}
+              >
+                {activeCueText}
+              </GlobalText>
+            </View>
+          </View>
+        )}
+
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              bottom: 0,
+              width: '100%',
+              height: 200 + Math.max(insets.bottom, 10),
+              zIndex: 5,
+            },
+            { opacity: overlayOpacity },
+          ]}
+        >
+          <LinearGradient
+            colors={['transparent', 'rgba(0,0,0,0.7)']}
+            style={{ width: '100%', height: '100%' }}
+          />
+        </Animated.View>
+
         {/* Overlay Controls (My List wired) */}
         {overlayVisible && (
           <OverlayControls
@@ -2578,6 +2671,12 @@ const VideoScreen = ({
               setEpisodesVisible(true);
               unblockOverlayToggle();
             }}
+            captionsEnabled={captionSettings.enabled}
+            onCaptionToggle={() => {
+              blockOverlayToggle();
+              setCaptionSettings((prev) => ({ ...prev, enabled: !prev.enabled }));
+              unblockOverlayToggle();
+            }}
           />
         )}
 
@@ -2600,6 +2699,11 @@ const VideoScreen = ({
             setSettingsVisible(false);
             setTimeout(() => setQualityVisible(true), 500); // Increased to 500ms
           }}
+          onCaptionPress={() => {
+            setSettingsVisible(false);
+            setTimeout(() => setCaptionSettingsVisible(true), 500);
+          }}
+          captionsEnabled={captionSettings.enabled}
           playbackSpeed={playbackSpeed}
           selectedLanguage={
             // Get language name from episode audio tracks using current playing language
@@ -2685,6 +2789,25 @@ const VideoScreen = ({
                 }
               : undefined
           }
+        />
+
+        {/* Caption Settings Modal */}
+        <CaptionSettingsModal
+          visible={captionSettingsVisible}
+          onClose={() => setCaptionSettingsVisible(false)}
+          settings={captionSettings}
+          languages={
+            availableSubtitleTracks.length > 0
+              ? availableSubtitleTracks.map((t) => ({ code: t.language_code, name: t.label }))
+              : CAPTION_LANGUAGES[currentPlayingLanguage || selectedLanguage] ||
+                CAPTION_LANGUAGES.en
+          }
+          onSelectLanguage={(language) => setCaptionSettings((prev) => ({ ...prev, language }))}
+          onToggleBackground={(showBackground) =>
+            setCaptionSettings((prev) => ({ ...prev, showBackground }))
+          }
+          onSelectPosition={(position) => setCaptionSettings((prev) => ({ ...prev, position }))}
+          onSelectFontSize={(fontSize) => setCaptionSettings((prev) => ({ ...prev, fontSize }))}
         />
 
         {/* Episodes Drawer */}

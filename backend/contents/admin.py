@@ -20,6 +20,7 @@ from .cloudflare_utils import CloudflareStreamClient, update_episode_from_cloudf
 from .models import (
     Episode,
     EpisodeMetadata,
+    EpisodeSubtitle,
     Genre,
     Rating,
     Season,
@@ -1077,9 +1078,32 @@ class TrailerLikeAdmin(admin.ModelAdmin):
         return False
 
 
+class EpisodeSubtitleAdmin(admin.ModelAdmin):
+    list_display = (
+        "episode",
+        "audio_language",
+        "subtitle_language_code",
+        "subtitle_label",
+        "cloudflare_uploaded",
+        "bunny_uploaded",
+        "is_active",
+        "updated_at",
+    )
+    list_filter = (
+        "cloudflare_uploaded",
+        "bunny_uploaded",
+        "is_active",
+        "subtitle_language_code",
+    )
+    search_fields = ("episode__title", "subtitle_label", "subtitle_language_code")
+    readonly_fields = ("created_at", "updated_at", "provider_sync_status")
+    raw_id_fields = ("episode", "audio_language")
+
+
 admin.site.register(Genre, GenreAdmin)
 admin.site.register(Show, ShowAdmin)
 admin.site.register(Episode, EpisodeAdmin)
 admin.site.register(EpisodeMetadata, EpisodeMetadataAdmin)
+admin.site.register(EpisodeSubtitle, EpisodeSubtitleAdmin)
 admin.site.register(Season, SeasonAdmin)
 admin.site.register(Trailer, TrailerAdmin)
