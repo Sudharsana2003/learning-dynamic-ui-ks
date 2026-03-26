@@ -28,10 +28,10 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { safeSentry, safeClarity, safePurchases } from '../utils/nativeModuleGuards';
 import { setClarityAuthStatus, initializeClarity } from '../utils/clarityUtils';
-import { validateToken } from '../api/auth';
 import { authManager } from '../utils/AuthManager';
 import { performCacheCleanup, getCacheStats } from '../utils/cacheManager';
 import { useNetworkCheck } from './useNetworkCheck';
+import FeatureFlagService from '../services/FeatureFlagService';
 
 /**
  * Initialization phases for granular progress tracking
@@ -428,43 +428,31 @@ export const useAppInitialization = (options: UseAppInitializationOptions = {}) 
           }
 
           // Tokens exist - use AuthManager to get a valid token (handles refresh automatically)
-          const validToken = await authManager.getValidToken();
+          let validToken: string | null = null;
+          try {
+            validToken = await authManager.getValidToken();
+          } catch (tokenError: any) {
+            // Network error during refresh — don't logout, trust the stored token
+            if (tokenError.isNetworkError) {
+              console.log('[Auth] Network error during token refresh - keeping session');
+              validToken = accessToken; // Use the stored token as-is
+            } else {
+              throw tokenError;
+            }
+          }
 
           if (validToken) {
-            // We have a valid token (either existing or refreshed)
-            try {
-              // Validate token with backend to ensure it's still accepted
-              const response = await validateToken();
+            // Token is locally valid (not expired, or just refreshed).
+            // Trust it and skip the extra validateToken() network call.
+            // The apiClient interceptor will handle 401s on real API calls.
+            console.log('[Auth] Token is valid, proceeding as authenticated');
+            setState((prev) => ({ ...prev, isAuthenticated: true }));
 
-              if (response.data?.is_valid) {
-                console.log('[Auth] Token validated successfully');
-                setState((prev) => ({ ...prev, isAuthenticated: true }));
-
-                if (!__DEV__) {
-                  setClarityAuthStatus(true);
-                }
-              } else {
-                console.log('[Auth] Token validation failed - will require re-login');
-                await authManager.clearAuth();
-                setState((prev) => ({ ...prev, isAuthenticated: false }));
-
-                if (!__DEV__) {
-                  setClarityAuthStatus(false);
-                }
-              }
-            } catch (error: any) {
-              console.log('[Auth] Token validation error:', error?.message || error);
-
-              // Don't treat validation errors as critical - just proceed to login
-              await authManager.clearAuth();
-              setState((prev) => ({ ...prev, isAuthenticated: false }));
-
-              if (!__DEV__) {
-                setClarityAuthStatus(false);
-              }
+            if (!__DEV__) {
+              setClarityAuthStatus(true);
             }
           } else {
-            // Token refresh failed - clear auth and proceed to login
+            // Token refresh failed (invalid refresh token) - clear auth and proceed to login
             console.log('[Auth] Token refresh failed - clearing auth');
             await authManager.clearAuth();
             setState((prev) => ({ ...prev, isAuthenticated: false }));
@@ -478,25 +466,37 @@ export const useAppInitialization = (options: UseAppInitializationOptions = {}) 
           setState((prev) => ({ ...prev, error: null }));
 
           updatePhase(InitializationPhase.SERVICES, 80);
-        } catch (error) {
-          // Only set error for critical failures that prevent initialization
-          console.error('[Auth] Critical authentication check error:', error);
+        } catch (error: any) {
+          console.error('[Auth] Authentication check error:', error);
 
-          // Clear auth and proceed - don't block app initialization
-          try {
-            await authManager.clearAuth();
-          } catch (clearError) {
-            console.warn('[Auth] Failed to clear auth during error recovery:', clearError);
-          }
+          // Network errors should NOT clear auth — user may have valid tokens
+          // but just be temporarily offline during startup
+          if (error?.isNetworkError || error?.message?.includes('Network Error')) {
+            console.log('[Auth] Network error during auth check - preserving session');
+            // Check if we have tokens and assume authenticated
+            const storedToken = await SecureStore.getItemAsync('accessToken');
+            setState((prev) => ({
+              ...prev,
+              isAuthenticated: !!storedToken,
+              error: null,
+            }));
+          } else {
+            // Non-network error — clear auth and proceed to login
+            try {
+              await authManager.clearAuth();
+            } catch (clearError) {
+              console.warn('[Auth] Failed to clear auth during error recovery:', clearError);
+            }
 
-          setState((prev) => ({
-            ...prev,
-            isAuthenticated: false,
-            error: null, // Don't show error for auth issues
-          }));
+            setState((prev) => ({
+              ...prev,
+              isAuthenticated: false,
+              error: null,
+            }));
 
-          if (!__DEV__) {
-            setClarityAuthStatus(false);
+            if (!__DEV__) {
+              setClarityAuthStatus(false);
+            }
           }
 
           // Continue to next phase
@@ -694,6 +694,12 @@ export const useAppInitialization = (options: UseAppInitializationOptions = {}) 
   const signIn = useCallback(async (token: string) => {
     await SecureStore.setItemAsync('accessToken', token);
     setState((prev) => ({ ...prev, isAuthenticated: true }));
+
+    // Refresh feature flags now that user is authenticated
+    // (pre-auth fetch may have cached defaults from a failed/unauthenticated call)
+    FeatureFlagService.refreshFlags().catch((err) =>
+      console.warn('[Init] Feature flag refresh after sign-in failed:', err)
+    );
 
     if (!__DEV__) {
       setClarityAuthStatus(true);

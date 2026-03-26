@@ -329,6 +329,13 @@ const OTPPage: React.FC = () => {
     }
   };
 
+  // Auto-verify when all 6 digits are entered
+  useEffect(() => {
+    if (otp.length === OTP_LENGTH && !loading) {
+      handleVerify();
+    }
+  }, [otp]);
+
   const isValidLength = otp.length === OTP_LENGTH;
   const timerStr = `${Math.floor(timer / 60)}:${(timer % 60).toString().padStart(2, '0')}`;
 
