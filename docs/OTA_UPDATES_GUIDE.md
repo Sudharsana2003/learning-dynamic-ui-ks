@@ -663,9 +663,115 @@ function sendToNative(message: BridgeMessage) {
 - **Performance:** WebView has ~200-500ms load time. Not suitable for primary navigation screens.
 - **Theming:** Web page must match app's dark/light theme. Pass theme via URL params or bridge.
 - **Auth:** Web page needs auth token. Inject via bridge, never via URL query params (security risk).
-- **Offline:** WebView screens don't work offline unless you bundle HTML assets in the app.
+- **Offline:** WebView screens **do not work offline**. Every WebView screen needs a native fallback. See below.
 
 **Shopify's approach (Mobile Bridge):** Shopify's [Mobile Bridge](https://shopify.engineering/mobilebridge-native-webviews) injects a typed bridge object into WebViews, enabling request-response callbacks and clean separation. Their non-performance-critical features (settings, help, merchant tools) are WebView-based for rapid iteration while keeping the core shopping experience native.
+
+#### Offline Fallback Strategy for WebView Screens
+
+WebView screens fetch HTML from a remote server. If the user has no internet, the WebView shows a blank white screen or a browser error page. Every WebView screen **must** have a native fallback.
+
+**Three fallback tiers (pick per screen):**
+
+```
+Tier 1 — Hide entirely
+  When offline, don't render the WebView at all.
+  Best for: optional content like promo banners, campaigns.
+  The screen works fine without it — user just doesn't see the promo.
+
+Tier 2 — Placeholder component
+  Replace the WebView with a static native RN component that shows
+  meaningful but limited content (cached text, last-known state, etc.).
+  Best for: help/FAQ (show cached articles), referral page (show referral code only).
+
+Tier 3 — "Connect to Internet" screen
+  Replace the WebView with a full-screen native component that tells
+  the user they need connectivity for this feature.
+  Best for: screens that are entirely web-dependent and have no meaningful
+  offline state — e.g., detailed support pages, interactive forms.
+```
+
+**Implementation pattern:**
+
+```typescript
+import { useNetInfo } from '@react-native-community/netinfo';
+// OR use the existing useNetworkCheck hook
+
+interface WebViewScreenProps {
+  url: string;
+  fallback: 'hide' | 'placeholder' | 'connect-prompt';
+  placeholderComponent?: React.ReactNode;
+}
+
+function WebViewScreen({ url, fallback, placeholderComponent }: WebViewScreenProps) {
+  const { isConnected } = useNetInfo();
+
+  // Tier 1: Hide entirely — render nothing
+  if (!isConnected && fallback === 'hide') {
+    return null;
+  }
+
+  // Tier 2: Show placeholder component
+  if (!isConnected && fallback === 'placeholder') {
+    return placeholderComponent ?? <OfflinePlaceholder />;
+  }
+
+  // Tier 3: Show "Connect to Internet" prompt
+  if (!isConnected && fallback === 'connect-prompt') {
+    return <ConnectToInternetScreen />;
+  }
+
+  // Online — render WebView
+  return (
+    <WebView
+      source={{ uri: url }}
+      onError={() => {
+        // WebView loaded but page failed (server down, 500, etc.)
+        // Show the same fallback as offline
+      }}
+    />
+  );
+}
+
+// Reusable "Connect to Internet" component
+function ConnectToInternetScreen() {
+  return (
+    <View style={styles.container}>
+      <WifiOffIcon />
+      <Text style={styles.title}>No Internet Connection</Text>
+      <Text style={styles.subtitle}>
+        Connect to the internet to view this page
+      </Text>
+    </View>
+  );
+}
+
+// Reusable offline placeholder (shows last-known content or generic message)
+function OfflinePlaceholder() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.subtitle}>Content unavailable offline</Text>
+    </View>
+  );
+}
+```
+
+**Fallback assignment per screen:**
+
+| WebView Screen | Fallback Tier | Reasoning |
+|----------------|--------------|-----------|
+| Promo banner (in home) | **Tier 1 — Hide** | Home screen works fine without it. Just don't show the banner. |
+| Help / FAQ | **Tier 2 — Placeholder** | Show cached FAQ titles or "FAQ unavailable offline" |
+| Referral page | **Tier 2 — Placeholder** | Show referral code (cached locally) without the full web page |
+| Campaign landing page | **Tier 3 — Connect prompt** | Entirely server-dependent, no meaningful offline state |
+| Terms & Privacy | **Tier 2 — Placeholder** | Cache the last-fetched HTML locally, show stale version offline |
+| Support / Contact | **Tier 3 — Connect prompt** | Needs server to submit tickets |
+
+**Additional offline considerations:**
+- **Re-check on reconnect:** When `isConnected` flips back to `true`, automatically reload the WebView (use `useNetInfo` listener or `AppState` change + connectivity check)
+- **Loading timeout:** If WebView takes >5 seconds to load even when "online" (flaky connection), show the fallback with a retry button
+- **Cache HTML locally:** For critical WebView screens (terms, FAQ), cache the HTML response in MMKV on successful loads. Serve from cache when offline. Stale content is better than no content.
+- **Don't flash:** If connectivity check is async and takes 100-200ms, show a skeleton/shimmer first rather than flashing the WebView → fallback
 
 ### Strategy Comparison for Kadhai Shorts Screens
 
