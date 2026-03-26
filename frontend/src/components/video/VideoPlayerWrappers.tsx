@@ -215,7 +215,9 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
         })
     : Gesture.Pinch().enabled(false); // no-op when pinch is disabled
 
-  const titleBottomPosition = 16;
+  const SEEKBAR_HEIGHT = 3;
+  const seekerBottom = insets.bottom;
+  const titleBottomPosition = seekerBottom + SEEKBAR_HEIGHT + 16; // 16px gap above seekbar
 
   // Validate player is in a usable state and has content before rendering
   // Note: expo-video player doesn't expose source property directly
@@ -442,7 +444,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
               bottom: 0,
               left: 0,
               right: 0,
-              height: 160 + insets.bottom,
+              height: 160 + seekerBottom,
               zIndex: 20,
             },
             overlayUIStyle,
@@ -458,7 +460,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
           style={[
             {
               position: 'absolute',
-              bottom: titleBottomPosition + insets.bottom,
+              bottom: titleBottomPosition,
               left: 10,
               zIndex: 21,
               marginLeft: 8,

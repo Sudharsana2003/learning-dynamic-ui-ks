@@ -2969,12 +2969,12 @@ const VideoScreen = ({
           </Animated.View>
         )}
 
-        {/* Instagram-style thin seekbar — always visible at bottom edge */}
+        {/* Instagram-style thin seekbar — always visible above home indicator */}
         <View
           pointerEvents="none"
           style={{
             position: 'absolute',
-            bottom: 0,
+            bottom: insets.bottom,
             width: '100%',
             height: 3,
             backgroundColor: 'rgba(255,255,255,0.25)',
