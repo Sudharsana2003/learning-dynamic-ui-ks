@@ -151,12 +151,10 @@ class EpisodeUnlockViewSet(viewsets.ReadOnlyModelViewSet):
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
 
             # Check for active subscription first
-            from payment_integration.services import SubscriptionService
+            from payment_integration.services import UnifiedPurchaseService
 
-            subscription_service = SubscriptionService()
-            active_subscription = subscription_service.get_active_subscription(
-                request.user
-            )
+            unified_service = UnifiedPurchaseService()
+            active_subscription = unified_service.get_active_subscription(request.user)
 
             if active_subscription:
                 data = {
@@ -176,9 +174,7 @@ class EpisodeUnlockViewSet(viewsets.ReadOnlyModelViewSet):
             from core.feature_flags import is_feature_enabled
 
             if is_feature_enabled("enable_weekend_pass"):
-                from payment_integration.services import WeekendPassService
-
-                active_weekend_pass = WeekendPassService().get_active_weekend_pass(
+                active_weekend_pass = unified_service.get_active_weekend_pass(
                     request.user
                 )
                 if active_weekend_pass:
@@ -414,9 +410,10 @@ class EpisodeVideoStreamView(APIView):
 
             # Auto-create unlock record for free episodes when first streamed
             # This ensures free episodes show as unlocked in episode lists
-            if episode.coin_cost == 0 and not access_check.get(
-                "already_unlocked", False
-            ):
+            # Only when access_reason is "Free episode" (truly free under all systems)
+            if access_check.get(
+                "access_reason"
+            ) == "Free episode" and not access_check.get("already_unlocked", False):
                 try:
                     UserEpisodeUnlock.objects.get_or_create(
                         user=request.user,

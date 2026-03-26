@@ -3081,7 +3081,7 @@ def user_detail(request, user_id):
 
     purchases_query = (
         PurchaseOrder.objects.filter(user=user)
-        .select_related("package")
+        .select_related("product")
         .order_by("-created_at")
     )
 
@@ -3115,9 +3115,11 @@ def user_detail(request, user_id):
     purchases_count = purchases_query.count()
 
     # Get all coin packages for filter dropdown
-    from payment_integration.models import CoinPackage
+    from payment_integration.models import StoreProduct
 
-    coin_packages = CoinPackage.objects.filter(is_active=True).order_by("price")
+    coin_packages = StoreProduct.objects.filter(
+        is_active=True, product_type=StoreProduct.ProductType.COIN_PACKAGE
+    ).order_by("price")
 
     # Calculate user statistics
     total_watch_time = (
@@ -3357,11 +3359,11 @@ def purchase_list(request):
     date_to_str = request.GET.get("date_to", "")
     package_filter = request.GET.get("package", "all")
 
-    from payment_integration.models import CoinPackage, PurchaseOrder
+    from payment_integration.models import PurchaseOrder, StoreProduct
 
     orders = (
         PurchaseOrder.objects.all()
-        .select_related("user", "package")
+        .select_related("user", "product")
         .order_by("-created_at")
     )
 
@@ -3437,7 +3439,9 @@ def purchase_list(request):
     success_rate = (completed_orders * 100 / total_orders) if total_orders > 0 else 0
 
     # Get all coin packages for filter dropdown
-    coin_packages = CoinPackage.objects.filter(is_active=True).order_by("name")
+    coin_packages = StoreProduct.objects.filter(
+        is_active=True, product_type=StoreProduct.ProductType.COIN_PACKAGE
+    ).order_by("name")
 
     context = {
         "page_obj": page_obj,
@@ -3484,7 +3488,7 @@ def export_purchase_orders(request):
 
         orders = (
             PurchaseOrder.objects.all()
-            .select_related("user", "package")
+            .select_related("user", "product")
             .order_by("-created_at")
         )
 
@@ -3574,7 +3578,7 @@ def export_purchase_orders(request):
                 [
                     str(order.id),
                     phone_number,
-                    order.package.name if order.package else "N/A",
+                    order.product.name if order.product else "N/A",
                     order.coins_to_grant if order.coins_to_grant else 0,
                     f"{order.amount:.2f}" if order.amount else "0.00",
                     order.currency if order.currency else "USD",
@@ -3642,7 +3646,7 @@ def purchase_detail(request, order_id):
 def purchase_refund(request, order_id):
     """Process refund for a purchase order - Revenue Admin access required"""
     from payment_integration.models import PurchaseOrder
-    from payment_integration.services import PaymentService
+    from payment_integration.services import UnifiedPurchaseService
 
     order = get_object_or_404(PurchaseOrder, id=order_id)
     is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
@@ -3651,8 +3655,8 @@ def purchase_refund(request, order_id):
         reason = request.POST.get("reason", "Admin refund")
 
         try:
-            payment_service = PaymentService()
-            result = payment_service.process_refund(order_id=order.id, reason=reason)
+            service = UnifiedPurchaseService()
+            result = service.process_refund(order_id=order.id, reason=reason)
 
             if is_ajax:
                 return JsonResponse(result)
@@ -3685,7 +3689,7 @@ def revenue_dashboard(request):
     from django.utils import timezone
 
     from coin_management.models import CoinTransaction, UserCoin
-    from payment_integration.models import CoinPackage, PurchaseOrder
+    from payment_integration.models import PurchaseOrder, StoreProduct
 
     # Date ranges
     today = timezone.now().date()
@@ -3786,13 +3790,17 @@ def revenue_dashboard(request):
     }
 
     # Top performing packages
-    top_packages = CoinPackage.objects.annotate(
-        order_count=Count("purchase_orders"),
-        total_revenue=Sum(
-            "purchase_orders__amount",
-            filter=models.Q(purchase_orders__status="completed"),
-        ),
-    ).order_by("-order_count")[:5]
+    top_packages = (
+        StoreProduct.objects.filter(product_type=StoreProduct.ProductType.COIN_PACKAGE)
+        .annotate(
+            order_count=Count("coin_orders"),
+            total_revenue=Sum(
+                "coin_orders__amount",
+                filter=models.Q(coin_orders__status="completed"),
+            ),
+        )
+        .order_by("-order_count")[:5]
+    )
 
     # Daily revenue trend (last 30 days)
     daily_revenue = []
@@ -4006,14 +4014,17 @@ def coin_package_management(request):
     """Coin package management view - Requires coin read permission minimum"""
     from django.db.models import Sum
 
-    from payment_integration.models import CoinPackage, CoinSystemConfig
+    from payment_integration.models import (
+        CoinProductConfig,
+        CoinSystemConfig,
+        StoreProduct,
+    )
 
     # Handle POST requests for package operations
     if request.method == "POST":
         action = request.POST.get("action")
 
         if action == "create_package":
-            # Check create permission
             if not (
                 request.user.is_superuser
                 or check_role_permission(request.user, "coin", "create")
@@ -4024,27 +4035,36 @@ def coin_package_management(request):
                 return redirect("admin_dashboard:coin_package_management")
 
             try:
-                package = CoinPackage.objects.create(
+
+                product_id = (
+                    request.POST.get("platform_store_id", "")
+                    or f"coin_{StoreProduct.objects.count() + 1}"
+                )
+                sp = StoreProduct.objects.create(
+                    product_id=product_id,
+                    product_type="coin_package",
                     name=request.POST.get("name"),
-                    coins=int(request.POST.get("coins")),
-                    price=float(request.POST.get("price")),
-                    bonus_coins=int(request.POST.get("bonus_coins", 0)),
+                    price=request.POST.get("price"),
                     currency=request.POST.get("currency", "INR"),
                     display_order=int(request.POST.get("display_order", 0)),
                     revenuecat_product_id=request.POST.get("revenuecat_product_id")
                     or None,
                     platform_store_id=request.POST.get("platform_store_id", ""),
                     is_active=bool(request.POST.get("is_active")),
+                )
+                CoinProductConfig.objects.create(
+                    store_product=sp,
+                    coins=int(request.POST.get("coins")),
+                    bonus_coins=int(request.POST.get("bonus_coins", 0)),
                     for_new_users_only=bool(request.POST.get("for_new_users_only")),
                 )
                 messages.success(
-                    request, f'Coin package "{package.name}" created successfully!'
+                    request, f'Coin package "{sp.name}" created successfully!'
                 )
             except Exception as e:
                 messages.error(request, f"Error creating package: {str(e)}")
 
         elif action == "update_package":
-            # Check update permission
             if not (
                 request.user.is_superuser
                 or check_role_permission(request.user, "coin", "update")
@@ -4055,29 +4075,28 @@ def coin_package_management(request):
                 return redirect("admin_dashboard:coin_package_management")
 
             try:
-                package_id = request.POST.get("package_id")
-                package = CoinPackage.objects.get(id=package_id)
-
-                package.name = request.POST.get("name")
-                package.coins = int(request.POST.get("coins"))
-                package.price = float(request.POST.get("price"))
-                package.bonus_coins = int(request.POST.get("bonus_coins", 0))
-                package.currency = request.POST.get("currency", "INR")
-                package.display_order = int(request.POST.get("display_order", 0))
-                package.revenuecat_product_id = (
+                sp = StoreProduct.objects.get(id=request.POST.get("package_id"))
+                sp.name = request.POST.get("name")
+                sp.price = request.POST.get("price")
+                sp.currency = request.POST.get("currency", "INR")
+                sp.display_order = int(request.POST.get("display_order", 0))
+                sp.revenuecat_product_id = (
                     request.POST.get("revenuecat_product_id") or None
                 )
-                package.platform_store_id = request.POST.get("platform_store_id", "")
-                package.is_active = bool(request.POST.get("is_active"))
-                package.for_new_users_only = bool(
-                    request.POST.get("for_new_users_only")
-                )
-                package.save()
+                sp.platform_store_id = request.POST.get("platform_store_id", "")
+                sp.is_active = bool(request.POST.get("is_active"))
+                sp.save()
+
+                config, _ = CoinProductConfig.objects.get_or_create(store_product=sp)
+                config.coins = int(request.POST.get("coins"))
+                config.bonus_coins = int(request.POST.get("bonus_coins", 0))
+                config.for_new_users_only = bool(request.POST.get("for_new_users_only"))
+                config.save()
 
                 messages.success(
-                    request, f'Coin package "{package.name}" updated successfully!'
+                    request, f'Coin package "{sp.name}" updated successfully!'
                 )
-            except CoinPackage.DoesNotExist:
+            except StoreProduct.DoesNotExist:
                 messages.error(request, "Package not found.")
             except Exception as e:
                 messages.error(request, f"Error updating package: {str(e)}")
@@ -4109,31 +4128,42 @@ def coin_package_management(request):
 
         return redirect("admin_dashboard:coin_package_management")
 
-    # Get all coin packages
-    packages = CoinPackage.objects.all().order_by("-created_at")
+    # Get coin packages from StoreProduct
+    from payment_integration.models import StoreProduct
+
+    store_products = (
+        StoreProduct.objects.filter(product_type="coin_package")
+        .prefetch_related("coin_configs")
+        .order_by("-created_at")
+    )
+
+    # Build template-compatible package objects
+    packages = []
+    for sp in store_products:
+        config = sp.coin_configs.first()
+        sp.coins = config.coins if config else 0
+        sp.bonus_coins = config.bonus_coins if config else 0
+        sp.total_coins = (config.total_coins) if config else 0
+        sp.for_new_users_only = config.for_new_users_only if config else False
+        sp.platform_store_id = sp.platform_store_id or ""
+        # Purchase stats from StoreProduct orders
+        completed = sp.coin_orders.filter(status="completed")
+        sp.total_orders = sp.coin_orders.count()
+        sp.completed_orders = completed.count()
+        sp.total_revenue = completed.aggregate(total=Sum("amount"))["total"] or 0
+        sp.price_per_coin = float(sp.price) / sp.coins if sp.coins > 0 else 0
+        packages.append(sp)
+
     coin_system_config = CoinSystemConfig.get_solo()
 
-    # Calculate aggregate statistics
     if packages:
-        avg_package_price = sum(p.price for p in packages) / len(packages)
+        avg_package_price = sum(float(p.price) for p in packages) / len(packages)
         total_coin_value = sum(p.coins for p in packages)
         active_packages_count = sum(1 for p in packages if p.is_active)
     else:
         avg_package_price = 0
         total_coin_value = 0
         active_packages_count = 0
-
-    # Add purchase statistics to each package
-    for package in packages:
-        completed_orders = package.purchase_orders.filter(status="completed")
-        package.total_orders = package.purchase_orders.count()
-        package.completed_orders = completed_orders.count()
-        package.total_revenue = (
-            completed_orders.aggregate(total=Sum("amount"))["total"] or 0
-        )
-        package.price_per_coin = (
-            float(package.price) / package.coins if package.coins > 0 else 0
-        )
 
     context = {
         "packages": packages,
@@ -4151,16 +4181,17 @@ def coin_package_management(request):
 def coin_package_toggle_active(request, package_id):
     """Toggle coin package active status - Coin Manager+ access"""
     if request.method == "POST":
-        from payment_integration.models import CoinPackage
+        from payment_integration.models import StoreProduct
 
-        package = get_object_or_404(CoinPackage, id=package_id)
+        package = get_object_or_404(
+            StoreProduct, id=package_id, product_type="coin_package"
+        )
         package.is_active = not package.is_active
-        package.save()
+        package.save(update_fields=["is_active"])
 
         status = "enabled" if package.is_active else "disabled"
         messages.success(request, f"Package {status}")
 
-        # Track event
         try:
             from core.analytics_middleware import capture_event
 
@@ -4174,7 +4205,7 @@ def coin_package_toggle_active(request, package_id):
                 },
             )
         except Exception:
-            pass  # Analytics is optional
+            pass
 
     return redirect("admin_dashboard:coin_package_management")
 
@@ -4192,14 +4223,17 @@ def subscription_plan_management(request):
 
     from django.db.models import Count, Sum
 
-    from payment_integration.models import SubscriptionPlan, UserSubscription
+    from payment_integration.models import (
+        StoreProduct,
+        SubscriptionProductConfig,
+        UserSubscription,
+    )
 
     # Handle POST requests for plan operations
     if request.method == "POST":
         action = request.POST.get("action")
 
         if action == "create_plan":
-            # Check create permission (super admin or revenue manager)
             if not (
                 request.user.is_superuser
                 or check_role_permission(request.user, "revenue", "create")
@@ -4210,11 +4244,25 @@ def subscription_plan_management(request):
                 return redirect("admin_dashboard:subscription_plan_management")
 
             try:
-                plan = SubscriptionPlan.objects.create(
+
+                product_id = (
+                    request.POST.get("revenuecat_product_id", "")
+                    or f"sub_{StoreProduct.objects.count() + 1}"
+                )
+                sp = StoreProduct.objects.create(
+                    product_id=product_id,
+                    product_type="subscription",
                     name=request.POST.get("name"),
                     description=request.POST.get("description", ""),
                     price=Decimal(request.POST.get("price")),
                     currency=request.POST.get("currency", "INR"),
+                    revenuecat_product_id=request.POST.get("revenuecat_product_id")
+                    or None,
+                    display_order=int(request.POST.get("display_order", 0)),
+                    is_active=bool(request.POST.get("is_active")),
+                )
+                SubscriptionProductConfig.objects.create(
+                    store_product=sp,
                     billing_period=request.POST.get("billing_period"),
                     monthly_coin_grant=int(request.POST.get("monthly_coin_grant", 0)),
                     ad_free=bool(request.POST.get("ad_free")),
@@ -4223,19 +4271,14 @@ def subscription_plan_management(request):
                     revenuecat_entitlement_id=request.POST.get(
                         "revenuecat_entitlement_id", "premium_access"
                     ),
-                    revenuecat_product_id=request.POST.get("revenuecat_product_id")
-                    or None,
-                    display_order=int(request.POST.get("display_order", 0)),
-                    is_active=bool(request.POST.get("is_active")),
                 )
                 messages.success(
-                    request, f'Subscription plan "{plan.name}" created successfully!'
+                    request, f'Subscription plan "{sp.name}" created successfully!'
                 )
             except Exception as e:
                 messages.error(request, f"Error creating plan: {str(e)}")
 
         elif action == "update_plan":
-            # Check update permission
             if not (
                 request.user.is_superuser
                 or check_role_permission(request.user, "revenue", "update")
@@ -4246,65 +4289,84 @@ def subscription_plan_management(request):
                 return redirect("admin_dashboard:subscription_plan_management")
 
             try:
-                plan_id = request.POST.get("plan_id")
-                plan = SubscriptionPlan.objects.get(id=plan_id)
-
-                plan.name = request.POST.get("name")
-                plan.description = request.POST.get("description", "")
-                plan.price = Decimal(request.POST.get("price"))
-                plan.currency = request.POST.get("currency", "INR")
-                plan.billing_period = request.POST.get("billing_period")
-                plan.monthly_coin_grant = int(request.POST.get("monthly_coin_grant", 0))
-                plan.ad_free = bool(request.POST.get("ad_free"))
-                plan.early_access = bool(request.POST.get("early_access"))
-                plan.exclusive_content = bool(request.POST.get("exclusive_content"))
-                plan.revenuecat_entitlement_id = request.POST.get(
-                    "revenuecat_entitlement_id", "premium_access"
-                )
-                plan.revenuecat_product_id = (
+                sp = StoreProduct.objects.get(id=request.POST.get("plan_id"))
+                sp.name = request.POST.get("name")
+                sp.description = request.POST.get("description", "")
+                sp.price = Decimal(request.POST.get("price"))
+                sp.currency = request.POST.get("currency", "INR")
+                sp.revenuecat_product_id = (
                     request.POST.get("revenuecat_product_id") or None
                 )
-                plan.display_order = int(request.POST.get("display_order", 0))
-                plan.is_active = bool(request.POST.get("is_active"))
-                plan.save()
+                sp.display_order = int(request.POST.get("display_order", 0))
+                sp.is_active = bool(request.POST.get("is_active"))
+                sp.save()
+
+                config, _ = SubscriptionProductConfig.objects.get_or_create(
+                    store_product=sp
+                )
+                config.billing_period = request.POST.get("billing_period")
+                config.monthly_coin_grant = int(
+                    request.POST.get("monthly_coin_grant", 0)
+                )
+                config.ad_free = bool(request.POST.get("ad_free"))
+                config.early_access = bool(request.POST.get("early_access"))
+                config.exclusive_content = bool(request.POST.get("exclusive_content"))
+                config.revenuecat_entitlement_id = request.POST.get(
+                    "revenuecat_entitlement_id", "premium_access"
+                )
+                config.save()
 
                 messages.success(
-                    request, f'Subscription plan "{plan.name}" updated successfully!'
+                    request, f'Subscription plan "{sp.name}" updated successfully!'
                 )
-            except SubscriptionPlan.DoesNotExist:
+            except StoreProduct.DoesNotExist:
                 messages.error(request, "Plan not found.")
             except Exception as e:
                 messages.error(request, f"Error updating plan: {str(e)}")
 
         return redirect("admin_dashboard:subscription_plan_management")
 
-    # Get all subscription plans
-    plans = SubscriptionPlan.objects.all().order_by("display_order", "-created_at")
+    # Get subscription plans from StoreProduct
+    from payment_integration.models import StoreProduct
 
-    # Calculate aggregate statistics
-    total_plans = plans.count()
-    active_plans_count = plans.filter(is_active=True).count()
+    store_products = (
+        StoreProduct.objects.filter(product_type="subscription")
+        .prefetch_related("subscription_configs")
+        .order_by("display_order", "-created_at")
+    )
 
-    # Get subscriber statistics
+    plans = []
+    for sp in store_products:
+        config = sp.subscription_configs.first()
+        sp.billing_period = config.billing_period if config else "monthly"
+        sp.monthly_coin_grant = config.monthly_coin_grant if config else 0
+        sp.ad_free = config.ad_free if config else False
+        sp.early_access = config.early_access if config else False
+        sp.exclusive_content = config.exclusive_content if config else False
+        sp.revenuecat_entitlement_id = (
+            config.revenuecat_entitlement_id if config else ""
+        )
+        # Subscriber stats from StoreProduct subscriptions
+        sp.subscriber_count = UserSubscription.objects.filter(
+            product=sp, status="active", expires_at__gt=timezone.now()
+        ).count()
+        sp.total_subscribers = UserSubscription.objects.filter(product=sp).count()
+        plans.append(sp)
+
+    total_plans = len(plans)
+    active_plans_count = sum(1 for p in plans if p.is_active)
+
     active_subscribers = UserSubscription.objects.filter(
         status="active", expires_at__gt=timezone.now()
     ).count()
 
     total_subscription_revenue = (
         UserSubscription.objects.filter(status__in=["active", "cancelled", "expired"])
-        .select_related("plan")
-        .aggregate(total=Sum("plan__price"))["total"]
+        .select_related("product")
+        .aggregate(total=Sum("product__price"))["total"]
         or 0
     )
 
-    # Add subscriber count to each plan
-    for plan in plans:
-        plan.subscriber_count = UserSubscription.objects.filter(
-            plan=plan, status="active", expires_at__gt=timezone.now()
-        ).count()
-        plan.total_subscribers = UserSubscription.objects.filter(plan=plan).count()
-
-    # Get user permissions for template
     from .permissions import user_permissions as get_user_permissions
 
     permissions_context = get_user_permissions(request)
@@ -4319,7 +4381,11 @@ def subscription_plan_management(request):
         **permissions_context,
     }
 
-    return render(request, "admin_dashboard/subscription_plan_management.html", context)
+    return render(
+        request,
+        "admin_dashboard/subscription_plan_management.html",
+        context,
+    )
 
 
 @login_required
@@ -4327,9 +4393,8 @@ def subscription_plan_management(request):
 def subscription_plan_toggle_active(request, plan_id):
     """Toggle subscription plan active status - Revenue Reader+ access"""
     if request.method == "POST":
-        from payment_integration.models import SubscriptionPlan
+        from payment_integration.models import StoreProduct
 
-        # Check update permission
         if not (
             request.user.is_superuser
             or check_role_permission(request.user, "revenue", "update")
@@ -4339,9 +4404,9 @@ def subscription_plan_toggle_active(request, plan_id):
             )
             return redirect("admin_dashboard:subscription_plan_management")
 
-        plan = get_object_or_404(SubscriptionPlan, id=plan_id)
+        plan = get_object_or_404(StoreProduct, id=plan_id, product_type="subscription")
         plan.is_active = not plan.is_active
-        plan.save()
+        plan.save(update_fields=["is_active"])
 
         status = "enabled" if plan.is_active else "disabled"
         messages.success(request, f'Plan "{plan.name}" {status}')
@@ -4352,15 +4417,17 @@ def subscription_plan_toggle_active(request, plan_id):
 @login_required
 @requires_super_admin
 def subscription_plan_delete(request, plan_id):
-    """Delete a subscription plan - Super Admin only"""
+    """Delete a subscription plan (StoreProduct) - Super Admin only"""
     if request.method == "POST":
-        from payment_integration.models import SubscriptionPlan, UserSubscription
+        from payment_integration.models import StoreProduct, UserSubscription
 
-        plan = get_object_or_404(SubscriptionPlan, id=plan_id)
+        plan = get_object_or_404(
+            StoreProduct, id=plan_id, product_type=StoreProduct.ProductType.SUBSCRIPTION
+        )
 
         # Check if there are active subscribers
         active_subscribers = UserSubscription.objects.filter(
-            plan=plan, status="active", expires_at__gt=timezone.now()
+            product=plan, status="active", expires_at__gt=timezone.now()
         ).count()
 
         if active_subscribers > 0:
@@ -4387,7 +4454,7 @@ def subscription_plan_delete(request, plan_id):
 @requires_revenue_reader
 def user_subscription_list(request):
     """List all user subscriptions - Revenue Reader+ access"""
-    from payment_integration.models import SubscriptionPlan, UserSubscription
+    from payment_integration.models import StoreProduct, UserSubscription
 
     # Get filter parameters
     status_filter = request.GET.get("status", "all")
@@ -4397,7 +4464,7 @@ def user_subscription_list(request):
     # Base queryset
     subscriptions = (
         UserSubscription.objects.all()
-        .select_related("user", "plan")
+        .select_related("user", "product")
         .order_by("-created_at")
     )
 
@@ -4418,7 +4485,7 @@ def user_subscription_list(request):
             subscriptions = subscriptions.filter(status=status_filter)
 
     if plan_filter != "all":
-        subscriptions = subscriptions.filter(plan_id=plan_filter)
+        subscriptions = subscriptions.filter(product_id=plan_filter)
 
     if search_query:
         subscriptions = subscriptions.filter(
@@ -4444,7 +4511,9 @@ def user_subscription_list(request):
     ).count()
 
     # Get plans for filter dropdown
-    plans = SubscriptionPlan.objects.filter(is_active=True).order_by("display_order")
+    plans = StoreProduct.objects.filter(
+        is_active=True, product_type=StoreProduct.ProductType.SUBSCRIPTION
+    ).order_by("display_order")
 
     context = {
         "page_obj": page_obj,
@@ -4468,7 +4537,7 @@ def user_subscription_detail(request, subscription_id):
     from payment_integration.models import UserSubscription
 
     subscription = get_object_or_404(
-        UserSubscription.objects.select_related("user", "plan"), id=subscription_id
+        UserSubscription.objects.select_related("user", "product"), id=subscription_id
     )
 
     # Calculate days remaining
@@ -4480,7 +4549,7 @@ def user_subscription_detail(request, subscription_id):
     # Get subscription history for this user
     user_subscriptions = (
         UserSubscription.objects.filter(user=subscription.user)
-        .select_related("plan")
+        .select_related("product")
         .order_by("-created_at")[:10]
     )
 
@@ -4618,7 +4687,7 @@ def user_subscription_delete(request, subscription_id):
 
         subscription = get_object_or_404(UserSubscription, id=subscription_id)
         user_email = subscription.user.email
-        plan_name = subscription.plan.name
+        plan_name = subscription.product.name
 
         subscription.delete()
 
@@ -5415,11 +5484,11 @@ def user_purchases(request, user_id):
     page_number = request.GET.get("page", 1)
 
     # Get purchases
-    from payment_integration.models import CoinPackage, PurchaseOrder
+    from payment_integration.models import PurchaseOrder, StoreProduct
 
     purchases_query = (
         PurchaseOrder.objects.filter(user=user)
-        .select_related("package")
+        .select_related("product")
         .order_by("-created_at")
     )
 
@@ -5469,7 +5538,7 @@ def user_purchases(request, user_id):
     # Apply package filter
     if package_id != "all":
         try:
-            purchases_query = purchases_query.filter(package_id=int(package_id))
+            purchases_query = purchases_query.filter(product_id=int(package_id))
         except ValueError:
             pass
 
@@ -5484,7 +5553,9 @@ def user_purchases(request, user_id):
     purchases = paginator.get_page(page_number)
 
     # Get all coin packages for filter dropdown
-    coin_packages = CoinPackage.objects.filter(is_active=True).order_by("price")
+    coin_packages = StoreProduct.objects.filter(
+        is_active=True, product_type=StoreProduct.ProductType.COIN_PACKAGE
+    ).order_by("price")
 
     context = {
         "user_profile": user,
@@ -6098,7 +6169,7 @@ def order_summary_report(request):
     from django.db.models import Avg, Count, Q, Sum
     from django.db.models.functions import TruncDate
 
-    from payment_integration.models import CoinPackage, PurchaseOrder
+    from payment_integration.models import PurchaseOrder, StoreProduct
 
     # Get filter parameters - PRESERVE exact user input
     date_range_type = request.GET.get("date_range_type", "quick")
@@ -6113,7 +6184,7 @@ def order_summary_report(request):
     group_by = request.GET.get("group_by", "date")  # date, package, platform, status
 
     # Base query
-    orders_query = PurchaseOrder.objects.select_related("user", "package")
+    orders_query = PurchaseOrder.objects.select_related("user", "product")
 
     # Apply date filters - PRESERVE USER SELECTION
     date_from = None
@@ -6246,11 +6317,9 @@ def order_summary_report(request):
         )
 
     elif group_by == "package":
-        # Group by coin package
+        # Group by product
         grouped_data = (
-            orders_query.values(
-                "package__name", "package__id", "package__coins", "package__price"
-            )
+            orders_query.values("product__name", "product__id", "product__price")
             .annotate(
                 order_count=Count("id"),
                 revenue=Sum("amount", filter=Q(status="completed")),
@@ -6303,7 +6372,7 @@ def order_summary_report(request):
     # Get top performing packages
     top_packages = (
         orders_query.filter(status="completed")
-        .values("package__name", "package__id")
+        .values("product__name", "product__id")
         .annotate(
             revenue=Sum("amount"),
             order_count=Count("id"),
@@ -6335,7 +6404,9 @@ def order_summary_report(request):
     )
 
     # Get all coin packages for filter
-    coin_packages = CoinPackage.objects.filter(is_active=True).order_by("price")
+    coin_packages = StoreProduct.objects.filter(
+        is_active=True, product_type=StoreProduct.ProductType.COIN_PACKAGE
+    ).order_by("price")
 
     # Pagination for grouped data
     paginator = Paginator(grouped_data, 15)
@@ -6380,7 +6451,7 @@ def export_order_summary(request):
     from django.db.models import Avg, Count, Q, Sum
     from django.http import HttpResponse
 
-    from payment_integration.models import CoinPackage, PurchaseOrder
+    from payment_integration.models import PurchaseOrder, StoreProduct
 
     # Get filter parameters (same as report view)
     date_range_type = request.GET.get("date_range_type", "quick")
@@ -6393,7 +6464,7 @@ def export_order_summary(request):
     group_by = request.GET.get("group_by", "date")
 
     # Apply same filters as report view
-    orders_query = PurchaseOrder.objects.select_related("user", "package")
+    orders_query = PurchaseOrder.objects.select_related("user", "product")
 
     # Date filtering logic (matching date_filter component)
     if date_range_type == "custom" and date_from_str and date_to_str:
@@ -6475,9 +6546,9 @@ def export_order_summary(request):
         writer.writerow(["Platform Filter:", platform_filter.upper()])
     if package_filter != "all":
         try:
-            package = CoinPackage.objects.get(id=int(package_filter))
+            package = StoreProduct.objects.get(id=int(package_filter))
             writer.writerow(["Package Filter:", package.name])
-        except (ValueError, CoinPackage.DoesNotExist):
+        except (ValueError, StoreProduct.DoesNotExist):
             pass
 
     writer.writerow([])
@@ -6576,7 +6647,7 @@ def export_order_summary(request):
         )
 
         grouped_data = (
-            orders_query.values("package__name", "package__coins", "package__price")
+            orders_query.values("product__name", "product__price")
             .annotate(
                 order_count=Count("id"),
                 revenue=Sum("amount", filter=Q(status="completed")),
@@ -6595,7 +6666,7 @@ def export_order_summary(request):
             )
             writer.writerow(
                 [
-                    item["package__name"],
+                    item["product__name"],
                     item["order_count"],
                     f"{item['revenue'] or 0:.2f}",
                     item["coins_granted"] or 0,
@@ -8356,7 +8427,11 @@ def weekend_pass_management(request):
     """Weekend pass offer management - Revenue Reader+ access"""
     from django.conf import settings
 
-    from payment_integration.models import UserWeekendPass, WeekendPassOffer
+    from payment_integration.models import (
+        StoreProduct,
+        UserWeekendPass,
+        WeekendPassProductConfig,
+    )
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -8373,44 +8448,47 @@ def weekend_pass_management(request):
                 return redirect("admin_dashboard:weekend_pass_management")
 
             try:
-                # Build translation kwargs
-                trans_kwargs = {}
-                for lang_code, _lang_name in settings.LANGUAGES:
-                    if lang_code == "en":
-                        continue
-                    for field in ("name", "description", "title_line1", "title_line2"):
-                        val = request.POST.get(f"{field}_{lang_code}", "").strip()
-                        trans_kwargs[f"{field}_{lang_code}"] = val or None
 
-                offer = WeekendPassOffer.objects.create(
+                product_id = (
+                    request.POST.get("platform_store_id", "")
+                    or f"wp_{StoreProduct.objects.count() + 1}"
+                )
+                sp = StoreProduct.objects.create(
+                    product_id=product_id,
+                    product_type="weekend_pass",
                     name=request.POST.get("name"),
                     description=request.POST.get("description", ""),
-                    title_line1=request.POST.get("title_line1", ""),
-                    title_line2=request.POST.get("title_line2", ""),
-                    icon=request.FILES.get("icon"),
-                    **trans_kwargs,
                     price=float(request.POST.get("price")),
                     original_price=float(request.POST.get("original_price")),
                     currency=request.POST.get("currency", "INR"),
-                    discount_percentage=int(request.POST.get("discount_percentage", 0)),
-                    bonus_coins=int(request.POST.get("bonus_coins", 0)),
-                    unlimited_access=bool(request.POST.get("unlimited_access")),
-                    ad_free=bool(request.POST.get("ad_free")),
+                    discount_percent=int(request.POST.get("discount_percentage", 0)),
                     revenuecat_product_id=request.POST.get("revenuecat_product_id")
                     or None,
                     platform_store_id=request.POST.get("platform_store_id", ""),
+                    display_order=int(request.POST.get("display_order", 0)),
+                    is_active=bool(request.POST.get("is_active")),
+                )
+                wp_config = WeekendPassProductConfig.objects.create(
+                    store_product=sp,
+                    title_line1=request.POST.get("title_line1", ""),
+                    title_line2=request.POST.get("title_line2", ""),
+                    bonus_coins=int(request.POST.get("bonus_coins", 0)),
+                    unlimited_access=bool(request.POST.get("unlimited_access")),
+                    ad_free=bool(request.POST.get("ad_free")),
                     availability_start_day=int(
                         request.POST.get("availability_start_day", 4)
                     ),
                     availability_end_day=int(
                         request.POST.get("availability_end_day", 6)
                     ),
-                    display_order=int(request.POST.get("display_order", 0)),
-                    is_active=bool(request.POST.get("is_active")),
                 )
+                icon_file = request.FILES.get("icon")
+                if icon_file:
+                    wp_config.icon = icon_file
+                    wp_config.save()
                 messages.success(
                     request,
-                    f'Weekend pass offer "{offer.name}" created successfully!',
+                    f'Weekend pass offer "{sp.name}" created successfully!',
                 )
             except Exception as e:
                 messages.error(request, f"Error creating offer: {str(e)}")
@@ -8427,72 +8505,91 @@ def weekend_pass_management(request):
                 return redirect("admin_dashboard:weekend_pass_management")
 
             try:
-                offer_id = request.POST.get("offer_id")
-                offer = WeekendPassOffer.objects.get(id=offer_id)
-
-                offer.name = request.POST.get("name")
-                offer.description = request.POST.get("description", "")
-                offer.title_line1 = request.POST.get("title_line1", "")
-                offer.title_line2 = request.POST.get("title_line2", "")
-                # Save per-language translations
-                for lang_code, _lang_name in settings.LANGUAGES:
-                    if lang_code == "en":
-                        continue
-                    for field in ("name", "description", "title_line1", "title_line2"):
-                        val = request.POST.get(f"{field}_{lang_code}", "").strip()
-                        setattr(offer, f"{field}_{lang_code}", val or None)
-                icon_file = request.FILES.get("icon")
-                if icon_file:
-                    offer.icon = icon_file
-                offer.price = float(request.POST.get("price"))
-                offer.original_price = float(request.POST.get("original_price"))
-                offer.currency = request.POST.get("currency", "INR")
-                offer.discount_percentage = int(
-                    request.POST.get("discount_percentage", 0)
+                from payment_integration.models import (
+                    StoreProduct,
+                    WeekendPassProductConfig,
                 )
-                offer.bonus_coins = int(request.POST.get("bonus_coins", 0))
-                offer.unlimited_access = bool(request.POST.get("unlimited_access"))
-                offer.ad_free = bool(request.POST.get("ad_free"))
-                offer.revenuecat_product_id = (
+
+                sp = StoreProduct.objects.get(id=request.POST.get("offer_id"))
+                sp.name = request.POST.get("name")
+                sp.description = request.POST.get("description", "")
+                sp.price = float(request.POST.get("price"))
+                sp.original_price = float(request.POST.get("original_price"))
+                sp.currency = request.POST.get("currency", "INR")
+                sp.discount_percent = int(request.POST.get("discount_percentage", 0))
+                sp.revenuecat_product_id = (
                     request.POST.get("revenuecat_product_id") or None
                 )
-                offer.platform_store_id = request.POST.get("platform_store_id", "")
-                offer.availability_start_day = int(
+                sp.platform_store_id = request.POST.get("platform_store_id", "")
+                sp.display_order = int(request.POST.get("display_order", 0))
+                sp.is_active = bool(request.POST.get("is_active"))
+                sp.save()
+
+                config, _ = WeekendPassProductConfig.objects.get_or_create(
+                    store_product=sp
+                )
+                config.title_line1 = request.POST.get("title_line1", "")
+                config.title_line2 = request.POST.get("title_line2", "")
+                config.bonus_coins = int(request.POST.get("bonus_coins", 0))
+                config.unlimited_access = bool(request.POST.get("unlimited_access"))
+                config.ad_free = bool(request.POST.get("ad_free"))
+                config.availability_start_day = int(
                     request.POST.get("availability_start_day", 4)
                 )
-                offer.availability_end_day = int(
+                config.availability_end_day = int(
                     request.POST.get("availability_end_day", 6)
                 )
-                offer.display_order = int(request.POST.get("display_order", 0))
-                offer.is_active = bool(request.POST.get("is_active"))
-                offer.save()
+                icon_file = request.FILES.get("icon")
+                if icon_file:
+                    config.icon = icon_file
+                config.save()
 
                 messages.success(
                     request,
-                    f'Weekend pass offer "{offer.name}" updated successfully!',
+                    f'Weekend pass offer "{sp.name}" updated successfully!',
                 )
-            except WeekendPassOffer.DoesNotExist:
+            except StoreProduct.DoesNotExist:
                 messages.error(request, "Offer not found.")
             except Exception as e:
                 messages.error(request, f"Error updating offer: {str(e)}")
 
         return redirect("admin_dashboard:weekend_pass_management")
 
-    # GET - list offers with purchase stats
-    offers = WeekendPassOffer.objects.all().order_by("display_order")
-    active_offers_count = offers.filter(is_active=True).count()
+    # GET - list offers from StoreProduct
+    from payment_integration.models import StoreProduct
 
-    # Purchase stats
+    store_products = (
+        StoreProduct.objects.filter(product_type="weekend_pass")
+        .prefetch_related("weekend_pass_configs")
+        .order_by("display_order")
+    )
+
+    offers = []
+    for sp in store_products:
+        config = sp.weekend_pass_configs.first()
+        sp.title_line1 = config.title_line1 if config else ""
+        sp.title_line2 = config.title_line2 if config else ""
+        sp.bonus_coins = config.bonus_coins if config else 0
+        sp.unlimited_access = config.unlimited_access if config else True
+        sp.ad_free = config.ad_free if config else True
+        sp.availability_start_day = config.availability_start_day if config else 4
+        sp.availability_end_day = config.availability_end_day if config else 6
+        sp.discount_percentage = sp.discount_percent
+        sp.original_price = sp.original_price
+        # Purchase stats from StoreProduct weekend passes
+        sp.purchase_count = UserWeekendPass.objects.filter(
+            product=sp, status="active"
+        ).count()
+        sp.total_purchases = UserWeekendPass.objects.filter(product=sp).count()
+        sp.is_within_availability_window = (
+            config.is_within_availability_window if config else (lambda: False)
+        )
+        offers.append(sp)
+
+    active_offers_count = sum(1 for o in offers if o.is_active)
     total_purchases = UserWeekendPass.objects.filter(status="active").count()
     total_all_purchases = UserWeekendPass.objects.count()
 
-    for offer in offers:
-        offer.purchase_count = UserWeekendPass.objects.filter(
-            offer=offer, status="active"
-        ).count()
-        offer.total_purchases = UserWeekendPass.objects.filter(offer=offer).count()
-
-    # Check feature flag status
     from core.feature_flags import is_feature_enabled
 
     feature_enabled = is_feature_enabled("enable_weekend_pass")
@@ -8506,7 +8603,11 @@ def weekend_pass_management(request):
         "languages": settings.LANGUAGES,
     }
 
-    return render(request, "admin_dashboard/weekend_pass_management.html", context)
+    return render(
+        request,
+        "admin_dashboard/weekend_pass_management.html",
+        context,
+    )
 
 
 @login_required
@@ -8514,7 +8615,7 @@ def weekend_pass_management(request):
 def weekend_pass_toggle_active(request, offer_id):
     """Toggle weekend pass offer active status"""
     if request.method == "POST":
-        from payment_integration.models import WeekendPassOffer
+        from payment_integration.models import StoreProduct
 
         if not (
             request.user.is_superuser
@@ -8523,9 +8624,11 @@ def weekend_pass_toggle_active(request, offer_id):
             messages.error(request, "You do not have permission to update offers.")
             return redirect("admin_dashboard:weekend_pass_management")
 
-        offer = get_object_or_404(WeekendPassOffer, id=offer_id)
+        offer = get_object_or_404(
+            StoreProduct, id=offer_id, product_type="weekend_pass"
+        )
         offer.is_active = not offer.is_active
-        offer.save()
+        offer.save(update_fields=["is_active"])
 
         status_text = "enabled" if offer.is_active else "disabled"
         messages.success(request, f'Offer "{offer.name}" {status_text}.')
@@ -8541,7 +8644,7 @@ def weekend_pass_purchases(request):
 
     passes = (
         UserWeekendPass.objects.all()
-        .select_related("user", "offer")
+        .select_related("user", "product")
         .order_by("-created_at")
     )
 
@@ -8561,3 +8664,222 @@ def weekend_pass_purchases(request):
     }
 
     return render(request, "admin_dashboard/weekend_pass_purchases.html", context)
+
+
+# ============================================================
+# STORE PRODUCT MANAGEMENT
+# ============================================================
+
+
+def store_product_management(request):
+    """Unified store product management — all product types in one page."""
+    from decimal import Decimal
+
+    from payment_integration.models import (
+        CoinProductConfig,
+        StoreProduct,
+        SubscriptionProductConfig,
+        WeekendPassProductConfig,
+    )
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create_product":
+            try:
+                product = StoreProduct.objects.create(
+                    product_id=request.POST.get("product_id"),
+                    product_type=request.POST.get("product_type"),
+                    name=request.POST.get("name"),
+                    description=request.POST.get("description", ""),
+                    price=Decimal(request.POST.get("price")),
+                    original_price=(
+                        Decimal(request.POST.get("original_price"))
+                        if request.POST.get("original_price")
+                        else None
+                    ),
+                    currency=request.POST.get("currency", "INR"),
+                    discount_percent=int(request.POST.get("discount_percent", 0)),
+                    platform_store_id=request.POST.get("platform_store_id", ""),
+                    revenuecat_product_id=(
+                        request.POST.get("revenuecat_product_id") or None
+                    ),
+                    display_order=int(request.POST.get("display_order", 0)),
+                    is_active=bool(request.POST.get("is_active")),
+                )
+
+                # Create type-specific config
+                _create_product_config(request, product)
+
+                messages.success(
+                    request,
+                    f'Product "{product.name}" created successfully!',
+                )
+            except Exception as e:
+                messages.error(request, f"Error creating product: {str(e)}")
+
+        elif action == "update_product":
+            try:
+                product = StoreProduct.objects.get(id=request.POST.get("product_pk"))
+                product.name = request.POST.get("name")
+                product.description = request.POST.get("description", "")
+                product.price = Decimal(request.POST.get("price"))
+                product.original_price = (
+                    Decimal(request.POST.get("original_price"))
+                    if request.POST.get("original_price")
+                    else None
+                )
+                product.currency = request.POST.get("currency", "INR")
+                product.discount_percent = int(request.POST.get("discount_percent", 0))
+                product.platform_store_id = request.POST.get("platform_store_id", "")
+                product.revenuecat_product_id = (
+                    request.POST.get("revenuecat_product_id") or None
+                )
+                product.display_order = int(request.POST.get("display_order", 0))
+                product.is_active = bool(request.POST.get("is_active"))
+                product.save()
+
+                # Update type-specific config
+                _update_product_config(request, product)
+
+                messages.success(
+                    request,
+                    f'Product "{product.name}" updated successfully!',
+                )
+            except StoreProduct.DoesNotExist:
+                messages.error(request, "Product not found.")
+            except Exception as e:
+                messages.error(request, f"Error updating product: {str(e)}")
+
+        elif action == "delete_product":
+            try:
+                product = StoreProduct.objects.get(id=request.POST.get("product_pk"))
+                name = product.name
+                product.delete()
+                messages.success(request, f'Product "{name}" deleted.')
+            except StoreProduct.DoesNotExist:
+                messages.error(request, "Product not found.")
+
+        elif action == "toggle_active":
+            try:
+                product = StoreProduct.objects.get(id=request.POST.get("product_pk"))
+                product.is_active = not product.is_active
+                product.save(update_fields=["is_active"])
+                status_text = "enabled" if product.is_active else "disabled"
+                messages.success(request, f'Product "{product.name}" {status_text}.')
+            except StoreProduct.DoesNotExist:
+                messages.error(request, "Product not found.")
+
+        return redirect("admin_dashboard:store_product_management")
+
+    # GET — list all products grouped by type
+    products = (
+        StoreProduct.objects.all()
+        .prefetch_related(
+            "coin_configs",
+            "subscription_configs",
+            "weekend_pass_configs",
+        )
+        .order_by("product_type", "display_order")
+    )
+
+    grouped = {}
+    for p in products:
+        grouped.setdefault(p.get_product_type_display(), []).append(p)
+
+    context = {
+        "grouped_products": grouped,
+        "total_products": products.count(),
+        "active_products": products.filter(is_active=True).count(),
+        "product_type_choices": StoreProduct.ProductType.choices,
+    }
+
+    return render(request, "admin_dashboard/store_product_management.html", context)
+
+
+def _create_product_config(request, product):
+    """Create type-specific config based on product_type."""
+    from payment_integration.models import (
+        CoinProductConfig,
+        SubscriptionProductConfig,
+        WeekendPassProductConfig,
+    )
+
+    if product.product_type == "coin_package":
+        CoinProductConfig.objects.create(
+            store_product=product,
+            coins=int(request.POST.get("coins", 0)),
+            bonus_coins=int(request.POST.get("bonus_coins", 0)),
+            for_new_users_only=bool(request.POST.get("for_new_users_only")),
+        )
+    elif product.product_type == "subscription":
+        SubscriptionProductConfig.objects.create(
+            store_product=product,
+            billing_period=request.POST.get("billing_period", "monthly"),
+            monthly_coin_grant=int(request.POST.get("monthly_coin_grant", 0)),
+            ad_free=bool(request.POST.get("ad_free")),
+            early_access=bool(request.POST.get("early_access")),
+            exclusive_content=bool(request.POST.get("exclusive_content")),
+            revenuecat_entitlement_id=request.POST.get("revenuecat_entitlement_id", ""),
+        )
+    elif product.product_type == "weekend_pass":
+        WeekendPassProductConfig.objects.create(
+            store_product=product,
+            title_line1=request.POST.get("title_line1", ""),
+            title_line2=request.POST.get("title_line2", ""),
+            bonus_coins=int(request.POST.get("wp_bonus_coins", 0)),
+            unlimited_access=bool(request.POST.get("unlimited_access")),
+            ad_free=bool(request.POST.get("wp_ad_free")),
+            availability_start_day=int(request.POST.get("availability_start_day", 4)),
+            availability_end_day=int(request.POST.get("availability_end_day", 6)),
+        )
+
+
+def _update_product_config(request, product):
+    """Update type-specific config for existing product."""
+    from payment_integration.models import (
+        CoinProductConfig,
+        SubscriptionProductConfig,
+        WeekendPassProductConfig,
+    )
+
+    if product.product_type == "coin_package":
+        config, _ = CoinProductConfig.objects.get_or_create(store_product=product)
+        config.coins = int(request.POST.get("coins", config.coins))
+        config.bonus_coins = int(request.POST.get("bonus_coins", config.bonus_coins))
+        config.for_new_users_only = bool(request.POST.get("for_new_users_only"))
+        config.save()
+    elif product.product_type == "subscription":
+        config, _ = SubscriptionProductConfig.objects.get_or_create(
+            store_product=product
+        )
+        config.billing_period = request.POST.get(
+            "billing_period", config.billing_period
+        )
+        config.monthly_coin_grant = int(
+            request.POST.get("monthly_coin_grant", config.monthly_coin_grant)
+        )
+        config.ad_free = bool(request.POST.get("ad_free"))
+        config.early_access = bool(request.POST.get("early_access"))
+        config.exclusive_content = bool(request.POST.get("exclusive_content"))
+        config.revenuecat_entitlement_id = request.POST.get(
+            "revenuecat_entitlement_id",
+            config.revenuecat_entitlement_id,
+        )
+        config.save()
+    elif product.product_type == "weekend_pass":
+        config, _ = WeekendPassProductConfig.objects.get_or_create(
+            store_product=product
+        )
+        config.title_line1 = request.POST.get("title_line1", config.title_line1)
+        config.title_line2 = request.POST.get("title_line2", config.title_line2)
+        config.bonus_coins = int(request.POST.get("wp_bonus_coins", config.bonus_coins))
+        config.unlimited_access = bool(request.POST.get("unlimited_access"))
+        config.ad_free = bool(request.POST.get("wp_ad_free"))
+        config.availability_start_day = int(
+            request.POST.get("availability_start_day", config.availability_start_day)
+        )
+        config.availability_end_day = int(
+            request.POST.get("availability_end_day", config.availability_end_day)
+        )
+        config.save()

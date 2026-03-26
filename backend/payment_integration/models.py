@@ -9,32 +9,66 @@ from django.utils import timezone
 User = get_user_model()
 
 
-class CoinPackage(models.Model):
-    """Available coin packages for purchase"""
+# ============================================================
+# StoreProduct — Concrete base for all purchasable products
+# ============================================================
 
+
+class StoreProduct(models.Model):
+    """
+    Single table for all purchasable products.
+
+    One lookup by platform_store_id finds any product type.
+    Type-specific config stored in related OneToOne tables.
+    """
+
+    class ProductType(models.TextChoices):
+        COIN_PACKAGE = "coin_package", "Coin Package"
+        SUBSCRIPTION = "subscription", "Subscription"
+        CONTENT_EPISODE = "episode_unlock", "Episode Unlock"
+        CONTENT_SERIES = "series_unlock", "Series Unlock"
+        WEEKEND_PASS = "weekend_pass", "Weekend Pass"
+
+    product_id = models.CharField(
+        max_length=100,
+        unique=True,
+        help_text="Internal product identifier (e.g. coin_500, episode_unlock_2)",
+    )
+    product_type = models.CharField(max_length=20, choices=ProductType.choices)
     name = models.CharField(max_length=100)
-    coins = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    description = models.TextField(blank=True, default="")
+
+    # Pricing
     price = models.DecimalField(
-        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    original_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Original price before discount (for strikethrough display)",
     )
     currency = models.CharField(max_length=3, default="INR")
-    bonus_coins = models.PositiveIntegerField(default=0)
-    is_active = models.BooleanField(default=True)
-    display_order = models.PositiveIntegerField(default=0)
+    discount_percent = models.PositiveIntegerField(default=0)
 
-    for_new_users_only = models.BooleanField(
-        default=False,
-        help_text="If enabled, this package is shown only to new users (within the new user validity window).",
+    # Store integration
+    platform_store_id = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="App Store / Google Play product ID",
     )
-
-    # RevenueCat integration fields
     revenuecat_product_id = models.CharField(
         max_length=255, unique=True, null=True, blank=True
     )
-    platform_store_id = models.CharField(
-        max_length=255, blank=True
-    )  # App Store/Play Store ID
 
+    # Display
+    display_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    # Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -42,20 +76,134 @@ class CoinPackage(models.Model):
         ordering = ["display_order", "price"]
 
     def __str__(self):
-        return (
-            f"{self.name} - {self.total_coins} coins "
-            f"for {self.price} {self.currency}"
-        )
+        return f"{self.name} ({self.product_type}) - {self.price} {self.currency}"
+
+
+# ============================================================
+# Type-specific config tables (OneToOne → StoreProduct)
+# ============================================================
+
+
+class CoinProductConfig(models.Model):
+    """Type-specific config for coin packages.
+
+    Multiple configs per StoreProduct allowed — e.g. regular vs new-user bonus.
+    """
+
+    store_product = models.ForeignKey(
+        StoreProduct, on_delete=models.CASCADE, related_name="coin_configs"
+    )
+    coins = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    bonus_coins = models.PositiveIntegerField(default=0)
+    for_new_users_only = models.BooleanField(
+        default=False,
+        help_text="If enabled, shown only to new users (within validity window).",
+    )
+
+    class Meta:
+        verbose_name = "Coin Package Config"
+
+    def __str__(self):
+        return f"Coin config for {self.store_product.name}"
 
     @property
     def total_coins(self):
-        """Total coins including bonus"""
         return self.coins + self.bonus_coins
 
     @property
     def coins_per_currency_unit(self):
-        """Value calculation - coins per currency unit"""
-        return self.total_coins / float(self.price)
+        return self.total_coins / float(self.store_product.price)
+
+
+class SubscriptionProductConfig(models.Model):
+    """Type-specific config for subscription plans."""
+
+    BILLING_PERIODS = [
+        ("weekly", "Weekly"),
+        ("monthly", "Monthly"),
+        ("quarterly", "Quarterly"),
+        ("yearly", "Yearly"),
+        ("lifetime", "Lifetime"),
+    ]
+
+    store_product = models.ForeignKey(
+        StoreProduct, on_delete=models.CASCADE, related_name="subscription_configs"
+    )
+    billing_period = models.CharField(max_length=20, choices=BILLING_PERIODS)
+    monthly_coin_grant = models.PositiveIntegerField(default=0)
+    ad_free = models.BooleanField(default=True)
+    early_access = models.BooleanField(default=False)
+    exclusive_content = models.BooleanField(default=False)
+    revenuecat_entitlement_id = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        verbose_name = "Subscription Config"
+
+    def __str__(self):
+        return f"Subscription config for {self.store_product.name}"
+
+
+class WeekendPassProductConfig(models.Model):
+    """Type-specific config for weekend pass offers."""
+
+    DAY_CHOICES = [
+        (0, "Monday"),
+        (1, "Tuesday"),
+        (2, "Wednesday"),
+        (3, "Thursday"),
+        (4, "Friday"),
+        (5, "Saturday"),
+        (6, "Sunday"),
+    ]
+
+    store_product = models.ForeignKey(
+        StoreProduct, on_delete=models.CASCADE, related_name="weekend_pass_configs"
+    )
+
+    # Hero text for purchase screen
+    title_line1 = models.CharField(
+        max_length=200, blank=True, default="Unlock Your Ultimate"
+    )
+    title_line2 = models.CharField(max_length=200, blank=True, default="Weekend Binge!")
+    icon = models.ImageField(upload_to="weekend_pass_icons/", blank=True, null=True)
+
+    # Benefits
+    bonus_coins = models.PositiveIntegerField(default=0)
+    unlimited_access = models.BooleanField(default=True)
+    ad_free = models.BooleanField(default=True)
+
+    # Availability window
+    availability_start_day = models.PositiveSmallIntegerField(
+        choices=DAY_CHOICES, default=4, help_text="0=Mon, 6=Sun"
+    )
+    availability_end_day = models.PositiveSmallIntegerField(
+        choices=DAY_CHOICES, default=6, help_text="0=Mon, 6=Sun"
+    )
+
+    class Meta:
+        verbose_name = "Weekend Pass Config"
+
+    def __str__(self):
+        return f"Weekend pass config for {self.store_product.name}"
+
+    @property
+    def availability_start_day_name(self):
+        return dict(self.DAY_CHOICES).get(self.availability_start_day, "")
+
+    @property
+    def availability_end_day_name(self):
+        return dict(self.DAY_CHOICES).get(self.availability_end_day, "")
+
+    def is_within_availability_window(self):
+        from django.utils import timezone as tz
+
+        current_day = tz.now().weekday()
+        start = self.availability_start_day
+        end = self.availability_end_day
+        if start <= end:
+            return start <= current_day <= end
+        else:
+            return current_day >= start or current_day <= end
 
 
 class CoinSystemConfig(models.Model):
@@ -143,8 +291,10 @@ class PurchaseOrder(models.Model):
     user = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="purchase_orders"
     )
-    package = models.ForeignKey(
-        CoinPackage, on_delete=models.CASCADE, related_name="purchase_orders"
+    product = models.ForeignKey(
+        StoreProduct,
+        on_delete=models.CASCADE,
+        related_name="coin_orders",
     )
 
     # Order details
@@ -221,46 +371,6 @@ class PurchaseFailure(models.Model):
         return f"Failure for Order {self.order.id} - {self.error_code}"
 
 
-class SubscriptionPlan(models.Model):
-    """Subscription plans for premium features"""
-
-    BILLING_PERIODS = [
-        ("weekly", "Weekly"),
-        ("monthly", "Monthly"),
-        ("quarterly", "Quarterly"),
-        ("yearly", "Yearly"),
-        ("lifetime", "Lifetime"),
-    ]
-
-    name = models.CharField(max_length=100)
-    description = models.TextField()
-    price = models.DecimalField(max_digits=10, decimal_places=2)
-    currency = models.CharField(max_length=3, default="INR")
-    billing_period = models.CharField(max_length=20, choices=BILLING_PERIODS)
-
-    # Benefits
-    monthly_coin_grant = models.PositiveIntegerField(default=0)
-    ad_free = models.BooleanField(default=True)
-    early_access = models.BooleanField(default=False)
-    exclusive_content = models.BooleanField(default=False)
-
-    # RevenueCat integration
-    revenuecat_entitlement_id = models.CharField(max_length=255)
-    revenuecat_product_id = models.CharField(max_length=255, unique=True)
-
-    is_active = models.BooleanField(default=True)
-    display_order = models.PositiveIntegerField(default=0)
-
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["display_order", "price"]
-
-    def __str__(self):
-        return f"{self.name} - {self.price} {self.currency}/" f"{self.billing_period}"
-
-
 class UserSubscription(models.Model):
     """Track user subscriptions"""
 
@@ -275,8 +385,10 @@ class UserSubscription(models.Model):
     user = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="subscriptions"
     )
-    plan = models.ForeignKey(
-        SubscriptionPlan, on_delete=models.CASCADE, related_name="user_subscriptions"
+    product = models.ForeignKey(
+        StoreProduct,
+        on_delete=models.CASCADE,
+        related_name="subscriptions",
     )
 
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="active")
@@ -305,7 +417,7 @@ class UserSubscription(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.user.username} - {self.plan.name} - {self.status}"
+        return f"{self.user.username} - {self.product.name} - {self.status}"
 
     @property
     def is_active(self):
@@ -402,118 +514,6 @@ class RevenueCatWebhook(models.Model):
         return f"{self.event_type} - {self.app_user_id} - {self.product_id}"
 
 
-class WeekendPassOffer(models.Model):
-    """Admin-configurable weekend pass offers.
-
-    Same offer recurs every weekend, editable via CMS.
-    Follows CoinPackage pattern for pricing and SubscriptionPlan pattern for benefits.
-    """
-
-    name = models.CharField(max_length=100)
-    description = models.TextField(blank=True)
-
-    # Hero text — displayed on the weekend pass purchase screen
-    title_line1 = models.CharField(
-        max_length=200,
-        blank=True,
-        default="Unlock Your Ultimate",
-        help_text="First line of the hero title (white text)",
-    )
-    title_line2 = models.CharField(
-        max_length=200,
-        blank=True,
-        default="Weekend Binge!",
-        help_text="Second line of the hero title (gold gradient text)",
-    )
-    icon = models.ImageField(
-        upload_to="weekend_pass_icons/",
-        blank=True,
-        null=True,
-        help_text="Hero icon displayed on the purchase screen",
-    )
-
-    # Pricing — same pattern as CoinPackage
-    price = models.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        validators=[MinValueValidator(Decimal("0.01"))],
-    )
-    original_price = models.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        validators=[MinValueValidator(Decimal("0.01"))],
-    )
-    currency = models.CharField(max_length=3, default="INR")
-    discount_percentage = models.PositiveIntegerField(default=0)
-
-    # Benefits
-    bonus_coins = models.PositiveIntegerField(default=0)
-    unlimited_access = models.BooleanField(default=True)
-    ad_free = models.BooleanField(default=True)
-
-    # RevenueCat — same fields as CoinPackage
-    revenuecat_product_id = models.CharField(
-        max_length=255, unique=True, null=True, blank=True
-    )
-    platform_store_id = models.CharField(max_length=255, blank=True)
-
-    # Availability window — configurable start/end day of week
-    DAY_CHOICES = [
-        (0, "Monday"),
-        (1, "Tuesday"),
-        (2, "Wednesday"),
-        (3, "Thursday"),
-        (4, "Friday"),
-        (5, "Saturday"),
-        (6, "Sunday"),
-    ]
-    availability_start_day = models.PositiveSmallIntegerField(
-        choices=DAY_CHOICES,
-        default=4,  # Friday
-        help_text="Day of week when the pass becomes available for purchase (0=Mon, 6=Sun)",
-    )
-    availability_end_day = models.PositiveSmallIntegerField(
-        choices=DAY_CHOICES,
-        default=6,  # Sunday
-        help_text="Day of week when the pass expires at 23:59:59 (0=Mon, 6=Sun)",
-    )
-
-    # Scheduling & display
-    is_active = models.BooleanField(default=True)
-    display_order = models.PositiveIntegerField(default=0)
-
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["display_order", "price"]
-
-    def __str__(self):
-        return f"{self.name} - {self.price} {self.currency}"
-
-    @property
-    def availability_start_day_name(self):
-        return dict(self.DAY_CHOICES).get(self.availability_start_day, "")
-
-    @property
-    def availability_end_day_name(self):
-        return dict(self.DAY_CHOICES).get(self.availability_end_day, "")
-
-    def is_within_availability_window(self):
-        """Check if the current day falls within the availability window."""
-        from django.utils import timezone as tz
-
-        current_day = tz.now().weekday()  # 0=Mon, 6=Sun
-        start = self.availability_start_day
-        end = self.availability_end_day
-
-        if start <= end:
-            return start <= current_day <= end
-        else:
-            # Wraps around week (e.g., Saturday to Monday)
-            return current_day >= start or current_day <= end
-
-
 class UserWeekendPass(models.Model):
     """Track user weekend pass purchases and active passes.
 
@@ -532,8 +532,10 @@ class UserWeekendPass(models.Model):
     user = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="weekend_passes"
     )
-    offer = models.ForeignKey(
-        WeekendPassOffer, on_delete=models.CASCADE, related_name="purchases"
+    product = models.ForeignKey(
+        StoreProduct,
+        on_delete=models.CASCADE,
+        related_name="weekend_passes",
     )
 
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
@@ -562,9 +564,82 @@ class UserWeekendPass(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.user.username} - {self.offer.name} - {self.status}"
+        return f"{self.user.username} - {self.product.name} - {self.status}"
 
     @property
     def is_active(self):
         """Check if weekend pass is currently active."""
         return self.status == "active" and self.expires_at > timezone.now()
+
+
+class ContentPurchaseOrder(models.Model):
+    """Tracks user content purchases (episode or series unlocks via IAP)."""
+
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("completed", "Completed"),
+        ("failed", "Failed"),
+        ("refunded", "Refunded"),
+    ]
+
+    PLATFORM_CHOICES = PurchaseOrder.PLATFORM_CHOICES
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="content_purchases"
+    )
+    product = models.ForeignKey(
+        StoreProduct,
+        on_delete=models.CASCADE,
+        related_name="content_orders",
+    )
+
+    # What was purchased
+    episode = models.ForeignKey(
+        "contents.Episode",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="content_purchases",
+        help_text="Set for episode-level purchases",
+    )
+    show = models.ForeignKey(
+        "contents.Show",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="content_purchases",
+        help_text="Set for series-level purchases",
+    )
+
+    # Order details
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    currency = models.CharField(max_length=3, default="INR")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+    platform = models.CharField(max_length=20, choices=PLATFORM_CHOICES)
+
+    # Transaction IDs for idempotency
+    store_transaction_id = models.CharField(max_length=255, blank=True)
+    revenuecat_transaction_id = models.CharField(max_length=255, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "-created_at"]),
+            models.Index(fields=["user", "show", "status"]),
+            models.Index(fields=["user", "episode", "status"]),
+            models.Index(fields=["store_transaction_id"]),
+        ]
+
+    def __str__(self):
+        target = self.show or self.episode
+        return f"{self.user.username} - {self.product.name} - {target} - {self.status}"
+
+    def mark_completed(self):
+        self.status = "completed"
+        self.completed_at = timezone.now()
+        self.save()

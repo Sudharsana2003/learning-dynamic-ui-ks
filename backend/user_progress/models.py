@@ -38,9 +38,9 @@ class UserEpisodeUnlock(models.Model):
 
     def is_valid_unlock(self):
         """
-        Check if unlock is still valid based on current episode cost.
+        Check if unlock is still valid based on current episode cost and IAP status.
 
-        Free unlocks are only valid if episode is still free.
+        Free unlocks are only valid if episode is still free under ALL lock systems.
         Paid unlocks (coins, admin, promotion) remain valid even if episode cost changes.
 
         Returns:
@@ -50,9 +50,30 @@ class UserEpisodeUnlock(models.Model):
         if self.unlock_method in ["coins", "admin", "promotion"]:
             return True
 
-        # Free unlocks are only valid if episode is still free
+        # Free unlocks: valid only if episode is free under both coin AND IAP systems
         if self.unlock_method == "free":
-            return self.episode.coin_cost == 0
+            # Coin system: free if coin_cost == 0
+            if self.episode.coin_cost > 0:
+                return False
+            # IAP system: free if within first 5 episodes globally
+            from core.feature_flags import is_feature_enabled
+
+            if is_feature_enabled("enable_show_level_unlock"):
+                from contents.models import Episode
+
+                global_pos = list(
+                    Episode.objects.filter(show_id=self.episode.show_id, is_active=True)
+                    .order_by("season__number", "episode_number")
+                    .values_list("id", flat=True)
+                )
+                idx = (
+                    global_pos.index(self.episode_id) + 1
+                    if self.episode_id in global_pos
+                    else 999
+                )
+                if idx > 5:
+                    return False
+            return True
 
         # Unknown unlock method - default to invalid for safety
         return False

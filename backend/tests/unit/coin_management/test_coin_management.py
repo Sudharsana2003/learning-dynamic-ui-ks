@@ -6,10 +6,37 @@ from django.test import TestCase, TransactionTestCase
 
 from coin_management.models import CoinTransaction, UserCoin
 from contents.models import Episode, Genre, Show
-from payment_integration.models import CoinPackage
+from payment_integration.models import CoinProductConfig, StoreProduct
 from user_progress.models import UserEpisodeUnlock
 
 User = get_user_model()
+
+
+def _create_coin_product(
+    name="Test Package",
+    coins=100,
+    bonus_coins=20,
+    price=Decimal("199.00"),
+    revenuecat_product_id="com.test.coins.package",
+    product_id=None,
+):
+    """Helper to create a StoreProduct coin package with CoinProductConfig."""
+    product = StoreProduct.objects.create(
+        product_id=product_id or revenuecat_product_id,
+        product_type="coin_package",
+        name=name,
+        price=price,
+        currency="INR",
+        revenuecat_product_id=revenuecat_product_id,
+        platform_store_id=revenuecat_product_id,
+        is_active=True,
+    )
+    config = CoinProductConfig.objects.create(
+        store_product=product,
+        coins=coins,
+        bonus_coins=bonus_coins,
+    )
+    return product, config
 
 
 class UserCoinModelTest(TestCase):
@@ -20,13 +47,7 @@ class UserCoinModelTest(TestCase):
             username="testuser", email="test@example.com", phone_number="+919876543210"
         )
         self.coin_account, created = UserCoin.objects.get_or_create(user=self.user)
-        self.package = CoinPackage.objects.create(
-            name="Test Package",
-            coins=100,
-            bonus_coins=20,
-            price=Decimal("199.00"),
-            revenuecat_product_id="com.test.coins.package",
-        )
+        self.package, self.coin_config = _create_coin_product()
 
     def test_add_coins(self):
         """Test adding coins to user account"""
@@ -87,7 +108,7 @@ class UserCoinModelTest(TestCase):
         self.coin_account.save()
 
         self.coin_account.add_coins(
-            amount=self.package.total_coins,
+            amount=self.coin_config.total_coins,
             transaction_type="purchased",
             description=f"Purchased {self.package.name}",
             package=self.package,
@@ -195,12 +216,13 @@ class CoinManagementIntegrationTest(TestCase):
         # Ensure no coin account exists for this test
         UserCoin.objects.filter(user=self.user).delete()
 
-        self.package = CoinPackage.objects.create(
+        self.package, self.coin_config = _create_coin_product(
             name="Starter Pack",
             coins=55,
             bonus_coins=10,
             price=Decimal("99.00"),
             revenuecat_product_id="com.kadhaishorts.coins.starter",
+            product_id="com.kadhaishorts.coins.starter",
         )
 
     def test_complete_purchase_flow(self):
@@ -216,7 +238,7 @@ class CoinManagementIntegrationTest(TestCase):
 
         # 3. Purchase coins
         coin_account.add_coins(
-            amount=self.package.total_coins,
+            amount=self.coin_config.total_coins,
             transaction_type="purchased",
             description=f"Purchased {self.package.name}",
             package=self.package,
@@ -264,17 +286,17 @@ class CoinManagementAPITest(TestCase):
 
     def test_coin_packages_creation(self):
         """Test coin packages can be created"""
-        # Create test packages
-        package = CoinPackage.objects.create(
+        # Create test package (StoreProduct + CoinProductConfig)
+        package, config = _create_coin_product(
             name="Test Package",
             coins=100,
             bonus_coins=20,
             price=Decimal("199.00"),
-            revenuecat_product_id="com.test.coins.package",
-            is_active=True,
+            revenuecat_product_id="com.test.coins.package.api",
+            product_id="com.test.coins.package.api",
         )
 
         self.assertEqual(package.name, "Test Package")
-        self.assertEqual(package.total_coins, 120)
+        self.assertEqual(config.total_coins, 120)
         # Note: This test validates model creation
         # API endpoint tests require proper URL configuration

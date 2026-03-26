@@ -14,9 +14,39 @@ from django.test import TestCase
 from django.utils import timezone
 
 from coin_management.models import UserCoin
-from payment_integration.models import CoinPackage, PurchaseOrder
+from payment_integration.models import CoinProductConfig, PurchaseOrder, StoreProduct
 
 User = get_user_model()
+
+
+def _create_coin_product(
+    name="Test Package",
+    coins=100,
+    bonus_coins=0,
+    price=Decimal("4.99"),
+    currency="USD",
+    revenuecat_product_id="test_100",
+    platform_store_id="",
+    is_active=True,
+    product_id=None,
+):
+    """Helper to create a StoreProduct coin package with CoinProductConfig."""
+    product = StoreProduct.objects.create(
+        product_id=product_id or revenuecat_product_id,
+        product_type="coin_package",
+        name=name,
+        price=price,
+        currency=currency,
+        revenuecat_product_id=revenuecat_product_id,
+        platform_store_id=platform_store_id or revenuecat_product_id,
+        is_active=is_active,
+    )
+    config = CoinProductConfig.objects.create(
+        store_product=product,
+        coins=coins,
+        bonus_coins=bonus_coins,
+    )
+    return product, config
 
 
 class CoinPackageAPITestCase(TestCase):
@@ -38,22 +68,20 @@ class CoinPackageAPITestCase(TestCase):
         self.user.save()
 
         # Create test packages
-        self.package1 = CoinPackage.objects.create(
+        self.package1, self.config1 = _create_coin_product(
             name="Small Package",
             coins=100,
             price=Decimal("4.99"),
-            currency="USD",
             revenuecat_product_id="small_100",
-            is_active=True,
+            product_id="small_100",
         )
-        self.package2 = CoinPackage.objects.create(
+        self.package2, self.config2 = _create_coin_product(
             name="Large Package",
             coins=500,
-            price=Decimal("19.99"),
-            currency="USD",
-            revenuecat_product_id="large_500",
-            is_active=True,
             bonus_coins=50,
+            price=Decimal("19.99"),
+            revenuecat_product_id="large_500",
+            product_id="large_500",
         )
 
     @patch("payment_integration.views.is_feature_enabled", return_value=True)
@@ -63,22 +91,15 @@ class CoinPackageAPITestCase(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertGreaterEqual(len(response.data["packages"]), 2)
 
-    def test_get_coin_package_detail(self):
-        """Test getting package detail"""
-        response = self.client.get(f"/api/payments/packages/{self.package1.id}/")
-        self.assertIn(
-            response.status_code, [status.HTTP_200_OK, status.HTTP_404_NOT_FOUND]
-        )
-
     @patch("payment_integration.views.is_feature_enabled", return_value=True)
     def test_inactive_packages_not_listed(self, mock_feature):
         """Test that inactive packages are not returned"""
-        CoinPackage.objects.create(
+        _create_coin_product(
             name="Inactive Package",
             coins=1000,
             price=Decimal("39.99"),
-            currency="USD",
             revenuecat_product_id="inactive_1000",
+            product_id="inactive_1000",
             is_active=False,
         )
 
@@ -104,38 +125,20 @@ class PurchaseOrderAPITestCase(TestCase):
         )
         self.client.force_authenticate(user=self.user)
 
-        self.package = CoinPackage.objects.create(
-            name="Test Package",
-            coins=100,
-            price=Decimal("4.99"),
-            currency="USD",
-            revenuecat_product_id="test_100",
-            is_active=True,
-        )
+        self.package, self.coin_config = _create_coin_product()
 
         # Signal auto-creates UserCoin, so just get it
         self.coin_account = UserCoin.objects.get(user=self.user)
-
-    def test_create_purchase_order(self):
-        """Test creating a purchase order"""
-        data = {
-            "package_id": self.package.id,
-        }
-        response = self.client.post("/api/payments/orders/create/", data)
-        self.assertIn(
-            response.status_code,
-            [status.HTTP_200_OK, status.HTTP_201_CREATED, status.HTTP_404_NOT_FOUND],
-        )
 
     def test_get_purchase_history(self):
         """Test getting purchase history"""
         # Create a test order
         PurchaseOrder.objects.create(
             user=self.user,
-            package=self.package,
+            product=self.package,
             amount=self.package.price,
             currency=self.package.currency,
-            coins_to_grant=self.package.coins,
+            coins_to_grant=self.coin_config.coins,
             platform="ios",
             status="completed",
         )
@@ -145,50 +148,22 @@ class PurchaseOrderAPITestCase(TestCase):
             response.status_code, [status.HTTP_200_OK, status.HTTP_404_NOT_FOUND]
         )
 
-    @patch("payment_integration.services.PaymentService.verify_and_complete_purchase")
+    @patch("payment_integration.services.UnifiedPurchaseService.complete_purchase")
     def test_verify_purchase_success(self, mock_verify):
         """Test successful purchase verification"""
         mock_verify.return_value = {"success": True, "coins_granted": 100}
 
-        # Create a pending order to verify
-        order = PurchaseOrder.objects.create(
-            user=self.user,
-            package=self.package,
-            amount=self.package.price,
-            currency=self.package.currency,
-            coins_to_grant=self.package.coins,
-            platform="ios",
-            status="pending",
-        )
-
         data = {
-            "order_id": str(order.id),
-            "receipt_data": "test_receipt_123",
+            "platform_store_id": "test_100",
+            "store_transaction_id": "store_tx_123",
+            "platform": "ios",
         }
-        response = self.client.post("/api/payments/orders/verify/", data)
+        response = self.client.post("/api/payments/verify/", data)
         self.assertIn(
             response.status_code,
             [
                 status.HTTP_200_OK,
                 status.HTTP_400_BAD_REQUEST,
-                status.HTTP_404_NOT_FOUND,
-                status.HTTP_500_INTERNAL_SERVER_ERROR,
-            ],
-        )
-
-    def test_verify_purchase_invalid_order(self):
-        """Test verification with invalid order"""
-        data = {
-            "order_id": "not-a-valid-uuid",
-            "receipt_data": "test_receipt",
-        }
-        response = self.client.post("/api/payments/orders/verify/", data)
-        self.assertIn(
-            response.status_code,
-            [
-                status.HTTP_400_BAD_REQUEST,
-                status.HTTP_404_NOT_FOUND,
-                status.HTTP_500_INTERNAL_SERVER_ERROR,
             ],
         )
 
@@ -229,46 +204,40 @@ class CoinPricingTestCase(TestCase):
 
     def setUp(self):
         """Set up test data"""
-        self.package = CoinPackage.objects.create(
+        self.package, self.coin_config = _create_coin_product(
             name="Test Package",
             coins=100,
             bonus_coins=20,
             price=Decimal("4.99"),
-            currency="USD",
-            revenuecat_product_id="test_100",
-            is_active=True,
+            revenuecat_product_id="pricing_test_100",
+            product_id="pricing_test_100",
         )
 
     def test_total_coins_calculation(self):
         """Test total coins including bonus"""
-        total = self.package.coins + (self.package.bonus_coins or 0)
+        total = self.coin_config.total_coins
         self.assertEqual(total, 120)
 
     def test_cost_per_coin_calculation(self):
         """Test cost per coin calculation"""
-        total_coins = self.package.coins + (self.package.bonus_coins or 0)
+        total_coins = self.coin_config.total_coins
         cost_per_coin = float(self.package.price) / total_coins
         self.assertGreater(cost_per_coin, 0)
         self.assertLess(cost_per_coin, float(self.package.price))
 
     def test_package_value_comparison(self):
         """Test comparing package values"""
-        package2 = CoinPackage.objects.create(
+        package2, config2 = _create_coin_product(
             name="Better Package",
             coins=500,
             bonus_coins=100,
             price=Decimal("19.99"),
-            currency="USD",
             revenuecat_product_id="better_500",
-            is_active=True,
+            product_id="better_500",
         )
 
         # Larger package should have better value (lower cost per coin)
-        cost_per_coin_1 = float(self.package.price) / (
-            self.package.coins + (self.package.bonus_coins or 0)
-        )
-        cost_per_coin_2 = float(package2.price) / (
-            package2.coins + (package2.bonus_coins or 0)
-        )
+        cost_per_coin_1 = float(self.package.price) / self.coin_config.total_coins
+        cost_per_coin_2 = float(package2.price) / config2.total_coins
 
         self.assertLess(cost_per_coin_2, cost_per_coin_1)

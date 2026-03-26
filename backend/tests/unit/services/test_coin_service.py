@@ -161,15 +161,21 @@ class CoinAccountServiceTestCase(TestCase):
 
     def test_add_coins_with_package(self):
         """Test adding coins with package reference"""
-        from payment_integration.models import CoinPackage
+        from payment_integration.models import CoinProductConfig, StoreProduct
 
-        package = CoinPackage.objects.create(
+        product = StoreProduct.objects.create(
+            product_id="test_package",
+            product_type="coin_package",
             name="Test Package",
-            coins=100,
             price=9.99,
             currency="USD",
             revenuecat_product_id="test_package",
             is_active=True,
+        )
+        CoinProductConfig.objects.create(
+            store_product=product,
+            coins=100,
+            bonus_coins=0,
         )
 
         new_balance, transaction = self.service.add_coins(
@@ -177,11 +183,11 @@ class CoinAccountServiceTestCase(TestCase):
             100,
             transaction_type="purchased",
             description="Test purchase",
-            package=package,
+            package=product,
         )
 
         self.assertEqual(new_balance, 100)
-        self.assertEqual(transaction.package, package)
+        self.assertEqual(transaction.package, product)
         self.assertEqual(transaction.transaction_type, "purchased")
 
     def test_spend_coins_with_episode(self):

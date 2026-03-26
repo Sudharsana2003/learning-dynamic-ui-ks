@@ -275,7 +275,7 @@ class TestEpisodeUnlockService:
             patch("user_progress.services.Episode.objects") as mock_episode_qs,
             patch("user_progress.services.UserEpisodeUnlock.objects") as mock_unlock_qs,
             patch(
-                "payment_integration.services.SubscriptionService"
+                "payment_integration.services.UnifiedPurchaseService"
             ) as mock_sub_service,
         ):
             # Mock no active subscription
@@ -306,7 +306,7 @@ class TestEpisodeUnlockService:
             patch("user_progress.services.Episode.objects") as mock_episode_qs,
             patch("user_progress.services.UserEpisodeUnlock.objects") as mock_unlock_qs,
             patch(
-                "payment_integration.services.SubscriptionService"
+                "payment_integration.services.UnifiedPurchaseService"
             ) as mock_sub_service,
         ):
             # Mock no active subscription
@@ -341,7 +341,7 @@ class TestEpisodeUnlockService:
             patch("user_progress.services.UserEpisodeUnlock.objects") as mock_unlock_qs,
             patch("user_progress.services.CoinAccountService") as mock_coin_service,
             patch(
-                "payment_integration.services.SubscriptionService"
+                "payment_integration.services.UnifiedPurchaseService"
             ) as mock_sub_service,
         ):
             # Mock no active subscription

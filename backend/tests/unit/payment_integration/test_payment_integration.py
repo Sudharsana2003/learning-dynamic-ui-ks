@@ -1,3 +1,4 @@
+from decimal import Decimal
 from unittest.mock import patch
 
 from rest_framework import status
@@ -7,10 +8,40 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from coin_management.services import CoinAccountService
-from payment_integration.models import CoinPackage, PurchaseOrder
-from payment_integration.services import PaymentService
+from payment_integration.models import CoinProductConfig, PurchaseOrder, StoreProduct
+from payment_integration.services import UnifiedPurchaseService
 
 User = get_user_model()
+
+
+def _create_coin_product(
+    name="Test Package",
+    coins=100,
+    bonus_coins=0,
+    price=Decimal("9.99"),
+    currency="USD",
+    revenuecat_product_id="test_package_100",
+    platform_store_id="",
+    is_active=True,
+    product_id=None,
+):
+    """Helper to create a StoreProduct coin package with CoinProductConfig."""
+    product = StoreProduct.objects.create(
+        product_id=product_id or revenuecat_product_id,
+        product_type="coin_package",
+        name=name,
+        price=price,
+        currency=currency,
+        revenuecat_product_id=revenuecat_product_id,
+        platform_store_id=platform_store_id or revenuecat_product_id,
+        is_active=is_active,
+    )
+    config = CoinProductConfig.objects.create(
+        store_product=product,
+        coins=coins,
+        bonus_coins=bonus_coins,
+    )
+    return product, config
 
 
 class PaymentIntegrationTestCase(TestCase):
@@ -26,14 +57,7 @@ class PaymentIntegrationTestCase(TestCase):
         )
 
         # Create test coin package
-        self.package = CoinPackage.objects.create(
-            name="Test Package",
-            coins=100,
-            price=9.99,
-            currency="USD",
-            revenuecat_product_id="test_package_100",
-            is_active=True,
-        )
+        self.package, self.coin_config = _create_coin_product()
 
     @patch("payment_integration.views.is_feature_enabled", return_value=True)
     def test_coin_packages_list(self, mock_feature):
@@ -44,32 +68,6 @@ class PaymentIntegrationTestCase(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data["packages"]), 1)
         self.assertEqual(response.data["packages"][0]["name"], "Test Package")
-
-    @patch("payment_integration.views.is_feature_enabled", return_value=True)
-    def test_create_purchase_order_authenticated(self, mock_feature):
-        """Test creating purchase order with authentication"""
-        self.client.force_authenticate(user=self.user)
-
-        url = "/api/payments/orders/create/"
-        data = {"package_id": self.package.id, "platform": "ios"}
-        response = self.client.post(url, data)
-
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertIn("id", response.data)
-
-        # Verify order was created in database
-        order = PurchaseOrder.objects.get(id=response.data["id"])
-        self.assertEqual(order.user, self.user)
-        self.assertEqual(order.package, self.package)
-        self.assertEqual(order.status, "pending")
-
-    def test_create_purchase_order_unauthenticated(self):
-        """Test creating purchase order without authentication fails"""
-        url = "/api/payments/orders/create/"
-        data = {"package_id": self.package.id, "platform": "ios"}
-        response = self.client.post(url, data)
-
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     @patch("payment_integration.views.is_feature_enabled", return_value=True)
     def test_user_payment_dashboard(self, mock_feature):
@@ -86,6 +84,19 @@ class PaymentIntegrationTestCase(TestCase):
         self.assertEqual(response.data["user_id"], self.user.id)
         self.assertGreaterEqual(response.data["current_coins"], 0)
 
+    def test_create_purchase_order_unauthenticated(self):
+        """Test creating purchase order without authentication fails"""
+        # The old /orders/create/ endpoint has been removed.
+        # Verify purchase goes through /verify/ which requires auth
+        url = "/api/payments/verify/"
+        data = {
+            "platform_store_id": "test_package_100",
+            "store_transaction_id": "tx",
+            "platform": "ios",
+        }
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
 
 class PaymentModelsTestCase(TestCase):
     """Test cases for payment models"""
@@ -96,20 +107,16 @@ class PaymentModelsTestCase(TestCase):
             username="testuser2", email="test@example.com", password="testpass123"
         )
 
-        self.package = CoinPackage.objects.create(
-            name="Test Package",
-            coins=100,
-            price=9.99,
-            currency="USD",
-            revenuecat_product_id="test_package_100",
-            is_active=True,
+        self.package, self.coin_config = _create_coin_product(
+            product_id="test_package_100_models",
+            revenuecat_product_id="test_package_100_models",
         )
 
     def test_purchase_order_creation(self):
         """Test purchase order model creation"""
         order = PurchaseOrder.objects.create(
             user=self.user,
-            package=self.package,
+            product=self.package,
             amount=9.99,
             currency="USD",
             coins_to_grant=100,
@@ -123,167 +130,88 @@ class PaymentModelsTestCase(TestCase):
         )
 
 
-class PaymentServiceTest(TestCase):
-    """Test Payment Service functionality with coin integration"""
+class UnifiedPurchaseServiceTest(TestCase):
+    """Test UnifiedPurchaseService functionality with coin integration"""
 
     def setUp(self):
         self.user = User.objects.create_user(
             username="testuser", email="test@example.com", password="testpass123"
         )
 
-        self.package = CoinPackage.objects.create(
-            name="Test Package",
-            coins=100,
-            price=9.99,
-            currency="USD",
-            revenuecat_product_id="test_package_100",
-            is_active=True,
+        self.package, self.coin_config = _create_coin_product(
+            product_id="test_package_100_svc",
+            revenuecat_product_id="test_package_100_svc",
+            platform_store_id="test_package_100_svc",
         )
 
-        self.payment_service = PaymentService()
+        self.service = UnifiedPurchaseService()
         self.coin_service = CoinAccountService()
 
     def test_complete_purchase_success(self):
-        """Test successful purchase completion with coin addition"""
-        # Create a purchase order
-        order = PurchaseOrder.objects.create(
+        """Test successful purchase completion with coin addition via unified service"""
+        result = self.service.complete_purchase(
             user=self.user,
-            package=self.package,
-            amount=self.package.price,
-            currency=self.package.currency,
-            coins_to_grant=self.package.total_coins,
-            platform="ios",
-            status="pending",
-        )
-
-        # Call with the new API signature (store_transaction_id, revenuecat_transaction_id)
-        result = self.payment_service.verify_and_complete_purchase(
-            order_id=str(order.id),
+            platform_store_id="test_package_100_svc",
             store_transaction_id="store_tx_123",
+            platform="ios",
             revenuecat_transaction_id="rc_tx_456",
         )
 
         self.assertTrue(result["success"])
-        self.assertEqual(result["store_transaction_id"], "store_tx_123")
-        self.assertEqual(result["revenuecat_transaction_id"], "rc_tx_456")
+        self.assertIn("order_id", result)
+        self.assertIn("coins_granted", result)
 
-        # Check order status updated
-        order.refresh_from_db()
-        self.assertEqual(order.status, "completed")
-        self.assertEqual(order.store_transaction_id, "store_tx_123")
-        self.assertEqual(order.revenuecat_transaction_id, "rc_tx_456")
-
-        # Check coins added to user account (welcome bonus 10 + purchased 100)
+        # Check coins added to user account (welcome bonus 10 + purchased coins)
         balance = self.coin_service.get_balance(self.user)
-        self.assertGreaterEqual(balance, 100)
+        self.assertGreaterEqual(balance, self.coin_config.total_coins)
 
-    def test_complete_purchase_missing_transaction_ids(self):
-        """Test purchase completion with missing transaction IDs"""
-        order = PurchaseOrder.objects.create(
+    def test_complete_purchase_idempotent(self):
+        """Test that duplicate transactions are handled idempotently"""
+        # First purchase
+        result1 = self.service.complete_purchase(
             user=self.user,
-            package=self.package,
-            amount=self.package.price,
-            currency=self.package.currency,
-            coins_to_grant=self.package.total_coins,
-            platform="ios",
-            status="pending",
-        )
-
-        # Missing store_transaction_id
-        result = self.payment_service.verify_and_complete_purchase(
-            order_id=str(order.id),
-            store_transaction_id=None,
-            revenuecat_transaction_id="rc_tx_456",
-        )
-
-        self.assertFalse(result["success"])
-        self.assertIn("Store transaction identifier is required", result["error"])
-
-        # Missing revenuecat_transaction_id
-        result = self.payment_service.verify_and_complete_purchase(
-            order_id=str(order.id),
-            store_transaction_id="store_tx_123",
-            revenuecat_transaction_id=None,
-        )
-
-        self.assertFalse(result["success"])
-        self.assertIn("RevenueCat transaction identifier is required", result["error"])
-
-    def test_complete_purchase_duplicate_transaction(self):
-        """Test that duplicate transactions are rejected"""
-        # Create and complete first order
-        order1 = PurchaseOrder.objects.create(
-            user=self.user,
-            package=self.package,
-            amount=self.package.price,
-            currency=self.package.currency,
-            coins_to_grant=self.package.total_coins,
-            platform="ios",
-            status="pending",
-        )
-
-        result1 = self.payment_service.verify_and_complete_purchase(
-            order_id=str(order1.id),
+            platform_store_id="test_package_100_svc",
             store_transaction_id="same_store_tx",
+            platform="ios",
             revenuecat_transaction_id="rc_tx_1",
         )
         self.assertTrue(result1["success"])
 
-        # Create second order and try to use same store transaction ID
-        order2 = PurchaseOrder.objects.create(
+        # Second purchase with same store_transaction_id should be idempotent
+        result2 = self.service.complete_purchase(
             user=self.user,
-            package=self.package,
-            amount=self.package.price,
-            currency=self.package.currency,
-            coins_to_grant=self.package.total_coins,
-            platform="ios",
-            status="pending",
-        )
-
-        result2 = self.payment_service.verify_and_complete_purchase(
-            order_id=str(order2.id),
+            platform_store_id="test_package_100_svc",
             store_transaction_id="same_store_tx",
+            platform="ios",
             revenuecat_transaction_id="rc_tx_2",
         )
-
-        self.assertFalse(result2["success"])
-        self.assertIn("already been processed", result2["error"])
-
-    def test_create_purchase_order(self):
-        """Test creating a purchase order"""
-        order = self.payment_service.create_purchase_order(
-            user=self.user, package=self.package, platform="ios"
-        )
-
-        self.assertIsInstance(order, PurchaseOrder)
-        self.assertEqual(order.user, self.user)
-        self.assertEqual(order.package, self.package)
-        self.assertEqual(order.status, "pending")
+        self.assertTrue(result2["success"])
+        self.assertTrue(result2["already_completed"])
 
     def test_get_purchase_history(self):
         """Test getting user purchase history"""
         # Create completed orders
         PurchaseOrder.objects.create(
             user=self.user,
-            package=self.package,
+            product=self.package,
             amount=self.package.price,
             currency=self.package.currency,
-            coins_to_grant=self.package.total_coins,
+            coins_to_grant=self.coin_config.total_coins,
             platform="ios",
             status="completed",
         )
 
         PurchaseOrder.objects.create(
             user=self.user,
-            package=self.package,
+            product=self.package,
             amount=self.package.price,
             currency=self.package.currency,
-            coins_to_grant=self.package.total_coins,
+            coins_to_grant=self.coin_config.total_coins,
             platform="ios",
             status="failed",
         )
 
-        history = self.payment_service.get_purchase_history(self.user)
+        history = self.service.get_purchase_history(self.user)
 
         self.assertEqual(len(history), 2)
 
@@ -297,13 +225,10 @@ class CoinPackageAPITest(APITestCase):
             username="testuser", email="test@example.com", password="testpass123"
         )
 
-        self.package = CoinPackage.objects.create(
-            name="Test Package",
-            coins=100,
-            price=9.99,
-            currency="USD",
-            revenuecat_product_id="test_package_100",
-            is_active=True,
+        self.package, self.coin_config = _create_coin_product(
+            product_id="test_package_100_api",
+            revenuecat_product_id="test_package_100_api",
+            platform_store_id="test_package_100_api",
         )
 
     @patch("payment_integration.views.is_feature_enabled", return_value=True)
@@ -320,34 +245,7 @@ class CoinPackageAPITest(APITestCase):
         self.assertEqual(data["packages"][0]["price"], "9.99")
 
     @patch("payment_integration.views.is_feature_enabled", return_value=True)
-    def test_create_purchase_order_authenticated(self, mock_feature):
-        """Test creating purchase order with authentication"""
-        self.client.force_authenticate(user=self.user)
-
-        response = self.client.post(
-            "/api/payments/orders/create/", {"package_id": self.package.id}
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        data = response.json()
-
-        self.assertIn("id", data)
-        self.assertEqual(data["package"], self.package.id)
-        self.assertEqual(data["status"], "pending")
-
-    def test_create_purchase_order_unauthenticated(self):
-        """Test creating purchase order without authentication"""
-        response = self.client.post(
-            "/api/payments/orders/create/", {"package_id": self.package.id}
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-
-    @patch("payment_integration.views.is_feature_enabled", return_value=True)
-    @patch(
-        "payment_integration.services.PaymentService."
-        "find_or_create_and_complete_purchase"
-    )
+    @patch("payment_integration.services.UnifiedPurchaseService.complete_purchase")
     def test_verify_purchase_endpoint(self, mock_verify, mock_feature):
         """Test verifying purchase via API endpoint"""
         self.client.force_authenticate(user=self.user)
@@ -360,9 +258,9 @@ class CoinPackageAPITest(APITestCase):
         }
 
         response = self.client.post(
-            "/api/payments/orders/verify/",
+            "/api/payments/verify/",
             {
-                "platform_store_id": "test_package_100",
+                "platform_store_id": "test_package_100_api",
                 "store_transaction_id": "store_tx_123",
                 "platform": "ios",
             },
@@ -381,10 +279,10 @@ class CoinPackageAPITest(APITestCase):
         # Create a test order
         order = PurchaseOrder.objects.create(
             user=self.user,
-            package=self.package,
+            product=self.package,
             amount=self.package.price,
             currency=self.package.currency,
-            coins_to_grant=self.package.total_coins,
+            coins_to_grant=self.coin_config.total_coins,
             platform="ios",
             status="completed",
         )

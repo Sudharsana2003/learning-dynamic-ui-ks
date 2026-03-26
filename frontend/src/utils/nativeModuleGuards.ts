@@ -106,6 +106,15 @@ export const safePurchases = {
       throw error;
     }
   },
+  setAttributes: async (attributes: { [key: string]: string | null }) => {
+    if (__DEV__) return;
+    try {
+      const Purchases = require('react-native-purchases').default;
+      await Purchases.setAttributes(attributes);
+    } catch (error) {
+      console.log('RevenueCat setAttributes failed:', error);
+    }
+  },
   restorePurchases: async () => {
     if (__DEV__) {
       throw new Error('Restore purchases not available in development mode');

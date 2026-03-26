@@ -25,6 +25,7 @@ type Props = {
   backdropColor?: string;
   containerStyle?: ViewStyle;
   enableHaptics?: boolean;
+  noModal?: boolean; // If true, renders as absolute overlay instead of Modal (for iOS video player compatibility)
 };
 
 const DEFAULT_HEIGHT = 350;
@@ -53,6 +54,7 @@ const BottomSheet: React.FC<Props> = ({
   backdropColor,
   containerStyle,
   enableHaptics = true,
+  noModal = false,
 }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -194,6 +196,54 @@ const BottomSheet: React.FC<Props> = ({
     })
   ).current;
 
+  const sheetContent = (
+    <View style={[styles.modalContainer, noModal && styles.noModalContainer]}>
+      {/* Backdrop - tappable to close */}
+      <Pressable onPress={closeWithAnimation} style={StyleSheet.absoluteFill}>
+        <Animated.View
+          style={[
+            styles.backdrop,
+            {
+              backgroundColor: defaultBackdropColor,
+              opacity: backdropAnim,
+            },
+          ]}
+        />
+      </Pressable>
+
+      {/* Bottom sheet content */}
+      <Animated.View
+        style={[
+          styles.container,
+          {
+            paddingBottom: Math.max(insets.bottom, 16),
+            backgroundColor: defaultBackgroundColor,
+            height: heightPercentage ? effectiveHeight : undefined,
+            maxHeight: useDynamicHeight
+              ? maxHeight
+              : heightPercentage
+                ? effectiveHeight
+                : undefined,
+            transform: [{ translateY: slideAnim }, { translateY: bounceAnim }],
+          },
+          containerStyle,
+        ]}
+      >
+        {showDragHandle && (
+          <Animated.View {...handlePanResponder.panHandlers} style={styles.dragHandleArea}>
+            <View style={[styles.dragHandle, { backgroundColor: colors.border.primary }]} />
+          </Animated.View>
+        )}
+        {children}
+      </Animated.View>
+    </View>
+  );
+
+  if (noModal) {
+    if (!internalVisible) return null;
+    return sheetContent;
+  }
+
   return (
     <Modal
       transparent
@@ -201,50 +251,9 @@ const BottomSheet: React.FC<Props> = ({
       animationType="none"
       onRequestClose={closeWithAnimation}
       statusBarTranslucent
+      presentationStyle="overFullScreen"
     >
-      <View style={styles.modalContainer}>
-        {/* Backdrop - tappable to close */}
-        <Pressable onPress={closeWithAnimation} style={StyleSheet.absoluteFill}>
-          <Animated.View
-            style={[
-              styles.backdrop,
-              {
-                backgroundColor: defaultBackdropColor,
-                opacity: backdropAnim,
-              },
-            ]}
-          />
-        </Pressable>
-
-        {/* Bottom sheet content */}
-        <Animated.View
-          style={[
-            styles.container,
-            {
-              paddingBottom: Math.max(insets.bottom, 16),
-              backgroundColor: defaultBackgroundColor,
-              // Fixed height when heightPercentage is set
-              // Dynamic height (content-based) when maxHeightPercentage is set
-              height: heightPercentage ? effectiveHeight : undefined,
-              maxHeight: useDynamicHeight
-                ? maxHeight
-                : heightPercentage
-                  ? effectiveHeight
-                  : undefined,
-              transform: [{ translateY: slideAnim }, { translateY: bounceAnim }],
-            },
-            containerStyle,
-          ]}
-        >
-          {/* Drag handle with dedicated pan responder for reliable swiping */}
-          {showDragHandle && (
-            <Animated.View {...handlePanResponder.panHandlers} style={styles.dragHandleArea}>
-              <View style={[styles.dragHandle, { backgroundColor: colors.border.primary }]} />
-            </Animated.View>
-          )}
-          {children}
-        </Animated.View>
-      </View>
+      {sheetContent}
     </Modal>
   );
 };
@@ -253,6 +262,14 @@ const styles = StyleSheet.create({
   modalContainer: {
     flex: 1,
     justifyContent: 'flex-end',
+  },
+  noModalContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 9999,
   },
   backdrop: {
     position: 'absolute',

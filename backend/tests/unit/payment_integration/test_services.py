@@ -1,14 +1,11 @@
 """
-Pytest unit tests for payment_integration/services.py.
+Pytest unit tests for payment_integration/services.py UnifiedPurchaseService.
 
 Tests cover:
-- Purchase order creation
-- Purchase verification and completion with duplicate prevention
-- Coin granting logic and transaction tracking
+- Unified purchase completion (coin, subscription, content, weekend pass)
 - Refund processing with coin deduction
 - Purchase history retrieval
-- Transaction ID extraction
-- Error handling for missing orders, insufficient coins, external failures
+- Error handling for missing products, insufficient coins, external failures
 
 All external dependencies (RevenueCat, CoinAccountService, database) are mocked.
 """
@@ -21,344 +18,106 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from payment_integration.services import PaymentService
+from payment_integration.services import UnifiedPurchaseService
 
 
 @pytest.mark.django_db
-class TestCreatePurchaseOrder:
-    """Test PaymentService.create_purchase_order() method"""
+class TestCompletePurchase:
+    """Test UnifiedPurchaseService.complete_purchase() method"""
 
-    def test_create_purchase_order_success(self):
-        """Test successful purchase order creation"""
-        service = PaymentService()
+    def test_complete_purchase_product_not_found(self):
+        """Test handling of non-existent product"""
+        service = UnifiedPurchaseService()
 
-        mock_user = Mock()
-        mock_user.email = "user@example.com"
-
-        mock_package = Mock()
-        mock_package.name = "100 Coins Pack"
-        mock_package.price = Decimal("99.99")
-        mock_package.currency = "USD"
-        mock_package.total_coins = 100
-
-        with patch(
-            "payment_integration.services.PurchaseOrder.objects.create"
-        ) as mock_create:
-            mock_order = Mock()
-            mock_order.id = uuid.uuid4()
-            mock_create.return_value = mock_order
-
-            result = service.create_purchase_order(
-                user=mock_user,
-                package=mock_package,
-                platform="ios",
-                ip_address="192.168.1.1",
-                user_agent="iOS/15.0",
-            )
-
-            assert result == mock_order
-
-            # Verify order was created with correct parameters
-            mock_create.assert_called_once()
-            call_kwargs = mock_create.call_args[1]
-            assert call_kwargs["user"] == mock_user
-            assert call_kwargs["package"] == mock_package
-            assert call_kwargs["amount"] == Decimal("99.99")
-            assert call_kwargs["currency"] == "USD"
-            assert call_kwargs["coins_to_grant"] == 100
-            assert call_kwargs["platform"] == "ios"
-            assert call_kwargs["ip_address"] == "192.168.1.1"
-            assert call_kwargs["user_agent"] == "iOS/15.0"
-
-    def test_create_purchase_order_default_user_agent(self):
-        """Test order creation with empty user_agent defaults to empty string"""
-        service = PaymentService()
-
-        mock_user = Mock()
-        mock_user.email = "user@example.com"
-
-        mock_package = Mock()
-        mock_package.name = "50 Coins Pack"
-        mock_package.price = Decimal("49.99")
-        mock_package.currency = "INR"
-        mock_package.total_coins = 50
-
-        with patch(
-            "payment_integration.services.PurchaseOrder.objects.create"
-        ) as mock_create:
-            mock_order = Mock()
-            mock_create.return_value = mock_order
-
-            service.create_purchase_order(
-                user=mock_user,
-                package=mock_package,
-                platform="android",
-                user_agent=None,
-            )
-
-            call_kwargs = mock_create.call_args[1]
-            assert call_kwargs["user_agent"] == ""
-
-    def test_create_purchase_order_web_platform(self):
-        """Test order creation with web platform"""
-        service = PaymentService()
-
-        mock_user = Mock()
-        mock_user.email = "webuser@example.com"
-
-        mock_package = Mock()
-        mock_package.name = "500 Coins Pack"
-        mock_package.price = Decimal("499.99")
-        mock_package.currency = "EUR"
-        mock_package.total_coins = 500
-
-        with patch(
-            "payment_integration.services.PurchaseOrder.objects.create"
-        ) as mock_create:
-            mock_order = Mock()
-            mock_create.return_value = mock_order
-
-            service.create_purchase_order(
-                user=mock_user, package=mock_package, platform="web"
-            )
-
-            call_kwargs = mock_create.call_args[1]
-            assert call_kwargs["platform"] == "web"
-
-
-@pytest.mark.django_db
-class TestVerifyAndCompletePurchase:
-    """Test PaymentService.verify_and_complete_purchase() method"""
-
-    def test_verify_and_complete_purchase_success(self):
-        """Test successful purchase verification and completion"""
-        service = PaymentService()
-
-        order_id = uuid.uuid4()
-
-        mock_package = Mock()
-        mock_package.name = "100 Coins Pack"
-
-        mock_order = Mock()
-        mock_order.id = order_id
-        mock_order.status = "pending"
-        mock_order.coins_to_grant = 100
-        mock_order.package = mock_package
-        mock_order.user = Mock(email="user@example.com")
-
-        mock_queryset = Mock()
-        mock_queryset.select_for_update.return_value.get.return_value = mock_order
-        mock_queryset.filter.return_value.exclude.return_value.first.return_value = None
-
-        with (
-            patch("payment_integration.services.PurchaseOrder.objects", mock_queryset),
-            patch.object(service.coin_service, "add_coins") as mock_add_coins,
-        ):
-
-            mock_add_coins.return_value = (
-                1500,
-                Mock(),
-            )  # new_balance, coin_transaction
-
-            result = service.verify_and_complete_purchase(
-                order_id=order_id,
+        with patch.object(service, "find_product", return_value=None):
+            result = service.complete_purchase(
+                user=Mock(),
+                platform_store_id="nonexistent",
                 store_transaction_id="store_tx_123",
-                revenuecat_transaction_id="rc_tx_456",
+                platform="ios",
             )
-
-            assert result["success"] is True
-            assert result["order_id"] == str(order_id)
-            assert result["coins_granted"] == 100
-            assert result["new_balance"] == 1500
-            assert result["store_transaction_id"] == "store_tx_123"
-            assert result["revenuecat_transaction_id"] == "rc_tx_456"
-
-            # Verify coins were added
-            mock_add_coins.assert_called_once_with(
-                user=mock_order.user,
-                amount=100,
-                transaction_type="purchased",
-                description="Purchase: 100 Coins Pack",
-                package=mock_order.package,
-                revenuecat_transaction_id="rc_tx_456",
-            )
-
-            # Verify transaction IDs were stored
-            assert mock_order.store_transaction_id == "store_tx_123"
-            assert mock_order.revenuecat_transaction_id == "rc_tx_456"
-
-            # Verify order was marked as completed
-            mock_order.mark_completed.assert_called_once()
-
-    def test_verify_purchase_order_not_found(self):
-        """Test handling of non-existent order"""
-        service = PaymentService()
-
-        mock_queryset = Mock()
-        mock_queryset.select_for_update.return_value.get.side_effect = Exception(
-            "DoesNotExist"
-        )
-
-        with patch("payment_integration.services.PurchaseOrder.objects", mock_queryset):
-            with patch(
-                "payment_integration.services.PurchaseOrder.DoesNotExist", Exception
-            ):
-                result = service.verify_and_complete_purchase(
-                    order_id=uuid.uuid4(),
-                    store_transaction_id="store_tx_123",
-                    revenuecat_transaction_id="rc_tx_456",
-                )
 
         assert result["success"] is False
         assert "not found" in result["error"].lower()
 
-    def test_verify_purchase_missing_store_transaction_id(self):
-        """Test validation of missing store transaction ID"""
-        service = PaymentService()
+    def test_complete_coin_purchase_success(self):
+        """Test successful coin purchase completion"""
+        service = UnifiedPurchaseService()
 
-        order_id = uuid.uuid4()
-        mock_order = Mock()
-        mock_order.id = order_id
-        mock_order.status = "pending"
+        mock_user = Mock()
+        mock_user.email = "user@example.com"
 
-        mock_queryset = Mock()
-        mock_queryset.select_for_update.return_value.get.return_value = mock_order
+        mock_product = Mock()
+        mock_product.product_type = "coin_package"
+        mock_product.name = "100 Coins Pack"
+        mock_product.price = Decimal("99.99")
+        mock_product.currency = "USD"
 
-        with patch("payment_integration.services.PurchaseOrder.objects", mock_queryset):
-            result = service.verify_and_complete_purchase(
-                order_id=order_id,
-                store_transaction_id=None,  # Missing
-                revenuecat_transaction_id="rc_tx_456",
-            )
-
-        assert result["success"] is False
-        assert "store transaction identifier" in result["error"].lower()
-
-    def test_verify_purchase_missing_revenuecat_transaction_id(self):
-        """Test validation of missing RevenueCat transaction ID"""
-        service = PaymentService()
-
-        order_id = uuid.uuid4()
-        mock_order = Mock()
-        mock_order.id = order_id
-        mock_order.status = "pending"
-
-        mock_queryset = Mock()
-        mock_queryset.select_for_update.return_value.get.return_value = mock_order
-
-        with patch("payment_integration.services.PurchaseOrder.objects", mock_queryset):
-            result = service.verify_and_complete_purchase(
-                order_id=order_id,
-                store_transaction_id="store_tx_123",
-                revenuecat_transaction_id=None,  # Missing
-            )
-
-        assert result["success"] is False
-        assert "revenuecat transaction identifier" in result["error"].lower()
-
-    def test_verify_purchase_duplicate_prevention(self):
-        """Test prevention of duplicate coin grants for same store transaction"""
-        service = PaymentService()
-
-        order_id = uuid.uuid4()
-        mock_order = Mock()
-        mock_order.id = order_id
-        mock_order.status = "pending"
-
-        # Mock existing completed order with same store transaction ID
-        mock_existing_order = Mock()
-        mock_existing_order.id = uuid.uuid4()
-        mock_existing_order.status = "completed"
-
-        mock_queryset = Mock()
-        mock_queryset.select_for_update.return_value.get.return_value = mock_order
-
-        # Mock filter chain for duplicate check
-        mock_filter = Mock()
-        mock_exclude = Mock()
-        mock_filter.return_value = mock_exclude
-        mock_exclude.exclude.return_value.first.return_value = mock_existing_order
-        mock_queryset.filter = mock_filter
-
-        with patch("payment_integration.services.PurchaseOrder.objects", mock_queryset):
-            result = service.verify_and_complete_purchase(
-                order_id=order_id,
-                store_transaction_id="duplicate_tx_123",
-                revenuecat_transaction_id="rc_tx_456",
-            )
-
-        assert result["success"] is False
-        assert "already been processed" in result["error"]
-
-    def test_verify_purchase_coin_granting_failure(self):
-        """Test handling of coin service failure"""
-        service = PaymentService()
-
-        order_id = uuid.uuid4()
-
-        mock_package = Mock()
-        mock_package.name = "100 Coins Pack"
-
-        mock_order = Mock()
-        mock_order.id = order_id
-        mock_order.status = "pending"
-        mock_order.coins_to_grant = 100
-        mock_order.package = mock_package
-        mock_order.user = Mock(email="user@example.com")
-
-        mock_queryset = Mock()
-        mock_queryset.select_for_update.return_value.get.return_value = mock_order
-        mock_queryset.filter.return_value.exclude.return_value.first.return_value = None
+        mock_coin_config = Mock()
+        mock_coin_config.total_coins = 100
+        mock_product.coin_configs.filter.return_value.first.return_value = (
+            mock_coin_config
+        )
 
         with (
-            patch("payment_integration.services.PurchaseOrder.objects", mock_queryset),
+            patch.object(service, "find_product", return_value=mock_product),
+            patch(
+                "payment_integration.services.PurchaseOrder.objects"
+            ) as mock_order_qs,
             patch.object(service.coin_service, "add_coins") as mock_add_coins,
+            patch.object(service.coin_service, "get_balance"),
         ):
+            # No existing completed order
+            mock_order_qs.filter.return_value.first.return_value = None
+            # No pending order
+            pending_qs = mock_order_qs.select_for_update.return_value
+            pending_qs.filter.return_value.order_by.return_value.first.return_value = (
+                None
+            )
 
-            mock_add_coins.side_effect = Exception("Database error")
+            mock_order = Mock()
+            mock_order.id = uuid.uuid4()
+            mock_order_qs.create.return_value = mock_order
 
-            result = service.verify_and_complete_purchase(
-                order_id=order_id,
+            mock_add_coins.return_value = (1500, Mock())
+
+            result = service.complete_purchase(
+                user=mock_user,
+                platform_store_id="test_100",
                 store_transaction_id="store_tx_123",
+                platform="ios",
                 revenuecat_transaction_id="rc_tx_456",
             )
 
-        assert result["success"] is False
-        assert "failed to grant coins" in result["error"].lower()
+            assert result["success"] is True
+            assert result["coins_granted"] == 100
 
-        # Verify order was marked as failed
-        mock_order.mark_failed.assert_called_once()
+    def test_complete_purchase_unknown_product_type(self):
+        """Test handling of unknown product type"""
+        service = UnifiedPurchaseService()
 
-    def test_verify_purchase_empty_store_transaction_id(self):
-        """Test validation of empty string store transaction ID"""
-        service = PaymentService()
+        mock_product = Mock()
+        mock_product.product_type = "unknown_type"
 
-        order_id = uuid.uuid4()
-        mock_order = Mock()
-        mock_order.id = order_id
-        mock_order.status = "pending"
-
-        mock_queryset = Mock()
-        mock_queryset.select_for_update.return_value.get.return_value = mock_order
-
-        with patch("payment_integration.services.PurchaseOrder.objects", mock_queryset):
-            result = service.verify_and_complete_purchase(
-                order_id=order_id,
-                store_transaction_id="",  # Empty string
-                revenuecat_transaction_id="rc_tx_456",
+        with patch.object(service, "find_product", return_value=mock_product):
+            result = service.complete_purchase(
+                user=Mock(),
+                platform_store_id="test",
+                store_transaction_id="tx",
+                platform="ios",
             )
 
         assert result["success"] is False
-        assert "store transaction identifier" in result["error"].lower()
+        assert "unknown product type" in result["error"].lower()
 
 
 @pytest.mark.django_db
 class TestProcessRefund:
-    """Test PaymentService.process_refund() method"""
+    """Test UnifiedPurchaseService.process_refund() method"""
 
     def test_process_refund_full_amount(self):
         """Test full refund processing"""
-        service = PaymentService()
+        service = UnifiedPurchaseService()
 
         order_id = uuid.uuid4()
         mock_order = Mock()
@@ -402,7 +161,7 @@ class TestProcessRefund:
 
     def test_process_refund_partial_amount(self):
         """Test partial refund processing"""
-        service = PaymentService()
+        service = UnifiedPurchaseService()
 
         order_id = uuid.uuid4()
         mock_order = Mock()
@@ -438,7 +197,7 @@ class TestProcessRefund:
 
     def test_process_refund_order_not_found(self):
         """Test handling of non-existent or non-completed order"""
-        service = PaymentService()
+        service = UnifiedPurchaseService()
 
         mock_queryset = Mock()
         mock_queryset.get.side_effect = Exception("DoesNotExist")
@@ -454,7 +213,7 @@ class TestProcessRefund:
 
     def test_process_refund_insufficient_coins(self):
         """Test handling of insufficient coins for refund"""
-        service = PaymentService()
+        service = UnifiedPurchaseService()
 
         order_id = uuid.uuid4()
         mock_order = Mock()
@@ -483,7 +242,7 @@ class TestProcessRefund:
 
     def test_process_refund_coin_service_error(self):
         """Test handling of coin service ValueError"""
-        service = PaymentService()
+        service = UnifiedPurchaseService()
 
         order_id = uuid.uuid4()
         mock_order = Mock()
@@ -512,7 +271,7 @@ class TestProcessRefund:
 
     def test_process_refund_zero_coins_deduction(self):
         """Test refund with very small amount resulting in 0 coins deduction"""
-        service = PaymentService()
+        service = UnifiedPurchaseService()
 
         order_id = uuid.uuid4()
         mock_order = Mock()
@@ -545,132 +304,19 @@ class TestProcessRefund:
 
 
 @pytest.mark.django_db
-class TestExtractTransactionId:
-    """Test PaymentService._extract_transaction_id() method"""
-
-    def test_extract_transaction_id_success(self):
-        """Test extracting transaction ID from verification result"""
-        service = PaymentService()
-
-        verification_result = {
-            "subscriber": {
-                "non_subscriptions": {
-                    "com.app.coins.100": [
-                        {
-                            "store_transaction_id": "1000000123456789",
-                            "purchase_date": "2026-01-01T10:00:00Z",
-                        },
-                        {
-                            "store_transaction_id": "1000000987654321",
-                            "purchase_date": "2026-01-10T15:30:00Z",
-                        },
-                    ]
-                }
-            }
-        }
-
-        result = service._extract_transaction_id(verification_result)
-
-        # Should return the most recent transaction
-        assert result == "1000000987654321"
-
-    def test_extract_transaction_id_multiple_products(self):
-        """Test extracting from multiple product transactions"""
-        service = PaymentService()
-
-        verification_result = {
-            "subscriber": {
-                "non_subscriptions": {
-                    "com.app.coins.100": [
-                        {
-                            "store_transaction_id": "tx_old",
-                            "purchase_date": "2026-01-01T10:00:00Z",
-                        }
-                    ],
-                    "com.app.coins.500": [
-                        {
-                            "store_transaction_id": "tx_newest",
-                            "purchase_date": "2026-01-15T12:00:00Z",
-                        }
-                    ],
-                }
-            }
-        }
-
-        result = service._extract_transaction_id(verification_result)
-
-        # Should return the newest across all products
-        assert result == "tx_newest"
-
-    def test_extract_transaction_id_no_subscriber(self):
-        """Test handling of missing subscriber data"""
-        service = PaymentService()
-
-        verification_result = {}
-
-        result = service._extract_transaction_id(verification_result)
-
-        assert result is None
-
-    def test_extract_transaction_id_no_non_subscriptions(self):
-        """Test handling of missing non_subscriptions"""
-        service = PaymentService()
-
-        verification_result = {"subscriber": {}}
-
-        result = service._extract_transaction_id(verification_result)
-
-        assert result is None
-
-    def test_extract_transaction_id_empty_transactions(self):
-        """Test handling of empty transaction list"""
-        service = PaymentService()
-
-        verification_result = {
-            "subscriber": {"non_subscriptions": {"com.app.coins.100": []}}
-        }
-
-        result = service._extract_transaction_id(verification_result)
-
-        assert result is None
-
-    def test_extract_transaction_id_missing_purchase_date(self):
-        """Test handling of transactions without purchase_date"""
-        service = PaymentService()
-
-        verification_result = {
-            "subscriber": {
-                "non_subscriptions": {
-                    "com.app.coins.100": [
-                        {
-                            "store_transaction_id": "tx_no_date"
-                            # Missing purchase_date
-                        }
-                    ]
-                }
-            }
-        }
-
-        result = service._extract_transaction_id(verification_result)
-
-        # Should still return the transaction ID
-        assert result == "tx_no_date"
-
-
-@pytest.mark.django_db
 class TestGetPurchaseHistory:
-    """Test PaymentService.get_purchase_history() method"""
+    """Test UnifiedPurchaseService.get_purchase_history() method"""
 
     def test_get_purchase_history_success(self):
         """Test retrieving purchase history"""
-        service = PaymentService()
+        service = UnifiedPurchaseService()
 
         mock_user = Mock()
 
         # Create mock orders
         order1 = Mock()
         order1.id = uuid.uuid4()
-        order1.package.name = "100 Coins Pack"
+        order1.product.name = "100 Coins Pack"
         order1.amount = Decimal("99.99")
         order1.currency = "USD"
         order1.coins_to_grant = 100
@@ -680,7 +326,7 @@ class TestGetPurchaseHistory:
 
         order2 = Mock()
         order2.id = uuid.uuid4()
-        order2.package.name = "500 Coins Pack"
+        order2.product.name = "500 Coins Pack"
         order2.amount = Decimal("499.99")
         order2.currency = "USD"
         order2.coins_to_grant = 500
@@ -717,7 +363,7 @@ class TestGetPurchaseHistory:
 
     def test_get_purchase_history_empty(self):
         """Test retrieving history when no orders exist"""
-        service = PaymentService()
+        service = UnifiedPurchaseService()
 
         mock_user = Mock()
 
@@ -736,7 +382,7 @@ class TestGetPurchaseHistory:
 
     def test_get_purchase_history_limit(self):
         """Test history retrieval respects limit parameter"""
-        service = PaymentService()
+        service = UnifiedPurchaseService()
 
         mock_user = Mock()
 
@@ -745,7 +391,7 @@ class TestGetPurchaseHistory:
         for i in range(15):
             order = Mock()
             order.id = uuid.uuid4()
-            order.package.name = f"Pack {i}"
+            order.product.name = f"Pack {i}"
             order.amount = Decimal("99.99")
             order.currency = "USD"
             order.coins_to_grant = 100
@@ -778,7 +424,7 @@ class TestGetPurchaseHistory:
 
     def test_get_purchase_history_order_by_recent(self):
         """Test that history is ordered by most recent first"""
-        service = PaymentService()
+        service = UnifiedPurchaseService()
 
         mock_user = Mock()
 
@@ -797,8 +443,8 @@ class TestGetPurchaseHistory:
         mock_select.order_by.assert_called_once_with("-created_at")
 
 
-class TestPaymentServiceInitialization:
-    """Test PaymentService initialization"""
+class TestUnifiedPurchaseServiceInitialization:
+    """Test UnifiedPurchaseService initialization"""
 
     def test_service_initialization(self):
         """Test that service initializes with dependencies"""
@@ -807,7 +453,7 @@ class TestPaymentServiceInitialization:
             patch("payment_integration.services.CoinAccountService"),
         ):
 
-            service = PaymentService()
+            service = UnifiedPurchaseService()
 
             # Verify dependencies were initialized
             assert service.revenuecat is not None

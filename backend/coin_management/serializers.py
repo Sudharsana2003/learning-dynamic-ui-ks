@@ -1,7 +1,5 @@
 from rest_framework import serializers
 
-from payment_integration.models import CoinPackage  # For validation only
-
 from .models import CoinTransaction, UserCoin
 
 

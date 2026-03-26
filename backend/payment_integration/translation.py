@@ -1,30 +1,19 @@
 """
 Translation configuration for payment_integration app models.
 
-Registers WeekendPassOffer and SubscriptionPlan with django-modeltranslation
+Registers StoreProduct with django-modeltranslation
 to enable multi-language support for display text.
 
 Translated fields:
-- WeekendPassOffer: name, description, title_line1, title_line2
-- SubscriptionPlan: name, description
+- StoreProduct: name, description
 """
 
 from modeltranslation.translator import TranslationOptions, translator
 
-from .models import SubscriptionPlan, WeekendPassOffer
+from .models import StoreProduct
 
 
-class WeekendPassOfferTranslationOptions(TranslationOptions):
-    fields = ("name", "description", "title_line1", "title_line2")
-    empty_values = {
-        "name": "",
-        "description": "",
-        "title_line1": "",
-        "title_line2": "",
-    }
-
-
-class SubscriptionPlanTranslationOptions(TranslationOptions):
+class StoreProductTranslationOptions(TranslationOptions):
     fields = ("name", "description")
     empty_values = {
         "name": "",
@@ -32,5 +21,4 @@ class SubscriptionPlanTranslationOptions(TranslationOptions):
     }
 
 
-translator.register(WeekendPassOffer, WeekendPassOfferTranslationOptions)
-translator.register(SubscriptionPlan, SubscriptionPlanTranslationOptions)
+translator.register(StoreProduct, StoreProductTranslationOptions)

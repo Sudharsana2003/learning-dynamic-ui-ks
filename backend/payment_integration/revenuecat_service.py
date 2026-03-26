@@ -207,36 +207,34 @@ class RevenueCatService:
 revenuecat_service = RevenueCatService()
 
 
-def sync_coin_packages_with_revenuecat():
+def sync_store_products_with_revenuecat():
     """
-    Sync local coin packages with RevenueCat offerings
-    This function should be called periodically to keep packages in sync
+    Sync local StoreProduct entries with RevenueCat offerings.
+    This function should be called periodically to keep products in sync.
     """
     try:
-        from .models import CoinPackage
+        from .models import StoreProduct
 
         offerings_data = revenuecat_service.get_offerings()
         if not offerings_data:
             logger.error("Failed to fetch offerings from RevenueCat")
             return False
 
-        # Update local packages with RevenueCat data
+        # Update local products with RevenueCat data
         for offering_id, offering in offerings_data.get("offerings", {}).items():
             for package_data in offering.get("packages", []):
                 product_id = package_data.get("platform_product_identifier")
 
-                # Update or create local package
                 try:
-                    package = CoinPackage.objects.get(revenuecat_product_id=product_id)
-                    # Update existing package if needed
-                    logger.info(f"Updated package: {package.name}")
-                except CoinPackage.DoesNotExist:
+                    product = StoreProduct.objects.get(platform_store_id=product_id)
+                    logger.info(f"Found product: {product.name}")
+                except StoreProduct.DoesNotExist:
                     logger.warning(
-                        f"Package with product_id {product_id} not found locally"
+                        f"Product with platform_store_id {product_id} not found locally"
                     )
 
         return True
 
     except Exception as e:
-        logger.error(f"Failed to sync coin packages: {str(e)}")
+        logger.error(f"Failed to sync store products: {str(e)}")
         return False

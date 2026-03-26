@@ -13,10 +13,40 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from coin_management.models import UserCoin
-from payment_integration.models import CoinPackage, PurchaseOrder
-from payment_integration.services import PaymentService
+from payment_integration.models import CoinProductConfig, PurchaseOrder, StoreProduct
+from payment_integration.services import UnifiedPurchaseService
 
 User = get_user_model()
+
+
+def _create_coin_product(
+    name="Test Package",
+    coins=100,
+    bonus_coins=0,
+    price=Decimal("4.99"),
+    currency="USD",
+    revenuecat_product_id="test_package_100",
+    platform_store_id="test_package_100",
+    is_active=True,
+    product_id=None,
+):
+    """Helper to create a StoreProduct coin package with its CoinProductConfig."""
+    product = StoreProduct.objects.create(
+        product_id=product_id or revenuecat_product_id,
+        product_type="coin_package",
+        name=name,
+        price=price,
+        currency=currency,
+        revenuecat_product_id=revenuecat_product_id,
+        platform_store_id=platform_store_id,
+        is_active=is_active,
+    )
+    config = CoinProductConfig.objects.create(
+        store_product=product,
+        coins=coins,
+        bonus_coins=bonus_coins,
+    )
+    return product, config
 
 
 class PaymentAPIEndpointsTestCase(TestCase):
@@ -34,15 +64,8 @@ class PaymentAPIEndpointsTestCase(TestCase):
             password="testpass123",
         )
 
-        # Create test coin package
-        self.package = CoinPackage.objects.create(
-            name="Test Package",
-            coins=100,
-            price=Decimal("4.99"),
-            currency="USD",
-            revenuecat_product_id="test_package_100",
-            is_active=True,
-        )
+        # Create test coin package (StoreProduct + CoinProductConfig)
+        self.package, self.coin_config = _create_coin_product()
 
         # Create coin account for user
         self.coin_account, _ = UserCoin.objects.get_or_create(
@@ -53,44 +76,22 @@ class PaymentAPIEndpointsTestCase(TestCase):
         """Test verify purchase with missing data"""
         self.client.force_authenticate(user=self.user)
 
-        url = "/api/payments/orders/verify/"
+        url = "/api/payments/verify/"
 
-        # Missing both order_id and receipt_data
+        # Missing required fields
         response = self.client.post(url, {})
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("error", response.data)
-
-    def test_verify_purchase_invalid_order(self):
-        """Test verify purchase with invalid order ID"""
-        self.client.force_authenticate(user=self.user)
-
-        url = "/api/payments/orders/verify/"
-        data = {"order_id": "not-a-uuid", "receipt_data": "test_receipt"}
-
-        response = self.client.post(url, data)
-        # API returns 500 for invalid UUID, which is acceptable
-        self.assertIn(
-            response.status_code,
-            [status.HTTP_400_BAD_REQUEST, status.HTTP_500_INTERNAL_SERVER_ERROR],
-        )
 
     def test_verify_purchase_basic(self):
-        """Test basic purchase verification"""
+        """Test basic purchase verification via unified endpoint"""
         self.client.force_authenticate(user=self.user)
 
-        # Create test order
-        order = PurchaseOrder.objects.create(
-            user=self.user,
-            package=self.package,
-            amount=self.package.price,
-            currency=self.package.currency,
-            coins_to_grant=self.package.total_coins,
-            platform="ios",
-            status="pending",
-        )
-
-        url = "/api/payments/orders/verify/"
-        data = {"order_id": str(order.id), "receipt_data": "test_receipt_data"}
+        url = "/api/payments/verify/"
+        data = {
+            "platform_store_id": "test_package_100",
+            "store_transaction_id": "store_tx_basic",
+            "platform": "ios",
+        }
 
         response = self.client.post(url, data)
         # Test that endpoint exists and handles the request
@@ -107,14 +108,12 @@ class PaymentAPIEndpointsTestCase(TestCase):
         """Test complete purchase with missing data"""
         self.client.force_authenticate(user=self.user)
 
-        url = "/api/payments/orders/verify/"
+        url = "/api/payments/verify/"
         response = self.client.post(url, {})
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-    @patch(
-        "payment_integration.services.PaymentService.find_or_create_and_complete_purchase"
-    )
+    @patch("payment_integration.services.UnifiedPurchaseService.complete_purchase")
     def test_complete_purchase_success(self, mock_verify):
         """Test successful purchase completion"""
         self.client.force_authenticate(user=self.user)
@@ -127,7 +126,7 @@ class PaymentAPIEndpointsTestCase(TestCase):
             "already_completed": False,
         }
 
-        url = "/api/payments/orders/verify/"
+        url = "/api/payments/verify/"
         data = {
             "platform_store_id": "test_package_100",
             "store_transaction_id": "store_tx_123",
@@ -151,10 +150,10 @@ class PaymentAPIEndpointsTestCase(TestCase):
         # Create test order
         PurchaseOrder.objects.create(
             user=self.user,
-            package=self.package,
+            product=self.package,
             amount=self.package.price,
             currency=self.package.currency,
-            coins_to_grant=self.package.total_coins,
+            coins_to_grant=self.coin_config.total_coins,
             platform="ios",
             status="completed",
         )
@@ -202,7 +201,7 @@ class PaymentAPIEndpointsTestCase(TestCase):
 
     def test_verify_purchase_unauthenticated(self):
         """Test purchase verify without authentication"""
-        url = "/api/payments/orders/verify/"
+        url = "/api/payments/verify/"
         response = self.client.post(url, {})
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
@@ -211,7 +210,7 @@ class PaymentAPIEndpointsTestCase(TestCase):
         """Test purchase verify endpoint with store transaction data"""
         self.client.force_authenticate(user=self.user)
 
-        url = "/api/payments/orders/verify/"
+        url = "/api/payments/verify/"
         data = {
             "platform_store_id": "test_package_100",
             "store_transaction_id": "store_tx_123",
@@ -268,7 +267,7 @@ class PaymentAPIEndpointsTestCase(TestCase):
 
 
 class PaymentServiceCoverageTestCase(TestCase):
-    """Test PaymentService methods to improve coverage"""
+    """Test UnifiedPurchaseService methods to improve coverage"""
 
     def setUp(self):
         """Set up test data"""
@@ -276,16 +275,9 @@ class PaymentServiceCoverageTestCase(TestCase):
             username="testuser", email="test@example.com", password="testpass123"
         )
 
-        self.package = CoinPackage.objects.create(
-            name="Test Package",
-            coins=100,
-            price=Decimal("4.99"),
-            currency="USD",
-            revenuecat_product_id="test_package_100",
-            is_active=True,
-        )
+        self.package, self.coin_config = _create_coin_product()
 
-        self.service = PaymentService()
+        self.service = UnifiedPurchaseService()
 
     def test_get_client_ip_with_forwarded_header(self):
         """Test getting client IP with X-Forwarded-For header"""
@@ -318,7 +310,7 @@ class PaymentServiceCoverageTestCase(TestCase):
         # Create some test orders for the user
         PurchaseOrder.objects.create(
             user=self.user,
-            package=self.package,
+            product=self.package,
             amount=Decimal("4.99"),
             currency="USD",
             coins_to_grant=100,
@@ -328,7 +320,7 @@ class PaymentServiceCoverageTestCase(TestCase):
 
         PurchaseOrder.objects.create(
             user=self.user,
-            package=self.package,
+            product=self.package,
             amount=Decimal("9.99"),
             currency="USD",
             coins_to_grant=200,
@@ -342,14 +334,3 @@ class PaymentServiceCoverageTestCase(TestCase):
 
         self.assertEqual(total_spent, Decimal("14.98"))
         self.assertEqual(len(orders), 2)
-
-    def test_create_purchase_order_basic(self):
-        """Test basic purchase order creation"""
-        order = self.service.create_purchase_order(
-            user=self.user, package=self.package, platform="ios"
-        )
-
-        self.assertEqual(order.user, self.user)
-        self.assertEqual(order.package, self.package)
-        self.assertEqual(order.platform, "ios")
-        self.assertEqual(order.status, "pending")

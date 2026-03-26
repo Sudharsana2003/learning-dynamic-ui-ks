@@ -94,11 +94,11 @@ class CoinTransaction(models.Model):
         related_name="coin_transactions",
     )
     package = models.ForeignKey(
-        "payment_integration.CoinPackage",
+        "payment_integration.StoreProduct",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="transactions",
+        related_name="coin_transactions",
     )
 
     # RevenueCat integration

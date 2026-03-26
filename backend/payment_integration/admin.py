@@ -2,83 +2,19 @@ from django.contrib import admin
 from django.utils.html import format_html
 
 from .models import (
-    CoinPackage,
+    CoinProductConfig,
     CoinSystemConfig,
+    ContentPurchaseOrder,
     PaymentMethod,
     PurchaseOrder,
     RefundRequest,
     RevenueCatWebhook,
-    SubscriptionPlan,
+    StoreProduct,
+    SubscriptionProductConfig,
     UserSubscription,
     UserWeekendPass,
-    WeekendPassOffer,
+    WeekendPassProductConfig,
 )
-
-
-@admin.register(CoinPackage)
-class CoinPackageAdmin(admin.ModelAdmin):
-    list_display = [
-        "name",
-        "coins",
-        "bonus_coins",
-        "total_coins_display",
-        "price",
-        "currency",
-        "coins_per_unit",
-        "for_new_users_only",
-        "is_active",
-        "display_order",
-    ]
-    list_filter = ["is_active", "for_new_users_only", "currency", "created_at"]
-    search_fields = ["name", "revenuecat_product_id", "platform_store_id"]
-    ordering = ["display_order", "price"]
-    list_editable = ["is_active", "display_order"]
-
-    def total_coins_display(self, obj):
-        return obj.total_coins
-
-    total_coins_display.short_description = "Total Coins"
-
-    def coins_per_unit(self, obj):
-        return f"{obj.coins_per_currency_unit:.2f}"
-
-    coins_per_unit.short_description = "Coins per Unit"
-
-    fieldsets = (
-        (
-            "Package Information",
-            {"fields": ("name", "coins", "bonus_coins", "price", "currency")},
-        ),
-        (
-            "Store Integration",
-            {"fields": ("revenuecat_product_id", "platform_store_id")},
-        ),
-        (
-            "Display Settings",
-            {"fields": ("is_active", "for_new_users_only", "display_order")},
-        ),
-        (
-            "Timestamps",
-            {"fields": ("created_at", "updated_at"), "classes": ("collapse",)},
-        ),
-    )
-    readonly_fields = ["created_at", "updated_at"]
-
-
-@admin.register(SubscriptionPlan)
-class SubscriptionPlanAdmin(admin.ModelAdmin):
-    list_display = [
-        "name",
-        "price",
-        "currency",
-        "billing_period",
-        "monthly_coin_grant",
-        "is_active",
-        "created_at",
-    ]
-    list_filter = ["billing_period", "is_active", "created_at"]
-    search_fields = ["name", "revenuecat_product_id"]
-    readonly_fields = ["created_at", "updated_at"]
 
 
 @admin.register(PurchaseOrder)
@@ -86,7 +22,7 @@ class PurchaseOrderAdmin(admin.ModelAdmin):
     list_display = [
         "id",
         "user",
-        "package",
+        "product",
         "amount",
         "currency",
         "platform",
@@ -94,18 +30,18 @@ class PurchaseOrderAdmin(admin.ModelAdmin):
         "created_at",
     ]
     list_filter = ["status", "platform", "currency", "created_at"]
-    search_fields = ["user__email", "transaction_id", "revenuecat_transaction_id"]
+    search_fields = ["user__email", "revenuecat_transaction_id", "store_transaction_id"]
     readonly_fields = ["created_at", "updated_at", "completed_at"]
-    raw_id_fields = ["user", "package"]
+    raw_id_fields = ["user", "product"]
 
 
 @admin.register(UserSubscription)
 class UserSubscriptionAdmin(admin.ModelAdmin):
-    list_display = ["user", "plan", "status", "started_at", "expires_at"]
+    list_display = ["user", "product", "status", "started_at", "expires_at"]
     list_filter = ["status", "started_at", "expires_at"]
-    search_fields = ["user__email", "plan__name", "revenuecat_subscription_id"]
+    search_fields = ["user__email", "product__name", "revenuecat_subscriber_id"]
     readonly_fields = ["created_at", "updated_at"]
-    raw_id_fields = ["user", "plan"]
+    raw_id_fields = ["user", "product"]
 
 
 @admin.register(RefundRequest)
@@ -152,10 +88,10 @@ class RevenueCatWebhookAdmin(admin.ModelAdmin):
     def processed_status(self, obj):
         if obj.processed:
             color = "green"
-            text = f"✓ Processed ({obj.processed_at})"
+            text = f"Processed ({obj.processed_at})"
         else:
             color = "red"
-            text = "✗ Pending"
+            text = "Pending"
         return format_html('<span style="color: {};">{}</span>', color, text)
 
     processed_status.short_description = "Status"
@@ -189,64 +125,9 @@ class RevenueCatWebhookAdmin(admin.ModelAdmin):
         return True
 
 
-@admin.register(WeekendPassOffer)
-class WeekendPassOfferAdmin(admin.ModelAdmin):
-    list_display = [
-        "name",
-        "price",
-        "original_price",
-        "currency",
-        "discount_percentage",
-        "bonus_coins",
-        "is_active",
-        "display_order",
-    ]
-    list_editable = ["is_active", "display_order"]
-    list_filter = ["is_active", "currency", "created_at"]
-    search_fields = ["name", "revenuecat_product_id", "platform_store_id"]
-    ordering = ["display_order", "price"]
-
-    fieldsets = (
-        (
-            "Offer Information",
-            {
-                "fields": (
-                    "name",
-                    "description",
-                    "title_line1",
-                    "title_line2",
-                    "icon",
-                    "price",
-                    "original_price",
-                    "currency",
-                    "discount_percentage",
-                )
-            },
-        ),
-        ("Benefits", {"fields": ("bonus_coins", "unlimited_access", "ad_free")}),
-        (
-            "Store Integration",
-            {"fields": ("revenuecat_product_id", "platform_store_id")},
-        ),
-        (
-            "Availability Window",
-            {
-                "fields": ("availability_start_day", "availability_end_day"),
-                "description": "Configure which days the pass is available for purchase and when it expires.",
-            },
-        ),
-        ("Display Settings", {"fields": ("is_active", "display_order")}),
-        (
-            "Timestamps",
-            {"fields": ("created_at", "updated_at"), "classes": ("collapse",)},
-        ),
-    )
-    readonly_fields = ["created_at", "updated_at"]
-
-
 @admin.register(CoinSystemConfig)
 class CoinSystemConfigAdmin(admin.ModelAdmin):
-    """Singleton admin — only one row (pk=1) should ever exist."""
+    """Singleton admin -- only one row (pk=1) should ever exist."""
 
     fieldsets = (
         (
@@ -274,7 +155,7 @@ class CoinSystemConfigAdmin(admin.ModelAdmin):
 class UserWeekendPassAdmin(admin.ModelAdmin):
     list_display = [
         "user",
-        "offer",
+        "product",
         "status",
         "started_at",
         "expires_at",
@@ -288,4 +169,69 @@ class UserWeekendPassAdmin(admin.ModelAdmin):
         "revenuecat_transaction_id",
     ]
     readonly_fields = ["created_at", "updated_at"]
-    raw_id_fields = ["user", "offer"]
+    raw_id_fields = ["user", "product"]
+
+
+@admin.register(ContentPurchaseOrder)
+class ContentPurchaseOrderAdmin(admin.ModelAdmin):
+    list_display = [
+        "id",
+        "user",
+        "product",
+        "show",
+        "episode",
+        "amount",
+        "status",
+        "platform",
+        "created_at",
+    ]
+    list_filter = ["status", "platform", "created_at"]
+    search_fields = [
+        "user__email",
+        "store_transaction_id",
+        "revenuecat_transaction_id",
+    ]
+    readonly_fields = ["created_at", "updated_at", "completed_at"]
+    raw_id_fields = ["user", "product", "episode", "show"]
+
+
+# ============================================================
+# StoreProduct -- Unified product management
+# ============================================================
+
+
+class CoinProductConfigInline(admin.TabularInline):
+    model = CoinProductConfig
+    extra = 0
+
+
+class SubscriptionProductConfigInline(admin.TabularInline):
+    model = SubscriptionProductConfig
+    extra = 0
+
+
+class WeekendPassProductConfigInline(admin.TabularInline):
+    model = WeekendPassProductConfig
+    extra = 0
+
+
+@admin.register(StoreProduct)
+class StoreProductAdmin(admin.ModelAdmin):
+    list_display = [
+        "product_id",
+        "product_type",
+        "name",
+        "price",
+        "currency",
+        "platform_store_id",
+        "is_active",
+        "display_order",
+    ]
+    list_filter = ["product_type", "is_active"]
+    search_fields = ["product_id", "name", "platform_store_id"]
+    readonly_fields = ["created_at", "updated_at"]
+    inlines = [
+        CoinProductConfigInline,
+        SubscriptionProductConfigInline,
+        WeekendPassProductConfigInline,
+    ]

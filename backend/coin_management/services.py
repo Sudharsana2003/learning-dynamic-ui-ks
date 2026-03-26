@@ -53,7 +53,7 @@ class CoinAccountService:
             amount: Number of coins to add (positive integer)
             transaction_type: Type of transaction
             description: Description of the transaction
-            package: CoinPackage instance (if applicable)
+            package: StoreProduct instance (if applicable)
             revenuecat_transaction_id: RevenueCat transaction ID
 
         Returns:

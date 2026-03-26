@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import GlobalText from '../common/GlobalText';
 import BottomSheet from '../common/BottomSheet';
@@ -23,6 +23,7 @@ interface EpisodeUnlockSheetProps {
   onUnlockEpisode: () => void;
   onUnlockSeries: () => void;
   onReferFriends: () => void;
+  purchaseLoading?: boolean;
 }
 
 const EpisodeUnlockSheet: React.FC<EpisodeUnlockSheetProps> = ({
@@ -42,6 +43,7 @@ const EpisodeUnlockSheet: React.FC<EpisodeUnlockSheetProps> = ({
   onUnlockEpisode,
   onUnlockSeries,
   onReferFriends,
+  purchaseLoading = false,
 }) => {
   const { colors } = useTheme();
 
@@ -51,6 +53,7 @@ const EpisodeUnlockSheet: React.FC<EpisodeUnlockSheetProps> = ({
       onClose={onClose}
       maxHeightPercentage={85}
       backgroundColor={colors.background.primary}
+      noModal
     >
       <View style={styles.content}>
         {/* Header row: show title + ticket badge */}
@@ -94,9 +97,13 @@ const EpisodeUnlockSheet: React.FC<EpisodeUnlockSheetProps> = ({
         {/* Unlock this episode card */}
         <Pressable
           onPress={onUnlockEpisode}
+          disabled={purchaseLoading}
           style={({ pressed }) => [
             styles.optionCard,
-            { backgroundColor: colors.background.card, opacity: pressed ? 0.85 : 1 },
+            {
+              backgroundColor: colors.background.card,
+              opacity: pressed || purchaseLoading ? 0.65 : 1,
+            },
           ]}
         >
           <View style={styles.optionLeft}>
@@ -108,25 +115,32 @@ const EpisodeUnlockSheet: React.FC<EpisodeUnlockSheetProps> = ({
             </GlobalText>
           </View>
           <View style={styles.optionRight}>
-            <GlobalText style={[styles.optionPrice, { color: colors.text.primary }]}>
-              {`₹${episodePrice}`}
-            </GlobalText>
-            <GlobalText style={[styles.optionPriceLabel, { color: colors.text.muted }]}>
-              per episode
-            </GlobalText>
+            {purchaseLoading ? (
+              <ActivityIndicator size="small" color={colors.text.primary} />
+            ) : (
+              <>
+                <GlobalText style={[styles.optionPrice, { color: colors.text.primary }]}>
+                  {`₹${episodePrice}`}
+                </GlobalText>
+                <GlobalText style={[styles.optionPriceLabel, { color: colors.text.muted }]}>
+                  per episode
+                </GlobalText>
+              </>
+            )}
           </View>
         </Pressable>
 
         {/* Unlock full series card */}
         <Pressable
           onPress={onUnlockSeries}
+          disabled={purchaseLoading}
           style={({ pressed }) => [
             styles.optionCard,
             styles.optionCardHighlighted,
             {
               backgroundColor: colors.background.card,
               borderColor: colors.brand.primary,
-              opacity: pressed ? 0.85 : 1,
+              opacity: pressed || purchaseLoading ? 0.65 : 1,
             },
           ]}
         >
@@ -154,12 +168,18 @@ const EpisodeUnlockSheet: React.FC<EpisodeUnlockSheetProps> = ({
             </GlobalText>
           </View>
           <View style={styles.optionRight}>
-            <GlobalText style={[styles.optionPrice, { color: colors.brand.primary }]}>
-              {`₹${seriesPrice}`}
-            </GlobalText>
-            <GlobalText style={[styles.strikethrough, { color: colors.text.muted }]}>
-              {`₹${seriesOriginalPrice}`}
-            </GlobalText>
+            {purchaseLoading ? (
+              <ActivityIndicator size="small" color={colors.brand.primary} />
+            ) : (
+              <>
+                <GlobalText style={[styles.optionPrice, { color: colors.brand.primary }]}>
+                  {`₹${seriesPrice}`}
+                </GlobalText>
+                <GlobalText style={[styles.strikethrough, { color: colors.text.muted }]}>
+                  {`₹${seriesOriginalPrice}`}
+                </GlobalText>
+              </>
+            )}
           </View>
         </Pressable>
 

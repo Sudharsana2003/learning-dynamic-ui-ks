@@ -294,6 +294,12 @@ urlpatterns = [
         views.subscription_management_guidelines,
         name="subscription_management_guidelines",
     ),
+    # Store Product Management (Unified)
+    path(
+        "store-products/",
+        views.store_product_management,
+        name="store_product_management",
+    ),
     # Weekend Pass Management
     path(
         "weekend-passes/",

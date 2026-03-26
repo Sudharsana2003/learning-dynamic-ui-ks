@@ -2,12 +2,14 @@
 Integration tests for subscription API endpoints.
 
 Tests cover:
-- GET /api/payments/subscriptions/plans/ - List subscription plans
 - GET /api/payments/subscriptions/status/ - Get user subscription status
 - GET /api/payments/subscriptions/access/ - Check content access
 - POST /api/payments/subscriptions/restore/ - Restore purchases
 
 These tests use Django's test client with real database operations.
+
+Note: The old /api/payments/subscriptions/plans/ endpoint has been removed.
+Subscription products are now served via StoreProduct with product_type="subscription".
 """
 
 from datetime import timedelta
@@ -21,121 +23,55 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
-from payment_integration.models import SubscriptionPlan, UserSubscription
+from payment_integration.models import (
+    StoreProduct,
+    SubscriptionProductConfig,
+    UserSubscription,
+)
 
 User = get_user_model()
 
 
-class SubscriptionPlansAPITestCase(TestCase):
-    """Test subscription plans endpoint"""
-
-    def setUp(self):
-        """Set up test data"""
-        self.client = APIClient()
-        self.user = User.objects.create_user(
-            username="testuser",
-            email="test@example.com",
-            phone_number="+1234567890",
-            password="testpass123",
-        )
-
-        # Create test subscription plans
-        self.monthly_plan = SubscriptionPlan.objects.create(
-            name="Monthly Premium",
-            description="Unlock all content for 30 days",
-            price=Decimal("299.00"),
-            currency="INR",
-            billing_period="monthly",
-            monthly_coin_grant=50,
-            ad_free=True,
-            early_access=False,
-            exclusive_content=True,
-            revenuecat_entitlement_id="premium_access",
-            revenuecat_product_id="com.kadhaishorts.monthly",
-            is_active=True,
-            display_order=1,
-        )
-
-        self.yearly_plan = SubscriptionPlan.objects.create(
-            name="Yearly Premium",
-            description="Unlock all content for 1 year",
-            price=Decimal("2499.00"),
-            currency="INR",
-            billing_period="yearly",
-            monthly_coin_grant=100,
-            ad_free=True,
-            early_access=True,
-            exclusive_content=True,
-            revenuecat_entitlement_id="premium_access",
-            revenuecat_product_id="com.kadhaishorts.yearly",
-            is_active=True,
-            display_order=2,
-        )
-
-        self.inactive_plan = SubscriptionPlan.objects.create(
-            name="Legacy Plan",
-            description="Old plan no longer available",
-            price=Decimal("199.00"),
-            currency="INR",
-            billing_period="monthly",
-            revenuecat_entitlement_id="legacy_access",
-            revenuecat_product_id="com.kadhaishorts.legacy",
-            is_active=False,
-            display_order=99,
-        )
-
-    def test_list_subscription_plans_unauthenticated(self):
-        """Test listing plans works without authentication"""
-        response = self.client.get("/api/payments/subscriptions/plans/")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-    def test_list_subscription_plans_returns_active_only(self):
-        """Test only active plans are returned"""
-        response = self.client.get("/api/payments/subscriptions/plans/")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 2)
-
-        plan_names = [plan["name"] for plan in response.data]
-        self.assertIn("Monthly Premium", plan_names)
-        self.assertIn("Yearly Premium", plan_names)
-        self.assertNotIn("Legacy Plan", plan_names)
-
-    def test_list_subscription_plans_ordered_by_display_order(self):
-        """Test plans are returned in display order"""
-        response = self.client.get("/api/payments/subscriptions/plans/")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data[0]["name"], "Monthly Premium")
-        self.assertEqual(response.data[1]["name"], "Yearly Premium")
-
-    def test_subscription_plan_fields(self):
-        """Test plan response includes all expected fields"""
-        response = self.client.get("/api/payments/subscriptions/plans/")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-        plan = response.data[0]
-        expected_fields = [
-            "id",
-            "name",
-            "description",
-            "price",
-            "currency",
-            "billing_period",
-            "billing_period_display",
-            "monthly_coin_grant",
-            "ad_free",
-            "early_access",
-            "exclusive_content",
-            "revenuecat_product_id",
-            "revenuecat_entitlement_id",
-            "is_active",
-        ]
-
-        for field in expected_fields:
-            self.assertIn(field, plan, f"Missing field: {field}")
+def _create_subscription_product(
+    name="Monthly Premium",
+    description="Unlock all content for 30 days",
+    price=Decimal("299.00"),
+    currency="INR",
+    billing_period="monthly",
+    monthly_coin_grant=50,
+    ad_free=True,
+    early_access=False,
+    exclusive_content=True,
+    revenuecat_entitlement_id="premium_access",
+    revenuecat_product_id="com.kadhaishorts.monthly",
+    platform_store_id="",
+    is_active=True,
+    display_order=0,
+    product_id=None,
+):
+    """Helper to create a StoreProduct subscription with SubscriptionProductConfig."""
+    product = StoreProduct.objects.create(
+        product_id=product_id or revenuecat_product_id,
+        product_type="subscription",
+        name=name,
+        description=description,
+        price=price,
+        currency=currency,
+        revenuecat_product_id=revenuecat_product_id,
+        platform_store_id=platform_store_id or revenuecat_product_id,
+        is_active=is_active,
+        display_order=display_order,
+    )
+    config = SubscriptionProductConfig.objects.create(
+        store_product=product,
+        billing_period=billing_period,
+        monthly_coin_grant=monthly_coin_grant,
+        ad_free=ad_free,
+        early_access=early_access,
+        exclusive_content=exclusive_content,
+        revenuecat_entitlement_id=revenuecat_entitlement_id,
+    )
+    return product, config
 
 
 class SubscriptionStatusAPITestCase(TestCase):
@@ -152,20 +88,7 @@ class SubscriptionStatusAPITestCase(TestCase):
         )
         self.client.force_authenticate(user=self.user)
 
-        self.plan = SubscriptionPlan.objects.create(
-            name="Monthly Premium",
-            description="Unlock all content",
-            price=Decimal("299.00"),
-            currency="INR",
-            billing_period="monthly",
-            monthly_coin_grant=50,
-            ad_free=True,
-            early_access=False,
-            exclusive_content=True,
-            revenuecat_entitlement_id="premium_access",
-            revenuecat_product_id="com.kadhaishorts.monthly",
-            is_active=True,
-        )
+        self.product, self.sub_config = _create_subscription_product()
 
     def test_subscription_status_requires_authentication(self):
         """Test status endpoint requires authentication"""
@@ -188,7 +111,7 @@ class SubscriptionStatusAPITestCase(TestCase):
         """Test status when user has active subscription"""
         subscription = UserSubscription.objects.create(
             user=self.user,
-            plan=self.plan,
+            product=self.product,
             status="active",
             started_at=timezone.now() - timedelta(days=15),
             expires_at=timezone.now() + timedelta(days=15),
@@ -201,7 +124,7 @@ class SubscriptionStatusAPITestCase(TestCase):
         self.assertEqual(response.data["has_subscription"], True)
         self.assertEqual(response.data["subscription_id"], subscription.id)
         self.assertEqual(response.data["plan_name"], "Monthly Premium")
-        self.assertEqual(response.data["plan_id"], self.plan.id)
+        self.assertEqual(response.data["plan_id"], self.product.id)
         self.assertEqual(response.data["status"], "active")
         self.assertIn(response.data["days_remaining"], [14, 15])
         self.assertEqual(response.data["auto_renew"], True)
@@ -214,7 +137,7 @@ class SubscriptionStatusAPITestCase(TestCase):
         """Test status when user's subscription is expired"""
         UserSubscription.objects.create(
             user=self.user,
-            plan=self.plan,
+            product=self.product,
             status="expired",
             started_at=timezone.now() - timedelta(days=45),
             expires_at=timezone.now() - timedelta(days=15),
@@ -242,15 +165,9 @@ class ContentAccessAPITestCase(TestCase):
         )
         self.client.force_authenticate(user=self.user)
 
-        self.plan = SubscriptionPlan.objects.create(
-            name="Monthly Premium",
-            description="Unlock all content",
-            price=Decimal("299.00"),
-            currency="INR",
-            billing_period="monthly",
-            revenuecat_entitlement_id="premium_access",
-            revenuecat_product_id="com.kadhaishorts.monthly",
-            is_active=True,
+        self.product, self.sub_config = _create_subscription_product(
+            product_id="com.kadhaishorts.monthly.access",
+            revenuecat_product_id="com.kadhaishorts.monthly.access",
         )
 
     def test_content_access_requires_authentication(self):
@@ -273,7 +190,7 @@ class ContentAccessAPITestCase(TestCase):
         """Test access check when user has active subscription"""
         UserSubscription.objects.create(
             user=self.user,
-            plan=self.plan,
+            product=self.product,
             status="active",
             started_at=timezone.now() - timedelta(days=10),
             expires_at=timezone.now() + timedelta(days=20),
@@ -303,15 +220,10 @@ class RestorePurchasesAPITestCase(TestCase):
         )
         self.client.force_authenticate(user=self.user)
 
-        self.plan = SubscriptionPlan.objects.create(
-            name="Monthly Premium",
-            description="Unlock all content",
-            price=Decimal("299.00"),
-            currency="INR",
-            billing_period="monthly",
-            revenuecat_entitlement_id="premium_access",
-            revenuecat_product_id="com.kadhaishorts.monthly",
-            is_active=True,
+        self.product, self.sub_config = _create_subscription_product(
+            product_id="com.kadhaishorts.monthly.restore",
+            revenuecat_product_id="com.kadhaishorts.monthly.restore",
+            platform_store_id="com.kadhaishorts.monthly.restore",
         )
 
     def test_restore_requires_authentication(self):
@@ -348,7 +260,7 @@ class RestorePurchasesAPITestCase(TestCase):
                 "entitlements": {
                     "active": {
                         "premium_access": {
-                            "product_identifier": "com.kadhaishorts.monthly",
+                            "product_identifier": "com.kadhaishorts.monthly.restore",
                             "expires_date": expires_date,
                         }
                     }
@@ -368,7 +280,7 @@ class RestorePurchasesAPITestCase(TestCase):
 
             # Verify subscription was created in database
             subscription = UserSubscription.objects.filter(
-                user=self.user, plan=self.plan, status="active"
+                user=self.user, product=self.product, status="active"
             ).first()
             self.assertIsNotNone(subscription)
 
@@ -387,15 +299,9 @@ class SubscriptionEdgeCasesTestCase(TestCase):
         )
         self.client.force_authenticate(user=self.user)
 
-        self.plan = SubscriptionPlan.objects.create(
-            name="Monthly Premium",
-            description="Unlock all content",
-            price=Decimal("299.00"),
-            currency="INR",
-            billing_period="monthly",
-            revenuecat_entitlement_id="premium_access",
-            revenuecat_product_id="com.kadhaishorts.monthly",
-            is_active=True,
+        self.product, self.sub_config = _create_subscription_product(
+            product_id="com.kadhaishorts.monthly.edge",
+            revenuecat_product_id="com.kadhaishorts.monthly.edge",
         )
 
     def test_multiple_subscriptions_returns_latest_active(self):
@@ -403,7 +309,7 @@ class SubscriptionEdgeCasesTestCase(TestCase):
         # Create an old expired subscription
         UserSubscription.objects.create(
             user=self.user,
-            plan=self.plan,
+            product=self.product,
             status="expired",
             started_at=timezone.now() - timedelta(days=90),
             expires_at=timezone.now() - timedelta(days=60),
@@ -413,7 +319,7 @@ class SubscriptionEdgeCasesTestCase(TestCase):
         # Create current active subscription
         active_sub = UserSubscription.objects.create(
             user=self.user,
-            plan=self.plan,
+            product=self.product,
             status="active",
             started_at=timezone.now() - timedelta(days=10),
             expires_at=timezone.now() + timedelta(days=20),
@@ -430,7 +336,7 @@ class SubscriptionEdgeCasesTestCase(TestCase):
         """Test subscription in grace period still grants access"""
         UserSubscription.objects.create(
             user=self.user,
-            plan=self.plan,
+            product=self.product,
             status="grace_period",
             started_at=timezone.now() - timedelta(days=30),
             expires_at=timezone.now() + timedelta(days=3),
@@ -449,7 +355,7 @@ class SubscriptionEdgeCasesTestCase(TestCase):
         """Test cancelled subscription with future expiry still has access"""
         UserSubscription.objects.create(
             user=self.user,
-            plan=self.plan,
+            product=self.product,
             status="cancelled",
             started_at=timezone.now() - timedelta(days=10),
             expires_at=timezone.now() + timedelta(days=20),

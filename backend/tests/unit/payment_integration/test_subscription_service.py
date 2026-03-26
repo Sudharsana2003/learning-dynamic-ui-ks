@@ -1,5 +1,6 @@
 """
-Pytest unit tests for payment_integration/services.py SubscriptionService.
+Pytest unit tests for payment_integration/services.py UnifiedPurchaseService
+subscription-related methods.
 
 Tests cover:
 - Subscription creation and renewal
@@ -22,16 +23,16 @@ import pytest
 
 from django.utils import timezone
 
-from payment_integration.services import BILLING_PERIOD_DAYS, SubscriptionService
+from payment_integration.services import BILLING_PERIOD_DAYS, UnifiedPurchaseService
 
 
 @pytest.mark.django_db
 class TestGetActiveSubscription:
-    """Test SubscriptionService.get_active_subscription() method"""
+    """Test UnifiedPurchaseService.get_active_subscription() method"""
 
     def test_get_active_subscription_found(self):
         """Test getting active subscription when one exists"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
         mock_user = Mock()
 
         mock_subscription = Mock()
@@ -54,7 +55,7 @@ class TestGetActiveSubscription:
 
     def test_get_active_subscription_none(self):
         """Test getting active subscription when none exists"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
         mock_user = Mock()
 
         with patch(
@@ -71,11 +72,11 @@ class TestGetActiveSubscription:
 
 @pytest.mark.django_db
 class TestHasActiveSubscription:
-    """Test SubscriptionService.has_active_subscription() method"""
+    """Test UnifiedPurchaseService.has_active_subscription() method"""
 
     def test_has_active_subscription_true(self):
         """Test returns True when user has active subscription"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
         mock_user = Mock()
 
         with patch.object(
@@ -88,7 +89,7 @@ class TestHasActiveSubscription:
 
     def test_has_active_subscription_false(self):
         """Test returns False when user has no active subscription"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
         mock_user = Mock()
 
         with patch.object(
@@ -102,27 +103,31 @@ class TestHasActiveSubscription:
 
 @pytest.mark.django_db
 class TestGetSubscriptionStatus:
-    """Test SubscriptionService.get_subscription_status() method"""
+    """Test UnifiedPurchaseService.get_subscription_status() method"""
 
     def test_get_subscription_status_active(self):
         """Test getting status for active subscription"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
         mock_user = Mock()
 
-        mock_plan = Mock()
-        mock_plan.name = "Monthly Premium"
-        mock_plan.id = 1
-        mock_plan.ad_free = True
-        mock_plan.early_access = False
-        mock_plan.exclusive_content = True
-        mock_plan.monthly_coin_grant = 50
+        # Mock subscription config
+        mock_sub_config = Mock()
+        mock_sub_config.ad_free = True
+        mock_sub_config.early_access = False
+        mock_sub_config.exclusive_content = True
+        mock_sub_config.monthly_coin_grant = 50
+
+        mock_product = Mock()
+        mock_product.name = "Monthly Premium"
+        mock_product.id = 1
+        mock_product.subscription_configs.first.return_value = mock_sub_config
 
         expires_at = timezone.now() + timedelta(days=15)
         started_at = timezone.now() - timedelta(days=15)
 
         mock_subscription = Mock()
         mock_subscription.id = 123
-        mock_subscription.plan = mock_plan
+        mock_subscription.product = mock_product
         mock_subscription.status = "active"
         mock_subscription.started_at = started_at
         mock_subscription.expires_at = expires_at
@@ -145,7 +150,7 @@ class TestGetSubscriptionStatus:
 
     def test_get_subscription_status_none(self):
         """Test getting status when no subscription exists"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
         mock_user = Mock()
 
         with patch.object(service, "get_active_subscription", return_value=None):
@@ -163,19 +168,22 @@ class TestGetSubscriptionStatus:
 
 @pytest.mark.django_db
 class TestCreateSubscription:
-    """Test SubscriptionService.create_subscription() method"""
+    """Test UnifiedPurchaseService.create_subscription() method"""
 
     def test_create_subscription_new_user(self):
         """Test creating subscription for user with no existing subscription"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
 
         mock_user = Mock()
         mock_user.email = "user@example.com"
 
-        mock_plan = Mock()
-        mock_plan.id = 1
-        mock_plan.name = "Monthly Premium"
-        mock_plan.billing_period = "monthly"
+        mock_sub_config = Mock()
+        mock_sub_config.billing_period = "monthly"
+
+        mock_product = Mock()
+        mock_product.id = 1
+        mock_product.name = "Monthly Premium"
+        mock_product.subscription_configs.first.return_value = mock_sub_config
 
         mock_subscription = Mock()
         mock_subscription.id = 123
@@ -188,7 +196,7 @@ class TestCreateSubscription:
 
                 result = service.create_subscription(
                     user=mock_user,
-                    plan=mock_plan,
+                    product=mock_product,
                     revenuecat_subscriber_id="rc_123",
                     original_transaction_id="txn_456",
                 )
@@ -198,23 +206,27 @@ class TestCreateSubscription:
 
                 call_kwargs = mock_create.call_args[1]
                 assert call_kwargs["user"] == mock_user
-                assert call_kwargs["plan"] == mock_plan
+                assert call_kwargs["product"] == mock_product
                 assert call_kwargs["status"] == "active"
                 assert call_kwargs["revenuecat_subscriber_id"] == "rc_123"
                 assert call_kwargs["original_transaction_id"] == "txn_456"
                 assert call_kwargs["auto_renew"] is True
 
-    def test_create_subscription_extends_existing_same_plan(self):
-        """Test creating subscription extends existing subscription for same plan"""
-        service = SubscriptionService()
+    def test_create_subscription_extends_existing_same_product(self):
+        """Test creating subscription extends existing subscription for same product"""
+        service = UnifiedPurchaseService()
 
         mock_user = Mock()
-        mock_plan = Mock()
-        mock_plan.id = 1
-        mock_plan.billing_period = "monthly"
+
+        mock_sub_config = Mock()
+        mock_sub_config.billing_period = "monthly"
+
+        mock_product = Mock()
+        mock_product.id = 1
+        mock_product.subscription_configs.first.return_value = mock_sub_config
 
         existing_subscription = Mock()
-        existing_subscription.plan_id = 1
+        existing_subscription.product_id = 1
         existing_subscription.expires_at = timezone.now() + timedelta(days=10)
 
         new_expires = timezone.now() + timedelta(days=40)
@@ -224,7 +236,7 @@ class TestCreateSubscription:
         ):
             result = service.create_subscription(
                 user=mock_user,
-                plan=mock_plan,
+                product=mock_product,
                 expires_at=new_expires,
             )
 
@@ -233,20 +245,23 @@ class TestCreateSubscription:
             assert existing_subscription.auto_renew is True
             existing_subscription.save.assert_called_once()
 
-    def test_create_subscription_cancels_existing_different_plan(self):
-        """Test creating subscription cancels existing subscription for different plan"""
-        service = SubscriptionService()
+    def test_create_subscription_cancels_existing_different_product(self):
+        """Test creating subscription cancels existing subscription for different product"""
+        service = UnifiedPurchaseService()
 
         mock_user = Mock()
         mock_user.email = "user@example.com"
 
-        mock_plan = Mock()
-        mock_plan.id = 2  # Different plan
-        mock_plan.name = "Yearly Premium"
-        mock_plan.billing_period = "yearly"
+        mock_sub_config = Mock()
+        mock_sub_config.billing_period = "yearly"
+
+        mock_product = Mock()
+        mock_product.id = 2  # Different product
+        mock_product.name = "Yearly Premium"
+        mock_product.subscription_configs.first.return_value = mock_sub_config
 
         existing_subscription = Mock()
-        existing_subscription.plan_id = 1  # Original plan
+        existing_subscription.product_id = 1  # Original product
         existing_subscription.status = "active"
 
         new_subscription = Mock()
@@ -262,7 +277,7 @@ class TestCreateSubscription:
 
                 result = service.create_subscription(
                     user=mock_user,
-                    plan=mock_plan,
+                    product=mock_product,
                 )
 
                 # Old subscription should be cancelled
@@ -276,15 +291,18 @@ class TestCreateSubscription:
 
     def test_create_subscription_calculates_expiry_from_billing_period(self):
         """Test expiry is calculated from billing period if not provided"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
 
         mock_user = Mock()
         mock_user.email = "user@example.com"
 
-        mock_plan = Mock()
-        mock_plan.id = 1
-        mock_plan.name = "Monthly Premium"
-        mock_plan.billing_period = "monthly"
+        mock_sub_config = Mock()
+        mock_sub_config.billing_period = "monthly"
+
+        mock_product = Mock()
+        mock_product.id = 1
+        mock_product.name = "Monthly Premium"
+        mock_product.subscription_configs.first.return_value = mock_sub_config
 
         mock_subscription = Mock()
 
@@ -294,7 +312,7 @@ class TestCreateSubscription:
             ) as mock_create:
                 mock_create.return_value = mock_subscription
 
-                service.create_subscription(user=mock_user, plan=mock_plan)
+                service.create_subscription(user=mock_user, product=mock_product)
 
                 call_kwargs = mock_create.call_args[1]
                 # Should be approximately 30 days from now
@@ -307,16 +325,22 @@ class TestCreateSubscription:
 
 @pytest.mark.django_db
 class TestRenewSubscription:
-    """Test SubscriptionService.renew_subscription() method"""
+    """Test UnifiedPurchaseService.renew_subscription() method"""
 
     def test_renew_subscription_with_new_expiry(self):
         """Test renewing subscription with explicit new expiry date"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
+
+        mock_sub_config = Mock()
+        mock_sub_config.billing_period = "monthly"
+
+        mock_product = Mock()
+        mock_product.subscription_configs.first.return_value = mock_sub_config
 
         mock_subscription = Mock()
         mock_subscription.id = 123
         mock_subscription.user.email = "user@example.com"
-        mock_subscription.plan.billing_period = "monthly"
+        mock_subscription.product = mock_product
         mock_subscription.expires_at = timezone.now() + timedelta(days=5)
 
         new_expiry = timezone.now() + timedelta(days=35)
@@ -331,17 +355,20 @@ class TestRenewSubscription:
 
     def test_renew_subscription_calculates_expiry(self):
         """Test renewing subscription calculates expiry from billing period"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
 
         current_expiry = timezone.now() + timedelta(days=5)
 
-        mock_plan = Mock()
-        mock_plan.billing_period = "monthly"
+        mock_sub_config = Mock()
+        mock_sub_config.billing_period = "monthly"
+
+        mock_product = Mock()
+        mock_product.subscription_configs.first.return_value = mock_sub_config
 
         mock_subscription = Mock()
         mock_subscription.id = 123
         mock_subscription.user.email = "user@example.com"
-        mock_subscription.plan = mock_plan
+        mock_subscription.product = mock_product
         mock_subscription.expires_at = current_expiry
 
         result = service.renew_subscription(mock_subscription, None)
@@ -355,11 +382,11 @@ class TestRenewSubscription:
 
 @pytest.mark.django_db
 class TestCancelSubscription:
-    """Test SubscriptionService.cancel_subscription() method"""
+    """Test UnifiedPurchaseService.cancel_subscription() method"""
 
     def test_cancel_subscription_deferred(self):
         """Test cancelling subscription to expire at end of period"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
 
         original_expiry = timezone.now() + timedelta(days=15)
 
@@ -380,7 +407,7 @@ class TestCancelSubscription:
 
     def test_cancel_subscription_immediate(self):
         """Test cancelling subscription immediately"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
 
         mock_subscription = Mock()
         mock_subscription.id = 123
@@ -402,11 +429,11 @@ class TestCancelSubscription:
 
 @pytest.mark.django_db
 class TestExpireSubscription:
-    """Test SubscriptionService.expire_subscription() method"""
+    """Test UnifiedPurchaseService.expire_subscription() method"""
 
     def test_expire_subscription(self):
         """Test expiring a subscription"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
 
         mock_subscription = Mock()
         mock_subscription.id = 123
@@ -422,11 +449,11 @@ class TestExpireSubscription:
 
 @pytest.mark.django_db
 class TestSetGracePeriod:
-    """Test SubscriptionService.set_grace_period() method"""
+    """Test UnifiedPurchaseService.set_grace_period() method"""
 
     def test_set_grace_period(self):
         """Test setting subscription to grace period"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
 
         mock_subscription = Mock()
         mock_subscription.id = 123
@@ -441,20 +468,20 @@ class TestSetGracePeriod:
 
 @pytest.mark.django_db
 class TestCheckContentAccess:
-    """Test SubscriptionService.check_content_access() method"""
+    """Test UnifiedPurchaseService.check_content_access() method"""
 
     def test_check_content_access_with_subscription(self):
         """Test content access check with active subscription"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
         mock_user = Mock()
 
         expires_at = timezone.now() + timedelta(days=15)
 
-        mock_plan = Mock()
-        mock_plan.name = "Monthly Premium"
+        mock_product = Mock()
+        mock_product.name = "Monthly Premium"
 
         mock_subscription = Mock()
-        mock_subscription.plan = mock_plan
+        mock_subscription.product = mock_product
         mock_subscription.expires_at = expires_at
 
         with patch.object(
@@ -469,7 +496,7 @@ class TestCheckContentAccess:
 
     def test_check_content_access_without_subscription(self):
         """Test content access check without subscription"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
         mock_user = Mock()
 
         with patch.object(service, "get_active_subscription", return_value=None):
@@ -483,16 +510,16 @@ class TestCheckContentAccess:
 
 @pytest.mark.django_db
 class TestGetSubscriptionHistory:
-    """Test SubscriptionService.get_subscription_history() method"""
+    """Test UnifiedPurchaseService.get_subscription_history() method"""
 
     def test_get_subscription_history(self):
         """Test getting subscription history"""
-        service = SubscriptionService()
+        service = UnifiedPurchaseService()
         mock_user = Mock()
 
-        mock_plan = Mock()
-        mock_plan.name = "Monthly Premium"
-        mock_plan.id = 1
+        mock_product = Mock()
+        mock_product.name = "Monthly Premium"
+        mock_product.id = 1
 
         started_at = timezone.now() - timedelta(days=60)
         expires_at = timezone.now() - timedelta(days=30)
@@ -500,7 +527,7 @@ class TestGetSubscriptionHistory:
 
         mock_subscription = Mock()
         mock_subscription.id = 123
-        mock_subscription.plan = mock_plan
+        mock_subscription.product = mock_product
         mock_subscription.status = "expired"
         mock_subscription.started_at = started_at
         mock_subscription.expires_at = expires_at
@@ -540,13 +567,13 @@ class TestBillingPeriodDays:
 
 
 @pytest.mark.django_db
-class TestSubscriptionServiceInitialization:
-    """Test SubscriptionService initialization"""
+class TestUnifiedPurchaseServiceInitialization:
+    """Test UnifiedPurchaseService initialization"""
 
     def test_service_initializes_with_revenuecat(self):
         """Test service initializes RevenueCat client"""
         with patch("payment_integration.services.RevenueCatService") as mock_revenuecat:
-            service = SubscriptionService()
+            service = UnifiedPurchaseService()
 
             mock_revenuecat.assert_called_once()
             assert service.revenuecat is not None

@@ -41,6 +41,7 @@ import VideoLoadingScreen from '../components/video/VideoLoadingScreen';
 import PlaylistIcon from '@assets/videoPlayer/episodPlayIcon.svg';
 import EpisodesModalEnhanced from '@components/video/EpisodesModalEnhanced';
 import EpisodeUnlockSheet from '@components/video/EpisodeUnlockSheet';
+import { ContentPurchaseService } from '@/services/ContentPurchaseService';
 import UnlockEpisodeModal from '@components/video/UnlockEpisodeModal';
 import UnlockSuccessModal from '@components/video/UnlockSuccessModal';
 import VideoErrorModal from '@components/video/VideoErrorModal';
@@ -294,6 +295,7 @@ const VideoScreen = ({
   const [episodesInitialTab, setEpisodesInitialTab] = useState<'synopsis' | 'episodes'>('episodes');
   const [languageVisible, setLanguageVisible] = useState(false);
   const [episodeUnlockSheetVisible, setEpisodeUnlockSheetVisible] = useState(false);
+  const [contentPurchaseLoading, setContentPurchaseLoading] = useState(false);
   // selectedLanguage now comes from context - see useUserPreferences below
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
 
@@ -2107,6 +2109,54 @@ const VideoScreen = ({
     modalStateMachine.transitionToModal('unlock', currentEpisode);
   };
 
+  // Handle content purchase (episode or series unlock via IAP)
+  const handleContentPurchase = async (type: 'episode' | 'series') => {
+    const ep = currentEpisode;
+    const showObj = ep?.show || episodes[0]?.show;
+    if (!ep || !showObj) return;
+
+    const platformStoreId = type === 'episode' ? 'episode_unlock_2' : 'series_unlock_15';
+
+    setContentPurchaseLoading(true);
+    try {
+      const result = await ContentPurchaseService.purchaseContent({
+        platformStoreId,
+        episodeId: type === 'episode' ? ep.id : undefined,
+        showId: showObj.id,
+      });
+
+      if (result.success) {
+        setEpisodeUnlockSheetVisible(false);
+
+        if (type === 'series') {
+          // Unlock all episodes in state
+          episodes.forEach((episode: any) => {
+            if (episode.locked) {
+              markEpisodeUnlocked?.(episode.id);
+            }
+          });
+        } else {
+          markEpisodeUnlocked?.(ep.id);
+        }
+
+        // Refresh playback data to get stream URL
+        await refreshPlaybackData?.(ep.id);
+      } else if (result.error && !result.error.includes('cancelled')) {
+        handleError(new Error(result.error), 'VideoScreen.handleContentPurchase', {
+          showAlert: true,
+          fallbackMessage: result.error,
+        });
+      }
+    } catch (error: any) {
+      handleError(error, 'VideoScreen.handleContentPurchase', {
+        showAlert: true,
+        fallbackMessage: 'Failed to complete purchase. Please try again.',
+      });
+    } finally {
+      setContentPurchaseLoading(false);
+    }
+  };
+
   const handleOpenEpisodesList = () => {
     setEpisodesVisible(true);
   };
@@ -2851,9 +2901,6 @@ const VideoScreen = ({
             const epIndex = episodes.findIndex((e: any) => e.id === ep?.id);
             const epNumber = epIndex >= 0 ? epIndex + 1 : (ep?.episode_number ?? 1);
             const total = episodes.length;
-            const epPrice = ep?.coin_cost ?? 2;
-            const seriesOriginal = total * epPrice;
-            const seriesPrice = Math.round(seriesOriginal * 0.25);
             return (
               <EpisodeUnlockSheet
                 visible={episodeUnlockSheetVisible}
@@ -2865,13 +2912,14 @@ const VideoScreen = ({
                 description={showObj?.description ?? ep?.name ?? ''}
                 ticketBalance={0}
                 freeEpisodeCount={5}
-                episodePrice={epPrice}
-                seriesPrice={seriesPrice}
-                seriesOriginalPrice={seriesOriginal}
+                episodePrice={2}
+                seriesPrice={15}
+                seriesOriginalPrice={total * 2}
                 seriesDiscountPercent={75}
-                onUnlockEpisode={() => setEpisodeUnlockSheetVisible(false)}
-                onUnlockSeries={() => setEpisodeUnlockSheetVisible(false)}
+                onUnlockEpisode={() => handleContentPurchase('episode')}
+                onUnlockSeries={() => handleContentPurchase('series')}
                 onReferFriends={() => setEpisodeUnlockSheetVisible(false)}
+                purchaseLoading={contentPurchaseLoading}
               />
             );
           })()}

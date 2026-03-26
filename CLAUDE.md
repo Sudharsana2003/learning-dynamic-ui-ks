@@ -13,7 +13,7 @@ Kadhai Shorts is a cross-platform video streaming platform for short-form conten
 - Cache: MMKV (react-native-mmkv) with in-memory Map fallback for Expo Go
 - Storage: Azure Blob Storage, PostgreSQL (prod), SQLite (dev)
 - Analytics: PostHog (40 events, 27 auto-enriched properties)
-- Payments: RevenueCat integration with coin-based economy
+- Payments: RevenueCat integration with coin-based economy + direct IAP content purchases
 
 ## Common Commands
 
@@ -280,6 +280,63 @@ Key files:
 - `frontend/src/services/PurchaseService.ts` — Purchase orchestration
 - `frontend/src/api/payment.ts` — `verifyPurchase()` API function
 
+### 12. IAP Content Purchase (Episode/Series Unlock)
+**Separate from the coin economy.** Direct real-money IAP via RevenueCat for per-episode or full-series unlock.
+
+**Three mutually exclusive monetization modes (only one enabled at a time):**
+- **Coin economy** (`enable_coin_system`): locks episodes where `coin_cost > 0`, unlocks via coin spend
+- **IAP content purchase** (`enable_show_level_unlock`): locks episodes at global position > 5, unlocks via ₹2/episode or ₹15/series IAP
+- **Subscription/Membership** (`enable_membership`): premium access via subscription plan
+
+**Packages (seeded via migration):**
+```
+episode_unlock_2  — ₹2 per episode (platform_store_id: episode_unlock_2)
+series_unlock_15  — ₹15 full series (platform_store_id: series_unlock_15)
+```
+
+**"First 5 free" rule:**
+- Uses **global episode position** across all seasons (ordered by season_number, episode_number)
+- NOT per-season `episode_number` — e.g., S1 has 3 eps + S2 has 10 eps → eps 1-5 globally are free, ep 6+ locked
+- Computed in `EpisodeListSerializer._get_global_episode_index()` (request-level cached)
+
+**Access control flow (IAP path):**
+```
+Episode global position <= 5 → FREE (no lock)
+Episode global position > 5 →
+  ├─ ContentPurchaseOrder exists (series or episode)? → UNLOCKED
+  ├─ UserEpisodeUnlock record exists (method=promotion)? → UNLOCKED
+  └─ Otherwise → LOCKED (show EpisodeUnlockSheet)
+```
+
+**Frontend flow:**
+```
+VideoScreen detects locked episode
+  → isTicketMode? (showLevelUnlockEnabled && !coinSystemEnabled && !membershipEnabled)
+  → YES: show EpisodeUnlockSheet (₹2 episode / ₹15 series)
+  → User taps plan → ContentPurchaseService.purchaseContent()
+    → RevenueCat SDK purchase → verifyContentPurchase() backend call
+    → Backend creates ContentPurchaseOrder + UserEpisodeUnlock records
+    → Frontend marks episodes unlocked in state + refreshes playback
+```
+
+**Key rules:**
+- Only ONE monetization flag should be enabled at a time (coin OR IAP OR subscription)
+- `coin_cost` is ONLY for coin economy — IAP episodes can have `coin_cost=0` and still be locked
+- `is_valid_unlock()` invalidates `method=free` unlock records on IAP-locked episodes (global pos > 5)
+- Stream view auto-unlock only fires when `access_reason == "Free episode"` (truly free under all systems)
+- Idempotent: both client verify and webhook call `ContentPurchaseService.find_or_create_and_complete_purchase()`
+
+**Key files:**
+- `backend/payment_integration/models.py` — `ContentPurchasePackage`, `ContentPurchaseOrder`
+- `backend/payment_integration/services.py` — `ContentPurchaseService`
+- `backend/payment_integration/views.py` — `ContentPurchaseVerifyView`, `ContentPurchasePackagesView`
+- `backend/user_progress/serializers.py` — `get_locked()` dual-system logic
+- `backend/user_progress/services.py` — `check_episode_access()` IAP path
+- `backend/user_progress/models.py` — `is_valid_unlock()` IAP-aware validation
+- `frontend/src/services/ContentPurchaseService.ts` — RevenueCat IAP flow
+- `frontend/src/components/video/EpisodeUnlockSheet.tsx` — Purchase UI
+- `frontend/src/api/payment.ts` — `verifyContentPurchase()`, `getContentPurchasePackages()`
+
 ## Key Gotchas
 
 1. **Django scripts outside manage.py**: Set `DJANGO_SETTINGS_MODULE=core.settings`
@@ -293,6 +350,8 @@ Key files:
 9. **Module-level caches**: Use `Map` outside component for data that must survive unmount/remount cycles (e.g., `showEpisodesCache` in EpisodesModalEnhanced)
 10. **Android OOM with multiple players**: Never call `replaceAsync` on more than 1 non-active player — each HLS player allocates native decoder memory. With `windowSize=5`, pre-warm only N+1 via `isNextVideo` prop
 11. **Video pre-warm flow**: `isNextVideo` computed in VideoFeedItem → VideoScreen polls cache → `replaceAsync` on N+1 player → `preLoadedUrlRef` tracks loaded URL → skip duplicate on activation
+12. **IAP vs Coin locking are independent**: `coin_cost` is coin economy ONLY. IAP uses global episode position > 5. An episode with `coin_cost=0` can still be IAP-locked. Never use `coin_cost` to determine IAP lock state
+13. **Free unlock records + IAP**: `UserEpisodeUnlock(method=free)` is invalid on IAP-locked episodes (global pos > 5). Stream view only auto-creates free records when `access_reason == "Free episode"`
 
 ## Cache Architecture (Frontend)
 
@@ -316,3 +375,5 @@ frontend/src/hooks/
 ## Feature Documentation
 
 - [Bookmark (Follow / My List) Feature](docs/BOOKMARK_FEATURE.md) – Flow documentation for the bookmark/follow feature including user flows, API reference, error handling, and key files
+- [Payment Flow](docs/payment-flow.md) – Coin purchase architecture (RevenueCat webhook + client verify)
+- IAP Content Purchase – See section 12 in Critical Patterns above. Episode/series unlock via direct IAP, independent from coin system

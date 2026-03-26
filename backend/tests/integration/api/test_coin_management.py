@@ -14,9 +14,39 @@ from django.test import TestCase
 from django.utils import timezone
 
 from coin_management.models import CoinTransaction, UserCoin
-from payment_integration.models import CoinPackage
+from payment_integration.models import CoinProductConfig, StoreProduct
 
 User = get_user_model()
+
+
+def _create_coin_product(
+    name="Test Package",
+    coins=100,
+    bonus_coins=0,
+    price=Decimal("4.99"),
+    currency="USD",
+    revenuecat_product_id="package_default",
+    platform_store_id="",
+    is_active=True,
+    product_id=None,
+):
+    """Helper to create a StoreProduct coin package with CoinProductConfig."""
+    product = StoreProduct.objects.create(
+        product_id=product_id or revenuecat_product_id,
+        product_type="coin_package",
+        name=name,
+        price=price,
+        currency=currency,
+        revenuecat_product_id=revenuecat_product_id,
+        platform_store_id=platform_store_id or revenuecat_product_id,
+        is_active=is_active,
+    )
+    config = CoinProductConfig.objects.create(
+        store_product=product,
+        coins=coins,
+        bonus_coins=bonus_coins,
+    )
+    return product, config
 
 
 class CoinTransactionAPITestCase(TestCase):
@@ -115,29 +145,27 @@ class CoinPackageAPITestCase(TestCase):
     @patch("payment_integration.views.is_feature_enabled", return_value=True)
     def test_get_coin_packages_success(self, mock_feature):
         """Test getting active coin packages"""
-        CoinPackage.objects.create(
+        _create_coin_product(
             name="Package 1",
             coins=100,
             price=Decimal("4.99"),
-            currency="USD",
             revenuecat_product_id="package_1",
-            is_active=True,
+            product_id="package_1",
         )
-        CoinPackage.objects.create(
+        _create_coin_product(
             name="Package 2",
             coins=500,
             price=Decimal("19.99"),
-            currency="USD",
             revenuecat_product_id="package_2",
-            is_active=True,
+            product_id="package_2",
         )
         # Inactive package should not appear
-        CoinPackage.objects.create(
+        _create_coin_product(
             name="Package 3",
             coins=1000,
             price=Decimal("39.99"),
-            currency="USD",
             revenuecat_product_id="package_3",
+            product_id="package_3",
             is_active=False,
         )
 

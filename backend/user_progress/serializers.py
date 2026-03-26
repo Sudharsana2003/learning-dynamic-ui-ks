@@ -270,28 +270,56 @@ class EpisodeListSerializer(serializers.ModelSerializer):
     def get_locked(self, obj):
         """
         Determine if episode is locked for the current user.
-        Returns False if:
-        - Episode coin_cost is 0 (free episode)
-        - User has active subscription (premium access)
-        - User has unlocked this episode (exists in UserEpisodeUnlock)
+
+        Three mutually exclusive monetization modes (only one active at a time):
+        1. Coin economy (`enable_coin_system`): locked if coin_cost > 0
+        2. IAP content purchase (`enable_show_level_unlock`): locked if global position > 5
+        3. Subscription (`enable_membership`): premium access bypasses all locks
         """
-        # If coin_cost is 0, episode is free (unlocked)
-        if obj.coin_cost == 0:
+        from core.feature_flags import is_feature_enabled
+
+        coin_system_enabled = is_feature_enabled("enable_coin_system")
+        iap_enabled = is_feature_enabled("enable_show_level_unlock")
+        request = self.context.get("request")
+
+        # Determine if episode needs locking under each system
+        coin_locked = coin_system_enabled and obj.coin_cost > 0
+        # IAP uses global episode position across all seasons (not per-season episode_number)
+        iap_locked = False
+        if iap_enabled:
+            global_index = self._get_global_episode_index(request, obj)
+            iap_locked = global_index > 5
+
+        # If neither system locks this episode, it's free
+        if not coin_locked and not iap_locked:
             return False
 
-        # Check if user has unlocked this episode
-        request = self.context.get("request")
-        if request and hasattr(request, "user") and request.user.is_authenticated:
-            # Check subscription status (cached per request to avoid N+1 queries)
-            has_subscription = self._get_cached_subscription_status(request)
-            if has_subscription:
+        if (
+            not request
+            or not hasattr(request, "user")
+            or not request.user.is_authenticated
+        ):
+            return True
+
+        # Check subscription (bypasses everything)
+        has_subscription = self._get_cached_subscription_status(request)
+        if has_subscription:
+            return False
+
+        # Check existing episode unlocks (covers both coin unlocks and IAP-created unlocks)
+        unlocked_episode_ids = self._get_cached_unlocked_episodes(request)
+        if obj.id in unlocked_episode_ids:
+            return False
+
+        # Check IAP content purchases (series or episode)
+        if iap_locked:
+            content_purchased = self._get_cached_content_purchases(request)
+            if obj.show_id in content_purchased["series_ids"]:
+                return False
+            if obj.id in content_purchased["episode_ids"]:
                 return False
 
-            # Check episode unlock status (cached per request to avoid N+1 queries)
-            unlocked_episode_ids = self._get_cached_unlocked_episodes(request)
-            return obj.id not in unlocked_episode_ids
-
-        # If no authenticated user context, assume locked if coin_cost > 0
+        # Still locked
         return True
 
     def _get_cached_subscription_status(self, request):
@@ -306,9 +334,11 @@ class EpisodeListSerializer(serializers.ModelSerializer):
             return getattr(request, cache_key)
 
         # Query subscription status once
-        from payment_integration.services import SubscriptionService
+        from payment_integration.services import UnifiedPurchaseService
 
-        has_subscription = SubscriptionService().has_active_subscription(request.user)
+        has_subscription = UnifiedPurchaseService().has_active_subscription(
+            request.user
+        )
 
         # Cache on request object
         setattr(request, cache_key, has_subscription)
@@ -338,6 +368,65 @@ class EpisodeListSerializer(serializers.ModelSerializer):
         setattr(request, cache_key, unlocked_ids)
 
         return unlocked_ids
+
+    def _get_global_episode_index(self, request, obj):
+        """
+        Get 1-based global position of an episode within its show,
+        ordered by season number then episode number.
+        Cached per request to avoid repeated queries.
+        """
+        cache_key = f"_kadhai_episode_order_{obj.show_id}"
+
+        if request and hasattr(request, cache_key):
+            order_map = getattr(request, cache_key)
+        else:
+            from contents.models import Episode
+
+            episode_ids = list(
+                Episode.objects.filter(show_id=obj.show_id, is_active=True)
+                .order_by("season__number", "episode_number")
+                .values_list("id", flat=True)
+            )
+            order_map = {eid: idx + 1 for idx, eid in enumerate(episode_ids)}
+            if request:
+                setattr(request, cache_key, order_map)
+
+        return order_map.get(obj.id, 999)
+
+    def _get_cached_content_purchases(self, request):
+        """
+        Get content purchase data with request-level caching.
+        Returns dict with series_ids and episode_ids that user has purchased.
+        """
+        cache_key = "_kadhai_content_purchases"
+
+        if hasattr(request, cache_key):
+            return getattr(request, cache_key)
+
+        from payment_integration.models import ContentPurchaseOrder
+
+        # Get completed series purchases
+        series_ids = set(
+            ContentPurchaseOrder.objects.filter(
+                user=request.user,
+                product__product_type="series_unlock",
+                status="completed",
+            ).values_list("show_id", flat=True)
+        )
+
+        # Get completed episode purchases
+        episode_ids = set(
+            ContentPurchaseOrder.objects.filter(
+                user=request.user,
+                product__product_type="episode_unlock",
+                status="completed",
+            ).values_list("episode_id", flat=True)
+        )
+
+        result = {"series_ids": series_ids, "episode_ids": episode_ids}
+        setattr(request, cache_key, result)
+
+        return result
 
     def get_thumbnail_url(self, obj):
         return obj.show.thumbnail if obj.show else None

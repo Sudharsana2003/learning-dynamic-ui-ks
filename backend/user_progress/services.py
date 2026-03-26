@@ -300,7 +300,7 @@ class EpisodeUnlockService:
         from coin_management.services import CoinAccountService
         from contents.models import Episode
         from core.feature_flags import is_feature_enabled
-        from payment_integration.services import SubscriptionService
+        from payment_integration.services import UnifiedPurchaseService
 
         try:
             episode = Episode.objects.get(id=episode_id, is_active=True)
@@ -316,8 +316,8 @@ class EpisodeUnlockService:
         coin_system_enabled = is_feature_enabled("enable_coin_system")
 
         # Check if user has active subscription (premium access - always applies)
-        subscription_service = SubscriptionService()
-        active_subscription = subscription_service.get_active_subscription(user)
+        unified_service = UnifiedPurchaseService()
+        active_subscription = unified_service.get_active_subscription(user)
 
         if active_subscription:
             return {
@@ -326,16 +326,14 @@ class EpisodeUnlockService:
                 "can_afford": True,
                 "already_unlocked": False,
                 "has_subscription": True,
-                "subscription_plan": active_subscription.plan.name,
+                "subscription_plan": active_subscription.product.name,
                 "subscription_expires_at": active_subscription.expires_at.isoformat(),
                 "coin_system_enabled": coin_system_enabled,
             }
 
         # Check if user has active weekend pass (feature-flag gated)
         if is_feature_enabled("enable_weekend_pass"):
-            from payment_integration.services import WeekendPassService
-
-            active_weekend_pass = WeekendPassService().get_active_weekend_pass(user)
+            active_weekend_pass = unified_service.get_active_weekend_pass(user)
             if active_weekend_pass:
                 return {
                     "has_access": True,
@@ -375,8 +373,25 @@ class EpisodeUnlockService:
                 f"unlock_method={existing_unlock.unlock_method}, current_cost={episode.coin_cost}"
             )
 
-        # Check if episode is free
-        if episode.coin_cost == 0:
+        # Determine which lock systems apply
+        iap_enabled = is_feature_enabled("enable_show_level_unlock")
+        coin_locked = coin_system_enabled and episode.coin_cost > 0
+
+        # IAP uses global episode position (not per-season episode_number)
+        iap_locked = False
+        if iap_enabled:
+            global_index = (
+                list(
+                    Episode.objects.filter(show_id=episode.show_id, is_active=True)
+                    .order_by("season__number", "episode_number")
+                    .values_list("id", flat=True)
+                ).index(episode.id)
+                + 1
+            )
+            iap_locked = global_index > 5
+
+        # If neither system locks this episode, it's free
+        if not coin_locked and not iap_locked:
             return {
                 "has_access": True,
                 "access_reason": "Free episode",
@@ -386,9 +401,31 @@ class EpisodeUnlockService:
                 "coin_system_enabled": coin_system_enabled,
             }
 
-        # Paid episode - behavior depends on coin system status
+        # Check IAP content purchases (episode or series)
+        if iap_locked:
+            if unified_service.has_content_access(user, episode):
+                return {
+                    "has_access": True,
+                    "access_reason": "Content purchased",
+                    "can_afford": True,
+                    "already_unlocked": True,
+                    "has_subscription": False,
+                    "coin_system_enabled": coin_system_enabled,
+                }
+
+        # If only IAP locks it (coins disabled), deny — needs IAP purchase
+        if iap_locked and not coin_locked:
+            return {
+                "has_access": False,
+                "access_reason": "Purchase required to watch this episode",
+                "can_afford": False,
+                "already_unlocked": False,
+                "has_subscription": False,
+                "coin_system_enabled": coin_system_enabled,
+            }
+
+        # Coin system path — episode has coin_cost > 0
         if not coin_system_enabled:
-            # Subscription-only mode
             return {
                 "has_access": False,
                 "access_reason": "Subscription required to watch this episode",
@@ -396,10 +433,9 @@ class EpisodeUnlockService:
                 "already_unlocked": False,
                 "has_subscription": False,
                 "coin_system_enabled": False,
-                "coin_cost": episode.coin_cost,  # Still return for display
+                "coin_cost": episode.coin_cost,
             }
 
-        # Coin system enabled - check user's coin balance
         coin_service = CoinAccountService()
         try:
             account, _ = coin_service.get_or_create_account(user)

@@ -83,17 +83,23 @@ def sample_episode(sample_show):
 
 @pytest.fixture
 def sample_coin_package():
-    """Create a sample coin package for testing."""
-    from payment_integration.models import CoinPackage
+    """Create a sample coin package (StoreProduct + CoinProductConfig) for testing."""
+    from payment_integration.models import CoinProductConfig, StoreProduct
 
-    return CoinPackage.objects.create(
+    product = StoreProduct.objects.create(
+        product_id="basic_package",
+        product_type="coin_package",
         name="Basic Package",
-        coins=100,
         price=9.99,
         currency="USD",
-        bonus_coins=10,
         is_active=True,
     )
+    CoinProductConfig.objects.create(
+        store_product=product,
+        coins=100,
+        bonus_coins=10,
+    )
+    return product
 
 
 @pytest.fixture(autouse=True, scope="function")
