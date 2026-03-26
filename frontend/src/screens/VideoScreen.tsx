@@ -10,6 +10,13 @@ import {
   Image,
   StyleSheet,
 } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import ReAnimated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  runOnJS,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation, useFocusEffect } from '@react-navigation/native'; // 1. Add useNavigation
@@ -285,8 +292,11 @@ const VideoScreen = ({
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [currentTime, setCurrentTime] = useState(0);
   const [sliderCurrentTime, setSliderCurrentTime] = useState(0);
+  // Real-time mirror of sliderCurrentTime as a ref so RAF consumers (quality change,
+  // analytics snapshots) can read the current position without triggering re-renders.
+  const sliderCurrentTimeRef = useRef(0);
   const [duration, setDuration] = useState(18);
-  const [pendingSeekValue, setPendingSeekValue] = useState<number | null>(null); // Track pending seek target
+  const pendingSeekValueRef = useRef<number | null>(null); // pending seek target — ref to avoid RAF effect restarts on drag
 
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [speedVisible, setSpeedVisible] = useState(false);
@@ -393,6 +403,57 @@ const VideoScreen = ({
   const isInteractingRef = useRef(false);
   const blockOverlayToggleRef = useRef(false);
   const previousIsActiveRef = useRef(isActive);
+
+  // --- Seekbar interaction refs & Reanimated shared values ---
+  const seekTrackWidthRef = useRef(0);
+  const seekTrackXRef = useRef(0); // x of track relative to root view (usually 0 for full-width)
+  const wasPlayingBeforeSeekRef = useRef(false);
+  const seekHasMovedRef = useRef(false);
+  const seekLastTimeRef = useRef(0); // last computed seek time; avoids re-reading shared value on JS thread
+  const seekDurationRef = useRef(duration); // shadow ref so callbacks don't need duration in their dep array
+
+  const seekTrackHeightShared = useSharedValue(3);
+  const seekDraggingShared = useSharedValue(false);
+  const seekProgressShared = useSharedValue(0);
+  // Mirror of seekTrackWidthRef/seekTrackXRef as shared values so worklets can
+  // compute progress on the UI thread without a JS round-trip.
+  const seekTrackWidthShared = useSharedValue(0);
+  const seekTrackXShared = useSharedValue(0);
+
+  // Keep seekDurationRef in sync without triggering seek gesture re-creation
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    seekDurationRef.current = duration;
+  }, [duration]);
+
+  const seekTrackHeightStyle = useAnimatedStyle(() => ({
+    height: seekTrackHeightShared.value,
+  }));
+
+  // During drag: override the React-state-driven fill width with the live gesture progress
+  const seekFillOverrideStyle = useAnimatedStyle(() => {
+    return {
+      width: `${seekProgressShared.value * 100}%`,
+    };
+  });
+
+  // Right cap: rounded pill when dragging (6px tall track → 3px radius), flat at rest
+  const seekFillRadiusStyle = useAnimatedStyle(() => ({
+    borderTopRightRadius: seekDraggingShared.value ? 3 : 0,
+    borderBottomRightRadius: seekDraggingShared.value ? 3 : 0,
+  }));
+
+  // White dot thumb — visible only while dragging, centered vertically on the animated track
+  const seekThumbStyle = useAnimatedStyle(() => ({
+    position: 'absolute',
+    right: -6,
+    top: -(12 - seekTrackHeightShared.value) / 2,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
+    opacity: seekDraggingShared.value ? 1 : 0,
+  }));
 
   const blockOverlayToggle = () => {
     blockOverlayToggleRef.current = true;
@@ -624,6 +685,126 @@ const VideoScreen = ({
 
   // Initialize safe video controls to prevent "shared object released" errors
   const { safePlay, safePause, safeReplay, safeSeek } = useSafeExpoVideoControls(player);
+
+  // --- Seekbar callbacks (declared after safePlay/safePause/safeSeek) ---
+
+  const onSeekDragStart = useCallback(
+    (absoluteX: number) => {
+      seekHasMovedRef.current = false;
+      isInteractingRef.current = true;
+      wasPlayingBeforeSeekRef.current = !!player?.playing;
+      // Initialise seekLastTimeRef at the long-press position so release always has a valid target
+      // even if the user never drags after holding.
+      const tw = seekTrackWidthRef.current;
+      const tx = seekTrackXRef.current;
+      const dur = seekDurationRef.current;
+      if (tw > 0 && dur > 0) {
+        seekLastTimeRef.current = Math.min(Math.max((absoluteX - tx) / tw, 0), 1) * dur;
+      }
+      safePause();
+    },
+    [safePause, player]
+  );
+
+  const onSeekDragMove = useCallback((absoluteX: number) => {
+    seekHasMovedRef.current = true;
+    const tw = seekTrackWidthRef.current;
+    const tx = seekTrackXRef.current;
+    const dur = seekDurationRef.current;
+    if (tw <= 0 || dur <= 0) return;
+    const progress = Math.min(Math.max((absoluteX - tx) / tw, 0), 1);
+    const seekTime = progress * dur;
+    seekLastTimeRef.current = seekTime;
+    // seekProgressShared is written on the UI thread in the gesture worklet — no write here.
+    pendingSeekValueRef.current = seekTime; // ref write — no re-render, no effect restart
+  }, []); // stable — all reads via refs
+
+  const onSeekDragEnd = useCallback(() => {
+    seekHasMovedRef.current = false;
+    isInteractingRef.current = false;
+    // Seek to wherever the dot was released (set in onSeekDragStart + updated by onSeekDragMove)
+    const seekTime = seekLastTimeRef.current;
+    pendingSeekValueRef.current = seekTime;
+    safeSeek(seekTime);
+    if (wasPlayingBeforeSeekRef.current && !userPaused) {
+      safePlay();
+    }
+  }, [safeSeek, safePlay, userPaused]);
+
+  // Called ONLY when the gesture is cancelled (FlatList scroll steals touch, etc.).
+  // Must NOT seek. Only resets state and restores playback if drag had activated.
+  const onSeekGestureCancel = useCallback(() => {
+    const wasActivated = isInteractingRef.current;
+    isInteractingRef.current = false;
+    seekHasMovedRef.current = false;
+    pendingSeekValueRef.current = null;
+    if (wasActivated && wasPlayingBeforeSeekRef.current && !userPaused) {
+      safePlay();
+    }
+  }, [safePlay, userPaused]);
+
+  // useMemo keeps the gesture object stable between renders so GestureDetector
+  // never needs to re-register it during normal playback updates.
+  //
+  // Progress is computed entirely on the UI thread (worklet) so seekProgressShared
+  // updates at native frame rate with zero JS-bridge latency.
+  // runOnJS is used only for side-effects that must run on the JS thread
+  // (pause, seek commands, ref writes).
+  const seekPanGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .activateAfterLongPress(300) // spec: long-press activates drag
+        .minDistance(0)
+        .hitSlop({ top: 20, bottom: 20 })
+        .onStart((e) => {
+          'worklet';
+          // Long-press threshold reached — expand bar, show dot, pause playback
+          seekTrackHeightShared.value = withSpring(6, { stiffness: 100, damping: 15 });
+          seekDraggingShared.value = true;
+          const tw = seekTrackWidthShared.value;
+          const tx = seekTrackXShared.value;
+          if (tw > 0) {
+            seekProgressShared.value = Math.min(Math.max((e.absoluteX - tx) / tw, 0), 1);
+          }
+          runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Medium);
+          runOnJS(onSeekDragStart)(e.absoluteX);
+        })
+        .onUpdate((e) => {
+          'worklet';
+          const tw = seekTrackWidthShared.value;
+          const tx = seekTrackXShared.value;
+          if (tw > 0) {
+            seekProgressShared.value = Math.min(Math.max((e.absoluteX - tx) / tw, 0), 1);
+          }
+          runOnJS(onSeekDragMove)(e.absoluteX);
+        })
+        .onEnd(() => {
+          'worklet';
+          seekTrackHeightShared.value = withSpring(3, { stiffness: 100, damping: 15 });
+          seekDraggingShared.value = false;
+          runOnJS(onSeekDragEnd)();
+        })
+        .onFinalize((_, success) => {
+          'worklet';
+          // Gesture was stolen (e.g. FlatList scroll) — reset visual, do NOT seek.
+          if (!success) {
+            seekTrackHeightShared.value = withSpring(3, { stiffness: 100, damping: 15 });
+            seekDraggingShared.value = false;
+            runOnJS(onSeekGestureCancel)();
+          }
+        }),
+    [
+      onSeekDragStart,
+      onSeekDragMove,
+      onSeekDragEnd,
+      onSeekGestureCancel,
+      seekTrackHeightShared,
+      seekDraggingShared,
+      seekTrackWidthShared,
+      seekTrackXShared,
+      seekProgressShared,
+    ]
+  );
 
   // Track player initialization state to avoid calling methods on uninitialized player
   const [playerInitialized, setPlayerInitialized] = useState(false);
@@ -1766,112 +1947,84 @@ const VideoScreen = ({
     prefetchStreamForNextEpisode,
   ]);
 
-  // Real-time slider position updates without intervals
-  // Resilient to player reinitialization (e.g., during language/quality changes)
-  // Uses isPlaying event to restart loop after audio track or quality changes
+  // Real-time slider position updates
+  // pendingSeekValueRef is read directly on every frame — no dep needed, no restarts on seek.
   useEffect(() => {
     if (!isActive || !player) return;
 
     let animationFrame: number;
-    let fallbackInterval: NodeJS.Timeout;
     let stopped = false;
-    let lastUpdateTime = Date.now();
+    let frameCount = 0;
+    let lastLoggedSlider = -1;
+    let lastSubtitleSecond = -1; // track last second we called setSliderCurrentTime
 
     const updateSliderPosition = () => {
       if (stopped) return;
 
       try {
-        // Always read from current player reference to handle reinitialization
         if (player && typeof player.currentTime === 'number') {
           const newTime = player.currentTime ?? 0;
+          const pending = pendingSeekValueRef.current;
+          frameCount++;
 
-          // If we have a pending seek, check if the player has reached the target position
-          if (pendingSeekValue !== null) {
-            const seekTolerance = 0.5; // 0.5 second tolerance
-            const hasReachedTarget = Math.abs(newTime - pendingSeekValue) <= seekTolerance;
-
-            if (hasReachedTarget) {
-              // Seek completed - clear pending state and resume normal updates
-              setPendingSeekValue(null);
-              setSliderCurrentTime(newTime);
+          // Determine display time (pinned at pending target while seek is in-flight).
+          let displayTime: number;
+          if (pending !== null) {
+            const delta = Math.abs(newTime - pending);
+            if (frameCount % 6 === 0) {
+            }
+            // 3s tolerance covers HLS keyframe gaps (typically 2–4s apart).
+            // NOTE: do NOT add a newTime > pending overshoot guard — it immediately
+            // clears backward seeks (e.g. seeking from 145s → 36s: 145 > 36 = true).
+            if (delta <= 3.0) {
+              pendingSeekValueRef.current = null;
+              displayTime = newTime;
             } else {
-              // Seek still in progress - keep slider at target position
-              setSliderCurrentTime(pendingSeekValue);
+              displayTime = pending; // still seeking — pin at target
             }
           } else {
-            // No pending seek - normal automatic updates
-            setSliderCurrentTime(newTime);
+            displayTime = newTime;
+            if (frameCount % 60 === 0) {
+              const sliderDrift = Math.abs(newTime - lastLoggedSlider);
+              lastLoggedSlider = newTime;
+            }
           }
 
-          lastUpdateTime = Date.now();
+          // Always update ref (zero cost, used for quality-change snapshots etc.)
+          sliderCurrentTimeRef.current = displayTime;
+
+          // Only update React state when the displayed second changes (~1 update/sec max).
+          // Subtitle cues last multiple seconds so 1-second precision is more than enough.
+          // This prevents VideoScreen from re-rendering on every RAF frame.
+          const displaySecond = Math.floor(displayTime);
+          if (displaySecond !== lastSubtitleSecond) {
+            lastSubtitleSecond = displaySecond;
+            setSliderCurrentTime(displayTime);
+          }
+
+          // Seekbar fill — update shared value every frame (runs on JS thread,
+          // UI thread reads it via useAnimatedStyle, no re-render triggered).
+          if (!isInteractingRef.current && seekDurationRef.current > 0) {
+            seekProgressShared.value = displayTime / seekDurationRef.current;
+          }
+        } else {
         }
 
-        // Continue loop only if not stopped and player is playing
-        // Use isPlaying from event to detect state changes after reinitialization
-        if (!stopped && isPlaying) {
+        if (!stopped) {
           animationFrame = requestAnimationFrame(updateSliderPosition);
         }
-      } catch (error) {
-        // Player was released or reinitialized; stop loop gracefully
+      } catch (e) {
         stopped = true;
       }
     };
 
-    // Fallback: Periodic check in case RAF loop stops (e.g., after audio track change)
-    // This ensures slider continues updating even if RAF chain breaks
-    fallbackInterval = setInterval(() => {
-      if (stopped) return;
-
-      const timeSinceLastUpdate = Date.now() - lastUpdateTime;
-
-      // If RAF hasn't updated in over 2 seconds and player is playing, force update
-      if (timeSinceLastUpdate > 2000 && isPlaying) {
-        try {
-          if (player && typeof player.currentTime === 'number') {
-            const newTime = player.currentTime ?? 0;
-
-            // Apply same logic as main update loop
-            if (pendingSeekValue !== null) {
-              const seekTolerance = 0.5;
-              const hasReachedTarget = Math.abs(newTime - pendingSeekValue) <= seekTolerance;
-
-              if (hasReachedTarget) {
-                setPendingSeekValue(null);
-                setSliderCurrentTime(newTime);
-              } else {
-                setSliderCurrentTime(pendingSeekValue);
-              }
-            } else {
-              setSliderCurrentTime(newTime);
-            }
-
-            lastUpdateTime = Date.now();
-
-            // Restart RAF loop
-            if (animationFrame) cancelAnimationFrame(animationFrame);
-            updateSliderPosition();
-          }
-        } catch (error) {
-          // Fallback update failed, stop trying
-        }
-      }
-    }, 1000);
-
-    // Start the update loop when player is playing
-    if (isPlaying) {
-      updateSliderPosition();
-    }
+    animationFrame = requestAnimationFrame(updateSliderPosition);
 
     return () => {
       stopped = true;
-      if (animationFrame) {
-        cancelAnimationFrame(animationFrame);
-      }
-      if (fallbackInterval) {
-        clearInterval(fallbackInterval);
-      }
+      if (animationFrame) cancelAnimationFrame(animationFrame);
     };
-  }, [player, isActive, isPlaying, pendingSeekValue]);
+  }, [player, isActive]); // pendingSeekValue removed — read via ref on every frame
 
   // Calculates video duration for UI slider
   useEffect(() => {
@@ -2001,7 +2154,7 @@ const VideoScreen = ({
       autoPlayTriggeredRef.current = false;
     }
     // Clear any pending seek when episode changes
-    setPendingSeekValue(null);
+    pendingSeekValueRef.current = null;
   }, [episodeId, isActive]);
 
   useEffect(() => {
@@ -2295,7 +2448,7 @@ const VideoScreen = ({
     }
 
     const previousQuality = selectedQuality;
-    const currentPosition = sliderCurrentTime;
+    const currentPosition = sliderCurrentTimeRef.current;
     const wasPlaying = player?.playing || false;
 
     // Update quality state immediately for UI feedback
@@ -2676,25 +2829,6 @@ const VideoScreen = ({
           </View>
         )}
 
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            {
-              position: 'absolute',
-              bottom: 0,
-              width: '100%',
-              height: 200 + Math.max(insets.bottom, 10),
-              zIndex: 5,
-            },
-            { opacity: overlayOpacity },
-          ]}
-        >
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.7)']}
-            style={{ width: '100%', height: '100%' }}
-          />
-        </Animated.View>
-
         {/* Overlay Controls (My List wired) */}
         {overlayVisible && (
           <OverlayControls
@@ -3017,27 +3151,68 @@ const VideoScreen = ({
           </Animated.View>
         )}
 
-        {/* Instagram-style thin seekbar — always visible above home indicator */}
+        {/* Black fill between seekbar and physical screen bottom (home indicator gap) */}
         <View
           pointerEvents="none"
           style={{
             position: 'absolute',
-            bottom: insets.bottom,
+            bottom: 0,
             width: '100%',
-            height: 3,
-            backgroundColor: 'rgba(255,255,255,0.25)',
+            height: insets.bottom,
+            backgroundColor: 'black',
             zIndex: 15,
           }}
-        >
+        />
+
+        {/* Instagram-style seekbar — drag to seek.
+            Outer view is 44px tall (iOS minimum touch target) so the gesture recognizer
+            gets a real native hit-test area instead of relying on hitSlop over a 3px view. */}
+        <GestureDetector gesture={seekPanGesture}>
           <View
-            style={{
-              width:
-                duration > 0 ? `${Math.min((sliderCurrentTime / duration) * 100, 100)}%` : '0%',
-              height: '100%',
-              backgroundColor: '#FFFFFF',
+            onLayout={(e) => {
+              seekTrackWidthRef.current = e.nativeEvent.layout.width;
+              seekTrackXRef.current = e.nativeEvent.layout.x;
+              seekTrackWidthShared.value = e.nativeEvent.layout.width;
+              seekTrackXShared.value = e.nativeEvent.layout.x;
             }}
-          />
-        </View>
+            style={{
+              position: 'absolute',
+              bottom: insets.bottom,
+              width: '100%',
+              height: 44,
+              zIndex: 15,
+              justifyContent: 'flex-end',
+            }}
+          >
+            {/* Thin animated track sits at the bottom of the 44px touch zone */}
+            <ReAnimated.View
+              style={[
+                {
+                  width: '100%',
+                  backgroundColor: 'rgba(255,255,255,0.25)',
+                  overflow: 'visible',
+                },
+                seekTrackHeightStyle,
+              ]}
+            >
+              {/* Progress fill — width owned by seekFillOverrideStyle (Reanimated, no re-render) */}
+              <ReAnimated.View
+                style={[
+                  {
+                    height: '100%',
+                    backgroundColor: '#FFFFFF',
+                    overflow: 'visible',
+                  },
+                  seekFillOverrideStyle,
+                  seekFillRadiusStyle,
+                ]}
+              >
+                {/* White dot thumb — appears on long-press, sits at the right edge of the fill */}
+                <ReAnimated.View style={seekThumbStyle} />
+              </ReAnimated.View>
+            </ReAnimated.View>
+          </View>
+        </GestureDetector>
 
         {screenshotModalVisible && (
           <BlurView
