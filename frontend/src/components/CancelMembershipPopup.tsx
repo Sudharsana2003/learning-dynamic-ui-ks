@@ -67,9 +67,14 @@ const CancelMembershipPopup: React.FC<CancelMembershipPopupProps> = ({
             activeOpacity={0.8}
           >
             <LinearGradient
-              colors={[colors.brand.gradientStart, colors.brand.gradientEnd]}
+              colors={[
+                colors.brand.gradientStart,
+                colors.brand.gradientMid,
+                colors.brand.gradientEnd,
+              ]}
+              locations={[0, 0.3, 1]}
               start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
+              end={{ x: 1, y: 1 }}
               style={styles.confirmButton}
             >
               <GlobalText style={[typography.bodyText, { color: colors.text.inverse }]}>
@@ -119,7 +124,7 @@ const styles = StyleSheet.create({
   backButton: {
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderRadius: scaleSize(25),
+    borderRadius: scaleSize(10),
     paddingVertical: scaleSize(12),
     paddingHorizontal: scaleSize(16),
     alignItems: 'center',
@@ -131,7 +136,7 @@ const styles = StyleSheet.create({
     minWidth: scaleSize(120),
   },
   confirmButton: {
-    borderRadius: scaleSize(25),
+    borderRadius: scaleSize(10),
     paddingVertical: scaleSize(12),
     paddingHorizontal: scaleSize(16),
     alignItems: 'center',

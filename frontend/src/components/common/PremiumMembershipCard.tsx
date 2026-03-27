@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: scaleFontSize(13),
     fontWeight: '700',
-    color: '#5D3208',
+    color: '#673B21',
   },
   headerSub: {
     fontSize: scaleFontSize(10),
@@ -165,14 +165,14 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   premiumChip: {
-    borderRadius: scaleSize(20),
+    borderRadius: scaleSize(10),
     paddingHorizontal: scaleSize(10),
     paddingVertical: scaleSize(5),
   },
   premiumChipText: {
     fontSize: scaleFontSize(10),
     fontWeight: '700',
-    color: '#5D3208',
+    color: '#673B21',
     letterSpacing: 0.4,
   },
 

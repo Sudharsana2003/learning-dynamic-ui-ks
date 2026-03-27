@@ -293,7 +293,7 @@ const ShowRatingModal: React.FC<ShowRatingModalProps> = ({
                   colors.brand.gradientEnd,
                 ]}
                 start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
+                end={{ x: 1, y: 1 }}
                 style={[styles.submitButton, submitting && styles.disabledButton]}
               >
                 {submitting ? (
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     marginBottom: scaleSize(20),
   },
   submitButton: {
-    borderRadius: scaleSize(25),
+    borderRadius: scaleSize(10),
     paddingVertical: scaleSize(12),
     alignItems: 'center',
     justifyContent: 'center',

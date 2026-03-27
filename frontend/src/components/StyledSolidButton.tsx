@@ -53,7 +53,7 @@ const StyledSolidButton: React.FC<StyledSolidButtonProps> = ({
 const styles = StyleSheet.create({
   button: {
     paddingVertical: 12,
-    borderRadius: 6,
+    borderRadius: 10,
     alignItems: 'center',
   },
   disabledButton: {},

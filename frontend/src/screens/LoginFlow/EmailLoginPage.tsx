@@ -17,6 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { checkEmailExists, sendEmailOtp } from '@/api/auth';
 import { scaleSize, scaleFontSize } from '@/utils/responsiveUtils';
+import { useTheme } from '@/contexts/ThemeContext';
 
 import LogoSvg from '@assets/login/Logo.svg';
 import ArrowSvg from '@assets/login/Arrow.svg';
@@ -29,6 +30,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EmailLoginPage: React.FC = () => {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
 
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -158,7 +160,11 @@ const EmailLoginPage: React.FC = () => {
               onSubmitEditing={canSubmit ? handleContinue : undefined}
             />
             <TouchableOpacity
-              style={[styles.arrowButton, canSubmit && !loading && styles.arrowButtonActive]}
+              style={[
+                styles.arrowButton,
+                canSubmit &&
+                  !loading && [styles.arrowButtonActive, { backgroundColor: colors.brand.primary }],
+              ]}
               onPress={handleContinue}
               disabled={loading}
               activeOpacity={0.8}
@@ -225,14 +231,12 @@ const styles = StyleSheet.create({
   arrowButton: {
     width: scaleSize(42),
     height: scaleSize(42),
-    borderRadius: scaleSize(21),
+    borderRadius: scaleSize(10),
     backgroundColor: 'rgba(255,255,255,0.15)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  arrowButtonActive: {
-    backgroundColor: '#CF2E4E',
-  },
+  arrowButtonActive: {},
   errorText: {
     color: '#FF4D6A',
     fontSize: scaleFontSize(12),

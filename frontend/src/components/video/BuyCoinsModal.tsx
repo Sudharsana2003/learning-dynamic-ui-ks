@@ -611,8 +611,9 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
                       colors.brand.gradientMid,
                       colors.brand.gradientEnd,
                     ]}
+                    locations={[0, 0.3, 1]}
                     start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
+                    end={{ x: 1, y: 1 }}
                     style={styles.ctaBtn}
                   >
                     {purchasingId === pkg.id ? (
@@ -704,7 +705,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       alignItems: 'center',
       paddingHorizontal: scaleSize(12),
       paddingVertical: scaleSize(6),
-      borderRadius: scaleSize(20),
+      borderRadius: scaleSize(10),
       backgroundColor: colors.background.tertiary,
     },
     balanceLabel: {
@@ -796,12 +797,12 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     limitedBadge: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: isDark ? '#E71F2C4D' : '#E71F2CCC',
+      backgroundColor: colors.brand.gradientMid,
       paddingTop: scaleSize(8),
       paddingBottom: scaleSize(8),
       paddingLeft: scaleSize(16),
       paddingRight: scaleSize(16),
-      borderRadius: 9999,
+      borderRadius: scaleSize(10),
       gap: scaleSize(4),
     },
     limitedText: {
@@ -825,7 +826,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       alignItems: 'center',
       gap: scaleSize(8),
       backgroundColor: isDark ? '#65500E40' : '#FFF8E1',
-      borderRadius: scaleSize(25),
+      borderRadius: scaleSize(10),
       borderWidth: 0.5,
       borderColor: '#F3BE1F4D',
       paddingTop: scaleSize(8),
@@ -936,7 +937,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       position: 'absolute',
       top: scaleSize(-10),
       right: scaleSize(12),
-      borderRadius: 9999,
+      borderRadius: scaleSize(10),
       paddingVertical: scaleSize(4),
       paddingHorizontal: scaleSize(10),
       zIndex: 1,
@@ -1056,7 +1057,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       top: scaleSize(-12),
       right: scaleSize(12),
       backgroundColor: colors.brand.primary,
-      borderRadius: 9999,
+      borderRadius: scaleSize(10),
       paddingHorizontal: scaleSize(10),
       height: scaleSize(24),
       alignItems: 'center',

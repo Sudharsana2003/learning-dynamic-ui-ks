@@ -839,7 +839,7 @@ const createStyles = (colors: ThemeColors) =>
     rewardsBadge: {
       height: scaleSize(16),
       paddingHorizontal: scaleSize(10),
-      borderRadius: scaleSize(23),
+      borderRadius: scaleSize(10),
       backgroundColor: '#FF3B30',
       justifyContent: 'center',
       alignItems: 'center',

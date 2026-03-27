@@ -213,7 +213,7 @@ const WeekendPassScreen: React.FC = () => {
           return (
             <MaskedView maskElement={<Text style={styles.titleGold}>{line2}</Text>}>
               <LinearGradient
-                colors={['#F9D684', '#F9E6A9']}
+                colors={[colors.premium.gradientStart, colors.premium.gradientEnd]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
               >
@@ -448,7 +448,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       marginBottom: scaleSize(8),
     },
     titleGold: {
-      color: '#F9D684',
+      color: colors.premium.gradientStart,
       fontSize: scaleFontSize(24),
       fontFamily: 'Roboto_700Bold',
       textAlign: 'center',
@@ -598,7 +598,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
     },
     discountBadge: {
       backgroundColor: '#C4163A',
-      borderRadius: 9999,
+      borderRadius: scaleSize(10),
       paddingHorizontal: scaleSize(16),
       paddingVertical: scaleSize(8),
     },
@@ -622,7 +622,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) =>
       width: scaleSize(40),
       height: scaleSize(40),
       borderRadius: scaleSize(8),
-      backgroundColor: '#E71F2C26',
+      backgroundColor: colors.brand.gradientMid,
       alignItems: 'center',
       justifyContent: 'center',
     },

@@ -12,6 +12,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { typography } from 'theme/typography';
 import { useTranslation } from 'react-i18next';
 import { scaleSize } from '../../utils/responsiveUtils';
+import { useTheme } from '@/contexts/ThemeContext';
 
 const OverlayControls: React.FC<any> = ({
   onSettingsPress,
@@ -23,6 +24,7 @@ const OverlayControls: React.FC<any> = ({
   onCaptionToggle,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
 
   return (
     <View
@@ -62,12 +64,16 @@ const OverlayControls: React.FC<any> = ({
           <MaterialCommunityIcons
             name={captionsEnabled ? 'subtitles' : 'subtitles-outline'}
             size={30}
-            color={captionsEnabled ? '#E71F2C' : '#FFFFFF'}
+            color={captionsEnabled ? colors.brand.primary : '#FFFFFF'}
           />
           <GlobalText
             style={[
               typography.smallText,
-              { fontSize: 12, marginTop: 4, color: captionsEnabled ? '#FF6B81' : '#FFFFFF' },
+              {
+                fontSize: 12,
+                marginTop: 4,
+                color: captionsEnabled ? colors.brand.primaryLight : '#FFFFFF',
+              },
             ]}
           >
             {t('overlay_controls.captions', 'Subtitles')}

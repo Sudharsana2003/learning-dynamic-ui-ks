@@ -106,8 +106,9 @@ const ComingSoonPopup: React.FC<ComingSoonPopupProps> = ({ visible, message, onC
                     colors.brand.gradientMid,
                     colors.brand.gradientEnd,
                   ]}
+                  locations={[0, 0.3, 1]}
                   start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
+                  end={{ x: 1, y: 1 }}
                   style={styles.button}
                 >
                   <GlobalText
@@ -158,7 +159,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   button: {
-    borderRadius: scaleSize(25),
+    borderRadius: scaleSize(10),
     paddingVertical: scaleSize(10),
     paddingHorizontal: scaleSize(50),
     alignItems: 'center',

@@ -27,6 +27,7 @@ import { typography } from 'theme/typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFeedHeight } from '../../contexts/FeedHeightContext';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../../contexts/ThemeContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -87,6 +88,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const feedHeight = useFeedHeight();
+  const { colors } = useTheme();
 
   const videoAspect = videoWidth / videoHeight;
   const containerAspect = width / feedHeight;
@@ -470,7 +472,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
         >
           <View
             style={{
-              backgroundColor: '#5C5C5C',
+              backgroundColor: colors.text.disabled,
               paddingHorizontal: 8,
               paddingVertical: 2,
               borderRadius: 4,

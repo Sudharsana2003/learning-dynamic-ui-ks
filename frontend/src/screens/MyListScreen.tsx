@@ -828,9 +828,9 @@ export default function MyListScreen() {
                     colors.brand.gradientMid,
                     colors.brand.gradientEnd,
                   ]}
-                  locations={[0.5395, 1]}
+                  locations={[0, 0.3, 1]}
                   start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
+                  end={{ x: 1, y: 1 }}
                   style={styles.confirmBtnGradient}
                 >
                   <GlobalText style={styles.confirmBtnText}>
@@ -937,7 +937,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: scaleSize(8),
       paddingVertical: scaleSize(8),
       paddingHorizontal: scaleSize(16),
-      borderRadius: scaleSize(25),
+      borderRadius: scaleSize(10),
     },
     onlineContainer: {
       flexDirection: 'row',
@@ -982,7 +982,7 @@ const createStyles = (colors: ThemeColors) =>
     cancelBtn: {
       paddingVertical: scaleSize(10),
       paddingHorizontal: scaleSize(22),
-      borderRadius: scaleSize(30),
+      borderRadius: scaleSize(10),
       borderWidth: 1,
       borderColor: colors.brand.primary,
       alignItems: 'center',
@@ -990,7 +990,7 @@ const createStyles = (colors: ThemeColors) =>
     confirmBtn: {
       paddingVertical: scaleSize(10),
       paddingHorizontal: scaleSize(22),
-      borderRadius: scaleSize(30),
+      borderRadius: scaleSize(10),
       alignItems: 'center',
     },
     image: { width: '100%', height: '100%', borderRadius: scaleSize(8) },
@@ -1018,7 +1018,7 @@ const createStyles = (colors: ThemeColors) =>
       textAlign: 'center',
       marginBottom: scaleSize(32),
     },
-    discoverMoreButton: { borderRadius: scaleSize(25), overflow: 'hidden' },
+    discoverMoreButton: { borderRadius: scaleSize(10), overflow: 'hidden' },
     discoverMoreGradient: {
       paddingVertical: scaleSize(12),
       paddingHorizontal: scaleSize(24),
@@ -1037,7 +1037,7 @@ const createStyles = (colors: ThemeColors) =>
     exploreButton: {
       paddingHorizontal: scaleSize(24),
       paddingVertical: scaleSize(8),
-      borderRadius: scaleSize(25),
+      borderRadius: scaleSize(10),
       borderWidth: 1,
       borderColor: colors.brand.primary,
       alignItems: 'center',
@@ -1131,7 +1131,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'flex-end',
     },
     confirmBtnWrapper: {
-      borderRadius: scaleSize(30),
+      borderRadius: scaleSize(10),
       borderWidth: 1,
       borderColor: colors.brand.primary,
       overflow: 'hidden',

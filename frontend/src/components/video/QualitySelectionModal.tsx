@@ -102,7 +102,7 @@ const QualitySelectionModal: React.FC<Props> = ({
               </Text>
               {isLocked ? (
                 <LinearGradient
-                  colors={['#F9D684', '#FBF1BF']}
+                  colors={[colors.premium.gradientStart, colors.premium.gradientEnd]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={{

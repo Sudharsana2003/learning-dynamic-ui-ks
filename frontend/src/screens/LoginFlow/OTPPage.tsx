@@ -418,7 +418,7 @@ const OTPPage: React.FC = () => {
               activeOpacity={0.8}
             >
               {loading ? (
-                <ActivityIndicator size="small" color="#CF2E4E" />
+                <ActivityIndicator size="small" color={colors.brand.primary} />
               ) : (
                 <ArrowSvg width={scaleSize(42)} height={scaleSize(42)} />
               )}

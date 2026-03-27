@@ -113,7 +113,7 @@ const MyTicketsScreen = () => {
           alignItems: 'center',
         }}
       >
-        <ActivityIndicator size="large" color="#E71F2C" />
+        <ActivityIndicator size="large" color={colors.brand.gradientMid} />
       </View>
     );
   }

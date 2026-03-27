@@ -91,8 +91,9 @@ const ReferralSuccessPopup: React.FC<ReferralSuccessPopupProps> = ({
                     colors.brand.gradientMid,
                     colors.brand.gradientEnd,
                   ]}
+                  locations={[0, 0.3, 1]}
                   start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
+                  end={{ x: 1, y: 1 }}
                   style={styles.claimButton}
                 >
                   <GlobalText style={styles.claimButtonText} numberOfLines={1} adjustsFontSizeToFit>
@@ -135,7 +136,7 @@ const styles = StyleSheet.create({
   },
   container: {
     width: '100%',
-    borderRadius: scaleSize(20),
+    borderRadius: scaleSize(10),
     paddingTop: scaleSize(74),
     paddingBottom: scaleSize(28),
     paddingHorizontal: scaleSize(24),

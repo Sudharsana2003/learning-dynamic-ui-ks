@@ -372,6 +372,41 @@ frontend/src/hooks/
 └── useEpisodeData.ts     # Episode list via ShowCacheService, optimistic + reconcile unlock
 ```
 
+## Design System — Buttons & Gradients
+
+### Brand Gradient (source of truth)
+```
+linear-gradient(135deg, #F16623, #E71F2C, #991C4A)
+```
+- Direction: **135deg** (top-left → bottom-right)
+- Stops: 0% `#F16623` → 30% `#E71F2C` → 100% `#991C4A`
+- In RN LinearGradient: `start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}`
+- Theme tokens: `colors.brand.gradientStart`, `colors.brand.gradientMid`, `colors.brand.gradientEnd`
+
+### Button Shape (Squircle — no pills ever)
+- Standard (≤ 46px height) → **10px radius**
+- Large CTA (≥ 52px height) → **12px radius**
+- `borderRadius: 9999px` or `25` is always wrong on buttons
+
+### Button Types
+| Type | Background | Text Color | Token |
+|------|-----------|------------|-------|
+| Primary | Brand gradient | `#FFFFFF` | `colors.button.primaryText` |
+| Gold/Premium | `linear-gradient(90deg, #F9D684, #FBF1BF)` | `#673B21` | `colors.premium.text` |
+| Stroke | Transparent + 1px border | `#CF2E4E` | `colors.button.strokeText` / `colors.button.strokeBorder` |
+| Disabled | `#5C5C5C` | `#FFFFFF` | `colors.button.disabledBackground` / `colors.button.disabledText` |
+
+### Text on Dark Backgrounds (Accessibility)
+- ≥ 16px → `colors.brand.primary` (`#CF2E4E`)
+- ≤ 14px → `colors.brand.primaryLight` (`#FF6B81`) — needed for WCAG AA on `#0F0F0F`
+
+### Code Review Checklist
+- Radius not 10px / 12px on buttons → **reject**
+- `borderRadius: 9999px` or `25` → **reject**
+- Wrong gradient direction (not 135deg for brand) → **reject**
+- Solid `#CF2E4E` used as button background → **reject** (use gradient)
+- Small red text (≤14px) using `colors.brand.primary` on dark bg → **reject** (use `colors.brand.primaryLight`)
+
 ## Feature Documentation
 
 - [Bookmark (Follow / My List) Feature](docs/BOOKMARK_FEATURE.md) – Flow documentation for the bookmark/follow feature including user flows, API reference, error handling, and key files

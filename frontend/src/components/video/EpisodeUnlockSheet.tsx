@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
     gap: scaleSize(5),
     paddingHorizontal: scaleSize(10),
     paddingVertical: scaleSize(6),
-    borderRadius: scaleSize(20),
+    borderRadius: scaleSize(10),
     borderWidth: 1,
   },
   ticketText: {

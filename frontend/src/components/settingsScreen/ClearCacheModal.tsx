@@ -57,8 +57,9 @@ const ClearCacheModal: React.FC<ClearCacheModalProps> = ({ visible, onClose, onC
                   colors.brand.gradientMid,
                   colors.brand.gradientEnd,
                 ]}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 1, y: 0 }}
+                locations={[0, 0.3, 1]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
                 style={[styles.confirmButton, { borderColor: colors.brand.primary }]}
               >
                 <GlobalText style={[typography.bodyText, { color: '#FFFFFF' }]}>
@@ -95,7 +96,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 40,
     borderWidth: 1,
-    borderRadius: 25,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -103,7 +104,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 40,
     borderWidth: 1,
-    borderRadius: 25,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -63,16 +63,13 @@ export interface ThemeColors {
     loading: string;
   };
 
-  // Brand colors (gradients and CTAs)
+  // Brand colors (spec: #F16623, #E71F2C, #991C4A, #CF2E4E, #FF6B81)
   brand: {
-    primary: string;
-    secondary: string;
-    gradientStart: string;
-    gradientMid: string;
-    gradientEnd: string;
-    cta: string;
-    tabActive: string;
-    tabInactive: string;
+    primary: string; // #CF2E4E — text ≥16px on dark, stroke
+    primaryLight: string; // #FF6B81 — text ≤14px on dark (AA-safe)
+    gradientStart: string; // #F16623 — orange (0%)
+    gradientMid: string; // #E71F2C — red (30%)
+    gradientEnd: string; // #991C4A — rose (100%)
   };
 
   // Premium/Membership colors
@@ -104,6 +101,7 @@ export interface ThemeColors {
     dangerText: string;
     deleteBackground: string;
     disabledBackground: string;
+    disabledText: string;
   };
 }
 
@@ -153,21 +151,18 @@ export const darkTheme: ThemeColors = {
     loading: '#007AFF',
   },
   brand: {
-    primary: '#E71F2C',
-    secondary: '#F16623',
+    primary: '#CF2E4E',
+    primaryLight: '#FF6B81',
     gradientStart: '#F16623',
     gradientMid: '#E71F2C',
-    gradientEnd: '#991D4A',
-    cta: '#E71F2C',
-    tabActive: '#E71F2C',
-    tabInactive: '#929596',
+    gradientEnd: '#991C4A',
   },
   premium: {
-    text: '#5D3208',
+    text: '#673B21',
     textSecondary: '#6A3F12',
-    button: '#6B3F12',
-    gradientStart: '#FFE99E',
-    gradientEnd: '#FED974',
+    button: '#673B21',
+    gradientStart: '#F9D684',
+    gradientEnd: '#FBF1BF',
     accent: '#D4AF37',
   },
   icon: {
@@ -185,7 +180,8 @@ export const darkTheme: ThemeColors = {
     dangerBackground: '#F55555',
     dangerText: '#FFFFFF',
     deleteBackground: '#FF3B30',
-    disabledBackground: '#999999',
+    disabledBackground: '#5C5C5C',
+    disabledText: '#FFFFFF',
   },
 };
 
@@ -235,21 +231,18 @@ export const lightTheme: ThemeColors = {
     loading: '#007AFF',
   },
   brand: {
-    primary: '#E71F2C',
-    secondary: '#F16623',
+    primary: '#CF2E4E',
+    primaryLight: '#FF6B81',
     gradientStart: '#F16623',
     gradientMid: '#E71F2C',
-    gradientEnd: '#991D4A',
-    cta: '#E71F2C',
-    tabActive: '#E71F2C',
-    tabInactive: '#929596',
+    gradientEnd: '#991C4A',
   },
   premium: {
-    text: '#5D3208',
+    text: '#673B21',
     textSecondary: '#6A3F12',
-    button: '#6B3F12',
-    gradientStart: '#FFE99E',
-    gradientEnd: '#FED974',
+    button: '#673B21',
+    gradientStart: '#F9D684',
+    gradientEnd: '#FBF1BF',
     accent: '#D4AF37',
   },
   icon: {
@@ -268,6 +261,7 @@ export const lightTheme: ThemeColors = {
     dangerText: '#FFFFFF',
     deleteBackground: '#E0E0E0',
     disabledBackground: '#E0E0E0',
+    disabledText: '#FFFFFF',
   },
 };
 

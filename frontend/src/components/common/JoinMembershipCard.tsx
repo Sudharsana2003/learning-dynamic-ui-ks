@@ -41,7 +41,7 @@ const JoinMembershipCard: React.FC<JoinMembershipCardProps> = ({
       )}
 
       <LinearGradient
-        colors={['#FFE99E', '#FED974']}
+        colors={[colors.premium.gradientStart, colors.premium.gradientEnd]}
         locations={[0.5145, 1]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     ...typography.bodyText,
     fontSize: scaleFontSize(18),
     fontWeight: '700',
-    color: '#5D3208',
+    color: '#673B21',
   },
   subtitle: {
     fontSize: scaleFontSize(13),
@@ -143,8 +143,8 @@ const styles = StyleSheet.create({
   joinButton: {
     width: scaleSize(103),
     height: scaleSize(30),
-    borderRadius: scaleSize(23),
-    backgroundColor: '#6B3F12',
+    borderRadius: scaleSize(10),
+    backgroundColor: '#673B21',
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: scaleSize(8),
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   },
   benefitText: {
     fontSize: scaleFontSize(14),
-    color: '#5D3208',
+    color: '#673B21',
   },
   discountBadge: {
     position: 'absolute',

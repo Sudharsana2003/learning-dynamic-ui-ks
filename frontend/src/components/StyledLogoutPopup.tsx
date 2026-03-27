@@ -60,8 +60,9 @@ const StyledLogoutPopup: React.FC<StyledLogoutPopupProps> = ({ isVisible, onCanc
                 colors.brand.gradientMid,
                 colors.brand.gradientEnd,
               ]}
+              locations={[0, 0.3, 1]}
               start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
+              end={{ x: 1, y: 1 }}
               style={styles.logoutButton}
             >
               <GlobalText style={[typography.bodyText, { color: colors.text.inverse }]}>
@@ -107,7 +108,7 @@ const styles = StyleSheet.create({
   cancelButton: {
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderRadius: 25,
+    borderRadius: 10,
     paddingVertical: scaleSize(12),
     paddingHorizontal: scaleSize(16),
     alignItems: 'center',
@@ -123,7 +124,7 @@ const styles = StyleSheet.create({
     minWidth: scaleSize(120),
   },
   logoutButton: {
-    borderRadius: scaleSize(25),
+    borderRadius: scaleSize(10),
     paddingVertical: scaleSize(12),
     paddingHorizontal: scaleSize(16),
     alignItems: 'center',

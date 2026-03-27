@@ -202,7 +202,11 @@ const DetailedMembershipScreen = () => {
           disabled={isLoading}
         >
           <LinearGradient
-            colors={isLoading ? ['#B0B0B0', '#909090'] : ['#F9D684', '#FBF1BF']}
+            colors={
+              isLoading
+                ? ['#B0B0B0', '#909090']
+                : [colors.premium.gradientStart, colors.premium.gradientEnd]
+            }
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             locations={[0.5395, 1]}
@@ -357,7 +361,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     joinButtonGradient: {
       paddingVertical: 16,
-      borderRadius: 25,
+      borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
     },

@@ -129,7 +129,7 @@ const ManageMembershipScreen = () => {
               <View style={styles.planCardRow}>
                 {/* Brand icon in gradient square */}
                 <LinearGradient
-                  colors={['#BE973A', '#F9D684']}
+                  colors={['#BE973A', colors.premium.gradientStart]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.planIconGradient}
@@ -363,7 +363,7 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: '400',
     },
     nextPaymentBadge: {
-      borderRadius: scaleSize(20),
+      borderRadius: scaleSize(10),
       paddingHorizontal: scaleSize(14),
       paddingVertical: scaleSize(5),
     },
@@ -423,7 +423,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     cancelButton: {
       borderWidth: 1.5,
-      borderColor: '#CF2E4E',
+      borderColor: colors.brand.primary,
       borderRadius: scaleSize(8),
       paddingVertical: scaleSize(14),
       alignItems: 'center',
@@ -432,7 +432,7 @@ const createStyles = (colors: ThemeColors) =>
     cancelButtonText: {
       fontSize: scaleFontSize(16),
       fontWeight: '600',
-      color: '#CF2E4E',
+      color: colors.brand.primary,
     },
     cancelWarning: {
       fontSize: scaleFontSize(12),

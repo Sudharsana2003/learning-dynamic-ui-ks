@@ -106,7 +106,7 @@ const CaptionSettingsModal: React.FC<Props> = ({
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             onToggleBackground(val);
           }}
-          trackColor={{ false: '#3e3e3e', true: colors.brand.cta }}
+          trackColor={{ false: '#3e3e3e', true: colors.brand.primary }}
           thumbColor="#FFFFFF"
         />
       </TouchableOpacity>
@@ -249,7 +249,7 @@ const CaptionSettingsModal: React.FC<Props> = ({
           marginTop: 20,
           paddingVertical: 14,
           borderRadius: 10,
-          backgroundColor: colors.brand.cta,
+          backgroundColor: colors.brand.primary,
           alignItems: 'center',
         }}
         onPress={() => {

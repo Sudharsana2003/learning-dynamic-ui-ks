@@ -62,7 +62,13 @@ const DayCard = ({ day, amount, isToday, isCompleted }: DayCardProps) => {
           <Text style={styles.todayLabelText}>{day}</Text>
         </LinearGradient>
       ) : (
-        <View style={[styles.commonBadge, styles.futureBadgeColor]}>
+        <View
+          style={[
+            styles.commonBadge,
+            styles.futureBadgeColor,
+            { backgroundColor: colors.text.disabled },
+          ]}
+        >
           <Text style={[styles.dayText, { color: colors.text.primary }]}>{day}</Text>
         </View>
       )}
@@ -161,7 +167,13 @@ export default function DailyCheckInPopUp({
                 <TwoCoinsIcon width={45} height={45} />
               </View>
             </View>
-            <View style={[styles.commonBadge, styles.futureBadgeColor]}>
+            <View
+              style={[
+                styles.commonBadge,
+                styles.futureBadgeColor,
+                { backgroundColor: colors.text.disabled },
+              ]}
+            >
               <Text style={[styles.dayText, { color: colors.text.primary }]}>
                 {t('daily_check_in_popup.day_7', 'Day 7')}
               </Text>
@@ -257,6 +269,7 @@ export default function DailyCheckInPopUp({
                                 colors.brand.gradientEnd,
                               ]
                         }
+                        locations={[0, 0.3, 1]}
                         start={{ x: 0, y: 0.5 }}
                         end={{ x: 1, y: 0.5 }}
                         style={styles.checkInButton}

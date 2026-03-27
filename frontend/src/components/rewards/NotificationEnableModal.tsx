@@ -67,8 +67,9 @@ const NotificationEnableModal: React.FC<NotificationEnableModalProps> = ({ visib
               colors.brand.gradientMid,
               colors.brand.gradientEnd,
             ]}
+            locations={[0, 0.3, 1]}
             start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={styles.openSettingsBtn}
           >
             <GlobalText style={styles.openSettingsBtnText}>Open Settings</GlobalText>
@@ -136,7 +137,7 @@ const styles = StyleSheet.create({
     lineHeight: scaleFontSize(20),
   },
   openSettingsBtn: {
-    borderRadius: scaleSize(25),
+    borderRadius: scaleSize(10),
     paddingVertical: scaleSize(12),
     alignItems: 'center',
     marginTop: scaleSize(4),

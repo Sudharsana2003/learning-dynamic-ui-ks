@@ -251,6 +251,7 @@ const PackageCard: React.FC<PackageCardProps> = ({ pkg, purchasing, onPurchase, 
               colors.brand.gradientMid,
               colors.brand.gradientEnd,
             ]}
+            locations={[0, 0.3, 1]}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
             style={cardStyles.discountBadge}
@@ -391,7 +392,7 @@ const createCardStyles = (colors: ThemeColors) =>
       flexGrow: 1,
     },
     bonusBadge: {
-      backgroundColor: '#E71F2C40',
+      backgroundColor: colors.brand.gradientMid,
       borderRadius: scaleSize(16),
       paddingHorizontal: getResponsiveSpacing(16),
       paddingVertical: getResponsiveSpacing(8),

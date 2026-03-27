@@ -266,6 +266,7 @@ const PackageCard: React.FC<PackageCardProps> = ({ pkg, purchasing, onPurchase }
               colors.brand.gradientMid,
               colors.brand.gradientEnd,
             ]}
+            locations={[0, 0.3, 1]}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
             style={cardStyles.discountBadge}
@@ -293,7 +294,7 @@ const PackageCard: React.FC<PackageCardProps> = ({ pkg, purchasing, onPurchase }
           <CoinsIcon width={scaleSize(40)} height={scaleSize(40)} />
           <GlobalText style={cardStyles.coinAmount}>{pkg.coins.toLocaleString()} Coins</GlobalText>
           {pkg.bonus_coins && pkg.bonus_coins > 0 ? (
-            <View style={cardStyles.bonusBadge}>
+            <View style={[cardStyles.bonusBadge, { backgroundColor: colors.brand.gradientMid }]}>
               <GlobalText style={cardStyles.bonusText}>
                 +{pkg.bonus_coins.toLocaleString()} bonus
               </GlobalText>
@@ -317,11 +318,21 @@ const PackageCard: React.FC<PackageCardProps> = ({ pkg, purchasing, onPurchase }
           disabled={purchasing}
           style={({ pressed }) => [cardStyles.btnWrapper, pressed && { opacity: 0.85 }]}
         >
-          <View style={[cardStyles.btn, { backgroundColor: colors.brand.primary }]}>
+          <LinearGradient
+            colors={[
+              colors.brand.gradientStart,
+              colors.brand.gradientMid,
+              colors.brand.gradientEnd,
+            ]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            locations={[0, 0.3, 1]}
+            style={cardStyles.btn}
+          >
             <GlobalText style={cardStyles.btnText}>
               {purchasing ? 'Processing…' : 'Select Package'}
             </GlobalText>
-          </View>
+          </LinearGradient>
         </Pressable>
       </LinearGradient>
     </View>
@@ -412,7 +423,7 @@ const cardStyles = StyleSheet.create({
     color: '#FFFFFF',
     flexGrow: 1,
   },
-  // Bonus badge — w:120, h:34, padding:8/16, radius:16, bg:#E71F2C40
+  // Bonus badge — w:120, h:34, padding:8/16, radius:16
   bonusBadge: {
     backgroundColor: '#E71F2C40',
     borderRadius: scaleSize(16),
@@ -447,10 +458,10 @@ const cardStyles = StyleSheet.create({
 
   // Button — w:384, h:37, radius:37px (pill), padding:8/16
   btnWrapper: {
-    borderRadius: scaleSize(37),
+    borderRadius: scaleSize(10),
   },
   btn: {
-    borderRadius: scaleSize(37),
+    borderRadius: scaleSize(10),
     paddingVertical: getResponsiveSpacing(8),
     paddingHorizontal: getResponsiveSpacing(16),
     alignItems: 'center',

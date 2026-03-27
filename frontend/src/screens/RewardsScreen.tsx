@@ -377,8 +377,9 @@ const RewardsScreen = () => {
                           colors.brand.gradientEnd,
                         ]
                   }
+                  locations={[0, 0.3, 1]}
                   start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
+                  end={{ x: 1, y: 1 }}
                   style={styles.checkInButton}
                 >
                   {isCheckingIn ? (
@@ -512,8 +513,9 @@ const TaskItem = ({
               ? [colors.brand.gradientStart, colors.brand.gradientMid, colors.brand.gradientEnd]
               : ['#666', '#888']
           }
+          locations={[0, 0.3, 1]}
           start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
+          end={{ x: 1, y: 1 }}
           style={styles.actionButton}
         >
           {isClaiming ? (
@@ -584,7 +586,7 @@ const styles = StyleSheet.create({
   retryButton: {
     paddingHorizontal: scaleSize(20),
     paddingVertical: scaleSize(8),
-    borderRadius: scaleSize(20),
+    borderRadius: scaleSize(10),
     borderWidth: 1,
     borderColor: '#FF6B6B',
   },
@@ -619,7 +621,7 @@ const styles = StyleSheet.create({
   checkInButton: {
     width: '100%',
     height: scaleSize(35),
-    borderRadius: scaleSize(25),
+    borderRadius: scaleSize(10),
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -655,7 +657,7 @@ const styles = StyleSheet.create({
   actionButton: {
     width: scaleSize(85),
     height: scaleSize(34),
-    borderRadius: scaleSize(25),
+    borderRadius: scaleSize(10),
     justifyContent: 'center',
     alignItems: 'center',
   },

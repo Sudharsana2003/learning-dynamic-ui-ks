@@ -223,8 +223,9 @@ const ReferralScreen: React.FC = () => {
                         colors.brand.gradientMid,
                         colors.brand.gradientEnd,
                       ]}
+                      locations={[0, 0.3, 1]}
                       start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
+                      end={{ x: 1, y: 1 }}
                       style={styles.inviteButton}
                     >
                       <GlobalText
@@ -304,8 +305,9 @@ const ReferralScreen: React.FC = () => {
                         colors.brand.gradientMid,
                         colors.brand.gradientEnd,
                       ]}
+                      locations={[0, 0.3, 1]}
                       start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
+                      end={{ x: 1, y: 1 }}
                       style={styles.inviteButton}
                     >
                       <GlobalText
@@ -556,7 +558,7 @@ const createStyles = (colors: ThemeColors) => {
     friendSlot: {
       width: scaleSize(46),
       height: scaleSize(46),
-      borderRadius: scaleSize(23),
+      borderRadius: scaleSize(10),
       alignItems: 'center',
       justifyContent: 'center',
       position: 'relative',

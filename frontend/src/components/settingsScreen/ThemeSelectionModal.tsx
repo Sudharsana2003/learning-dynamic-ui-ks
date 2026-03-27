@@ -138,8 +138,9 @@ const ThemeSelectionModal: React.FC<ThemeSelectionModalProps> = ({
                   colors.brand.gradientMid,
                   colors.brand.gradientEnd,
                 ]}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 1, y: 0 }}
+                locations={[0, 0.3, 1]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
                 style={[styles.confirmButton, { borderColor: colors.brand.primary }]}
               >
                 <GlobalText style={[typography.bodyText, { color: colors.text.inverse }]}>
@@ -212,7 +213,7 @@ const styles = StyleSheet.create({
     paddingVertical: scaleSize(8),
     paddingHorizontal: scaleSize(10),
     borderWidth: 1,
-    borderRadius: scaleSize(25),
+    borderRadius: scaleSize(10),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -220,7 +221,7 @@ const styles = StyleSheet.create({
     paddingVertical: scaleSize(8),
     paddingHorizontal: scaleSize(30),
     borderWidth: 1,
-    borderRadius: scaleSize(25),
+    borderRadius: scaleSize(10),
     alignItems: 'center',
     justifyContent: 'center',
   },

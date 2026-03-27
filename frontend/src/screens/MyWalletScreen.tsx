@@ -81,8 +81,9 @@ const MyWalletScreen: React.FC = () => {
               colors.brand.gradientMid,
               colors.brand.gradientEnd,
             ]}
-            start={{ x: 0.5395, y: 0 }}
-            end={{ x: 1, y: 0 }}
+            locations={[0, 0.3, 1]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={styles.gradientBtn}
           >
             <Text style={[styles.btnText, { color: colors.text.primary }]}>
@@ -203,7 +204,7 @@ const styles = StyleSheet.create({
   btnContainer: {
     width: scaleSize(251),
     height: scaleSize(35),
-    borderRadius: scaleSize(25),
+    borderRadius: scaleSize(10),
     overflow: 'hidden',
     borderWidth: scaleSize(1),
   },

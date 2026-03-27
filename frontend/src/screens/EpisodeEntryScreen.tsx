@@ -192,8 +192,9 @@ const EpisodeEntryScreen: React.FC = () => {
                   colors.brand.gradientMid,
                   colors.brand.gradientEnd,
                 ]}
+                locations={[0, 0.3, 1]}
                 start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
+                end={{ x: 1, y: 1 }}
                 style={styles.ctaBtn}
               >
                 <Text style={styles.ctaBtnText}>{t('entry_screen.go_home')}</Text>

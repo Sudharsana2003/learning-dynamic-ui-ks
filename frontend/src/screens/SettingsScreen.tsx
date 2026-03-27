@@ -438,7 +438,7 @@ const SettingsScreen = () => {
                 <Switch
                   value={premiumIconEnabled}
                   onValueChange={handlePremiumIconToggle}
-                  trackColor={{ false: '#C9A84C', true: '#CF2E4E' }}
+                  trackColor={{ false: '#C9A84C', true: colors.brand.primary }}
                   thumbColor={premiumIconEnabled ? '#FFFFFF' : '#f4f3f4'}
                 />
               </View>

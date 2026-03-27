@@ -60,9 +60,14 @@ const PremiumIconModal: React.FC<PremiumIconModalProps> = ({
             </Pressable>
             <Pressable onPress={onConfirm} style={styles.confirmWrapper}>
               <LinearGradient
-                colors={[colors.brand.gradientStart, colors.brand.gradientEnd]}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 1, y: 0 }}
+                colors={[
+                  colors.brand.gradientStart,
+                  colors.brand.gradientMid,
+                  colors.brand.gradientEnd,
+                ]}
+                locations={[0, 0.3, 1]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
                 style={[styles.confirmButton, { borderColor: colors.brand.gradientStart }]}
               >
                 <GlobalText style={[typography.bodyText, { color: colors.button.primaryText }]}>
@@ -100,7 +105,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     borderWidth: 1,
-    borderRadius: 25,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -110,8 +115,7 @@ const styles = StyleSheet.create({
   confirmButton: {
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#CF2E4E',
-    borderRadius: 25,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },

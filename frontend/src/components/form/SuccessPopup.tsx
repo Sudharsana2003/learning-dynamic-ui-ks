@@ -59,8 +59,9 @@ const SuccessPopup: React.FC<SuccessPopupProps> = ({
               colors.brand.gradientMid,
               colors.brand.gradientEnd,
             ]}
+            locations={[0, 0.3, 1]}
             start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={styles.button}
           >
             <GlobalText style={[styles.buttonText, { color: colors.text.primary }]}>
@@ -100,7 +101,7 @@ const styles = StyleSheet.create({
   checkCircle: {
     width: scaleSize(56),
     height: scaleSize(56),
-    borderRadius: scaleSize(28),
+    borderRadius: scaleSize(12),
     backgroundColor: '#22C55E',
     justifyContent: 'center',
     alignItems: 'center',
@@ -145,7 +146,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   button: {
-    borderRadius: scaleSize(25),
+    borderRadius: scaleSize(10),
     paddingVertical: scaleSize(12),
     paddingHorizontal: scaleSize(40),
     alignItems: 'center',

@@ -43,8 +43,8 @@ export default function BottomTabNavigator() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: colors.brand.tabActive,
-        tabBarInactiveTintColor: colors.brand.tabInactive,
+        tabBarActiveTintColor: colors.brand.primary,
+        tabBarInactiveTintColor: colors.text.muted,
         tabBarLabelStyle: styles.tabLabel,
         tabBarStyle: {
           height: scaleSize(70), // Increased height to accommodate responsive text
