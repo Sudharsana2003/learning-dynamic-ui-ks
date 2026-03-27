@@ -19,6 +19,7 @@ interface CacheFetchResult<T> {
   state: CacheState;
   fromCache: boolean;
   notModified?: boolean;
+  trending?: TrendingShow[];
   revalidate?: () => Promise<CacheFetchResult<T>>;
 }
 
@@ -144,6 +145,10 @@ export class MyListCacheService {
             ? response.data
             : [];
 
+        const trendingData = Array.isArray(response.data?.trending)
+          ? (response.data.trending as TrendingShow[])
+          : [];
+
         const entry = {
           data: followingData as FollowingShow[],
           etag,
@@ -159,6 +164,7 @@ export class MyListCacheService {
           data: followingData as FollowingShow[],
           state: 'fresh' as CacheState,
           fromCache: false,
+          trending: trendingData,
         };
       } catch (error) {
         const cached = await cacheStore.getEntry<FollowingShow[]>(key);

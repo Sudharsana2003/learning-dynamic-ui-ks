@@ -16,17 +16,10 @@ import { typography } from '../theme/typography';
 import { useTheme } from '../contexts/ThemeContext';
 
 import RemoveIcon from '@assets/MyList/dustBin.svg';
-import MenuIcon from '@assets/MyList/MultiselectIcon.svg';
 
 import { LinearGradient } from 'expo-linear-gradient';
 
-import {
-  deleteReservedShows,
-  getFollowingShows,
-  deleteWatchHistory,
-  unbookmarkShow,
-  removeShowsFromFollowing,
-} from 'api/mylist';
+import { deleteReservedShows, unbookmarkShow, removeShowsFromFollowing } from 'api/mylist';
 import { reserveShowApi } from 'api/home';
 import { getTrailersForShow } from 'api/trailer';
 
@@ -35,14 +28,14 @@ import { createMaterialTopTabNavigator } from '@react-navigation/material-top-ta
 import { useTranslation } from 'react-i18next';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import { useFollowing } from '../hooks/useFollowing';
-import { useWatchHistory } from '../hooks/useWatchHistory';
 import { useReserved } from '../hooks/useReserved';
+import { useCacheScope } from '../hooks/useCacheScope';
+import { myListCacheService } from '../services/cache/MyListCacheService';
 import { TabParamList } from '../types/navigation';
 
 import { scaleSize, scaleFontSize, getResponsiveSpacing } from '../utils/responsiveUtils';
 
 import { trackEvent, trackScreenView } from '@/services/posthog';
-import HistoryTabContent from '../components/myList/HistoryTabContent';
 import ReservedTabContent from '../components/myList/ReservedTabContent';
 import FollowingTabContent from '../components/myList/FollowingTabContent';
 import ReserveDrawer from '../components/home/ReserveDrawer';
@@ -50,12 +43,11 @@ import { useExploreNavigation } from '../contexts/ExploreNavigationContext';
 import { useShowActions } from '../contexts/ShowActionsContext';
 import StyledReservedPopup from '../components/StyledReservedPopup';
 import { ThemeColors } from '../theme/colors';
-import { TabKey, HistoryItem, ReservationItem, TrendingShow, FollowingShow } from '../types/myList';
+import { TabKey, ReservationItem, TrendingShow, FollowingShow } from '../types/myList';
 import { Show } from '../types/types';
 
 const Tab = createMaterialTopTabNavigator<{
   following: undefined;
-  history: undefined;
   reserved: undefined;
 }>();
 
@@ -71,8 +63,11 @@ export default function MyListScreen() {
     removeReservedShow,
     setReservedShows,
     setBookmarkedShows,
+    addBookmarkedShow,
+    removeBookmarkedShow,
     isShowReserved,
   } = useShowActions();
+  const cacheScope = useCacheScope();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Get initial tab from route params (e.g., when navigating from Profile)
@@ -80,87 +75,46 @@ export default function MyListScreen() {
 
   const [tabKey, setTabKey] = useState<TabKey>(initialTab);
   const isFollowingFocused = tabKey === 'following';
-  const isHistoryFocused = tabKey === 'history';
   const isReservedFocused = tabKey === 'reserved';
 
   const {
-    following: cachedFollowing,
-    isLoading: loadingFollowingCache,
+    following,
+    trending,
+    isLoading: loadingFollowing,
     refreshFollowing: refreshFollowingCache,
     invalidateCache: invalidateFollowingCache,
+    optimisticRemove,
+    optimisticRevert,
   } = useFollowing(true, isFollowingFocused);
 
   const {
-    history: cachedHistory,
-    isLoading: loadingHistoryCache,
-    isLoadingMore: loadingMoreHistoryCache,
-    hasNext: historyHasNextCache,
-    currentPage: historyPageCache,
-    loadMoreHistory,
-    refreshHistory: refreshHistoryCache,
-    invalidateCache: invalidateHistoryCache,
-  } = useWatchHistory(true, isHistoryFocused);
-
-  const {
-    reserved: cachedReserved,
-    comingSoon: cachedComingSoon,
-    isLoading: loadingReservedCache,
+    reserved,
+    comingSoon,
+    isLoading: loadingReserved,
     refreshReserved: refreshReservedCache,
     refreshComingSoon: refreshComingSoonCache,
     invalidateCache: invalidateReservedCache,
   } = useReserved(true, isReservedFocused);
 
-  const [following, setFollowing] = useState<FollowingShow[]>([]);
-  const [loadingFollowing, setLoadingFollowing] = useState(false);
-  const [trending, setTrending] = useState<TrendingShow[]>([]);
-  const [reserved, setReserved] = useState<ReservationItem[]>([]);
-  const [loadingReserved, setLoadingReserved] = useState(false);
-  const [comingSoon, setComingSoon] = useState<TrendingShow[]>([]);
-  const [history, setHistory] = useState<HistoryItem[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
-  const [historyPage, setHistoryPage] = useState(1);
-  const [historyHasNext, setHistoryHasNext] = useState(false);
-  const [loadingMoreHistory, setLoadingMoreHistory] = useState(false);
-
+  // Sync following → ShowActionsContext
   useEffect(() => {
-    setFollowing(cachedFollowing || []);
-    setLoadingFollowing(loadingFollowingCache);
-
-    if (cachedFollowing) {
-      const bookmarkedIds = cachedFollowing.map((item: FollowingShow) => item.id);
+    if (following.length > 0) {
+      const bookmarkedIds = following.map((item: FollowingShow) => item.id);
       setBookmarkedShows(bookmarkedIds);
     }
-  }, [cachedFollowing, loadingFollowingCache, setBookmarkedShows]);
+  }, [following, setBookmarkedShows]);
 
+  // Sync reserved → ShowActionsContext
   useEffect(() => {
-    setHistory(cachedHistory || []);
-    setLoadingHistory(loadingHistoryCache);
-    setLoadingMoreHistory(loadingMoreHistoryCache);
-    setHistoryHasNext(historyHasNextCache);
-    setHistoryPage(historyPageCache);
-  }, [
-    cachedHistory,
-    loadingHistoryCache,
-    loadingMoreHistoryCache,
-    historyHasNextCache,
-    historyPageCache,
-  ]);
-
-  useEffect(() => {
-    setReserved(cachedReserved || []);
-    setComingSoon(cachedComingSoon || []);
-    setLoadingReserved(loadingReservedCache);
-
-    if (cachedReserved) {
-      const reservedIds = cachedReserved.map((item: ReservationItem) => item.show.id);
+    if (reserved.length > 0) {
+      const reservedIds = reserved.map((item: ReservationItem) => item.show.id);
       setReservedShows(reservedIds);
     }
-  }, [cachedReserved, cachedComingSoon, loadingReservedCache, setReservedShows]);
+  }, [reserved, setReservedShows]);
 
   const [isChoosing, setChoosing] = useState(false);
 
   const [selectedShows, setSelectedShows] = useState<number[]>([]);
-  const [selectedHistory, setSelectedHistory] = useState<number[]>([]);
 
   const [showConfirm, setShowConfirm] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -232,64 +186,35 @@ export default function MyListScreen() {
     trackScreenView('MyList', {
       active_tab: tabKey,
       following_count: following.length,
-      history_count: history.length,
       reserved_count: reserved.length,
       trending_count: trending.length,
       platform: Platform.OS,
     });
-  }, [tabKey, following.length, history.length, reserved.length, trending.length]);
-
-  const fetchFollowing = useCallback(async () => {
-    await refreshFollowingCache(true);
-    try {
-      const res = await getFollowingShows();
-      setTrending(res.data?.trending || []);
-    } catch (error: any) {
-      setTrending([]);
-    }
-  }, [refreshFollowingCache]);
-
-  const fetchReserved = useCallback(async () => {
-    await refreshReservedCache(true);
-  }, [refreshReservedCache]);
-
-  const fetchComingSoon = useCallback(async () => {
-    await refreshComingSoonCache(true);
-  }, [refreshComingSoonCache]);
-
-  const fetchHistory = useCallback(
-    async (page: number = 1) => {
-      if (page === 1) {
-        await refreshHistoryCache(true);
-      } else {
-        await loadMoreHistory();
-      }
-    },
-    [refreshHistoryCache, loadMoreHistory]
-  );
+  }, [tabKey, following.length, reserved.length, trending.length]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      if (tabKey === 'following') await fetchFollowing();
+      if (tabKey === 'following') await refreshFollowingCache(true);
       else if (tabKey === 'reserved') {
-        await fetchReserved();
-        await fetchComingSoon();
-      } else await fetchHistory(1);
+        await refreshReservedCache(true);
+        await refreshComingSoonCache(true);
+      }
     } catch {
     } finally {
       setRefreshing(false);
     }
-  }, [tabKey, fetchFollowing, fetchReserved, fetchHistory, fetchComingSoon]);
+  }, [tabKey, refreshFollowingCache, refreshReservedCache, refreshComingSoonCache]);
 
+  // Refresh data when switching tabs (cache-respecting, not forced)
   useEffect(() => {
     if (isChoosing) return;
-    if (tabKey === 'following') fetchFollowing();
+    if (tabKey === 'following') refreshFollowingCache(false);
     else if (tabKey === 'reserved') {
-      fetchReserved();
-      fetchComingSoon();
-    } else fetchHistory(1);
-  }, [tabKey, fetchFollowing, fetchReserved, fetchHistory, fetchComingSoon, isChoosing]);
+      refreshReservedCache(false);
+      refreshComingSoonCache(false);
+    }
+  }, [tabKey, refreshFollowingCache, refreshReservedCache, refreshComingSoonCache, isChoosing]);
 
   const toggleSelect = useCallback(
     (id: number) => {
@@ -306,19 +231,9 @@ export default function MyListScreen() {
         return;
       lastToggleCall.current = { id, timestamp: now };
 
-      if (tabKey === 'following') {
-        setSelectedShows((prev) =>
-          prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-        );
-      } else if (tabKey === 'reserved') {
-        setSelectedShows((prev) =>
-          prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-        );
-      } else {
-        setSelectedHistory((prev) =>
-          prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-        );
-      }
+      setSelectedShows((prev) =>
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      );
     },
     [tabKey]
   );
@@ -326,13 +241,11 @@ export default function MyListScreen() {
   const enterChoose = useCallback(() => {
     setChoosing(true);
     setSelectedShows([]);
-    setSelectedHistory([]);
   }, []);
 
   const exitChoose = useCallback(() => {
     setChoosing(false);
     setSelectedShows([]);
-    setSelectedHistory([]);
   }, []);
 
   useEffect(() => {
@@ -365,8 +278,12 @@ export default function MyListScreen() {
           show_ids: showIdsToRemove,
           platform: Platform.OS,
         });
-        await invalidateFollowingCache();
-        await fetchFollowing();
+        // Update MMKV cache + hook state to match — don't force refresh (backend cache may be stale)
+        for (const showId of showIdsToRemove) {
+          await myListCacheService.optimisticRemoveFollowing(cacheScope, showId);
+          optimisticRemove(showId);
+          removeBookmarkedShow(showId);
+        }
       } else if (tabKey === 'reserved') {
         if (!selectedShows.length) return;
         const showIdsToRemove = selectedShows
@@ -384,17 +301,13 @@ export default function MyListScreen() {
           show_ids: showIdsToRemove,
           platform: Platform.OS,
         });
-        await invalidateReservedCache();
-        await fetchReserved();
-      } else {
-        if (!selectedHistory.length) return;
-        await deleteWatchHistory(selectedHistory);
-        await trackEvent('watch_history_deleted', {
-          count: selectedHistory.length,
-          platform: Platform.OS,
-        });
-        await invalidateHistoryCache();
-        await fetchHistory(1);
+        // Update MMKV cache to match — don't force refresh (backend cache may be stale)
+        for (const showId of showIdsToRemove) {
+          await myListCacheService.optimisticRemoveReserved(cacheScope, showId);
+          removeReservedShow(showId);
+        }
+        // Re-read MMKV so hook state reflects the removal
+        await refreshReservedCache(false);
       }
       setShowConfirm(false);
       exitChoose();
@@ -409,23 +322,43 @@ export default function MyListScreen() {
 
   const handleBookmarkShow = useCallback(
     async (showId: number) => {
+      // 1. Optimistic UI: remove from list + context immediately
+      const previousFollowing = following;
+      optimisticRemove(showId);
+      removeBookmarkedShow(showId);
+
       try {
+        // 2. Await API call
         await unbookmarkShow(showId);
-        await trackEvent('show_unbookmarked', {
+
+        // 3. On success: update MMKV cache to match UI
+        await myListCacheService.optimisticRemoveFollowing(cacheScope, showId);
+
+        trackEvent('show_unbookmarked', {
           show_id: showId,
           from: 'my_list_following',
           platform: Platform.OS,
-        });
-        await invalidateFollowingCache();
-        await refreshFollowingCache(true);
+        }).catch(() => {});
       } catch (error) {
+        // 4. On failure: full rollback (UI + context). Cache was never touched.
+        optimisticRevert(previousFollowing);
+        addBookmarkedShow(showId);
         handleError(error, 'handleBookmarkShow', {
           showAlert: true,
           fallbackMessage: t('my_list_screen.failed_to_unbookmark_show'),
         });
       }
     },
-    [handleError, t, invalidateFollowingCache, refreshFollowingCache]
+    [
+      following,
+      optimisticRemove,
+      optimisticRevert,
+      removeBookmarkedShow,
+      addBookmarkedShow,
+      handleError,
+      t,
+      cacheScope,
+    ]
   );
 
   const showPopup = useCallback((config: typeof popupConfig) => {
@@ -482,7 +415,7 @@ export default function MyListScreen() {
     if (!selectedShow) return;
     const isCurrentlyReserved = reserved.some((item) => item.show?.id === selectedShow.id);
 
-    // Optimistic context update before API call
+    // 1. Optimistic context update (instant UI feedback)
     if (isCurrentlyReserved) {
       removeReservedShow(selectedShow.id);
     } else {
@@ -491,16 +424,34 @@ export default function MyListScreen() {
     setDrawerVisible(false);
 
     try {
+      // 2. Await API call
       if (isCurrentlyReserved) {
         await deleteReservedShows([selectedShow.id]);
       } else {
         await reserveShowApi(selectedShow.id);
       }
-      // Force refresh from API (backend signal has already invalidated Redis)
-      await refreshReservedCache(true);
+
+      // 3. On success: update MMKV cache to match UI
+      if (isCurrentlyReserved) {
+        await myListCacheService.optimisticRemoveReserved(cacheScope, selectedShow.id);
+      } else {
+        await myListCacheService.optimisticAddReserved(cacheScope, {
+          id: selectedShow.id,
+          title: selectedShow.title,
+          description: selectedShow.description,
+          thumbnail: selectedShow.thumbnail,
+          genre: selectedShow.genre,
+          is_coming_soon: selectedShow.is_coming_soon,
+          episode_count: selectedShow.episode_count,
+          reserved_count: selectedShow.reserved_count,
+        });
+      }
+      // Re-read MMKV so hook state reflects the change
+      await refreshReservedCache(false);
+      // Refresh coming soon (reservation changes which shows appear here)
       await refreshComingSoonCache(true);
     } catch (e) {
-      // Revert context on failure
+      // 4. On failure: revert context (cache was never touched)
       if (isCurrentlyReserved) {
         addReservedShow(selectedShow.id);
       } else {
@@ -526,7 +477,7 @@ export default function MyListScreen() {
     hidePopup,
     addReservedShow,
     removeReservedShow,
-    refreshReservedCache,
+    cacheScope,
     refreshComingSoonCache,
   ]);
 
@@ -545,9 +496,7 @@ export default function MyListScreen() {
 
   const removeDisabled = () => {
     if (!isChoosing) return true;
-    if (tabKey === 'following') return selectedShows.length === 0;
-    else if (tabKey === 'reserved') return selectedShows.length === 0;
-    else return selectedHistory.length === 0;
+    return selectedShows.length === 0;
   };
 
   const renderHeader = () => {
@@ -593,113 +542,73 @@ export default function MyListScreen() {
             <View
               style={{
                 flexDirection: 'row',
+                justifyContent: 'center',
                 alignItems: 'center',
                 marginBottom: scaleSize(4),
                 display: isChoosing ? 'none' : 'flex',
                 backgroundColor: colors.background.primary,
               }}
             >
-              <View style={{ flex: 1 }}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    flex: 1,
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  {props.state.routes.map((route, index) => {
-                    const isFocused = props.state.index === index;
-                    const onPress = () => {
-                      const event = props.navigation.emit({
-                        type: 'tabPress',
-                        target: route.key,
-                        canPreventDefault: true,
-                      });
-                      if (!isFocused && !event.defaultPrevented)
-                        props.navigation.navigate(route.name);
-                    };
-                    let label;
-                    if (route.name === 'following') label = t('my_list_screen.following_tab');
-                    else if (route.name === 'history')
-                      label = t('my_list_screen.watch_history_tab');
-                    else label = t('my_list_screen.reserved_tab');
+              {props.state.routes.map((route, index) => {
+                const isFocused = props.state.index === index;
+                const onPress = () => {
+                  const event = props.navigation.emit({
+                    type: 'tabPress',
+                    target: route.key,
+                    canPreventDefault: true,
+                  });
+                  if (!isFocused && !event.defaultPrevented) props.navigation.navigate(route.name);
+                };
+                const label =
+                  route.name === 'following'
+                    ? t('my_list_screen.following_tab')
+                    : t('my_list_screen.reserved_tab');
 
-                    return (
-                      <TouchableOpacity
-                        key={route.key}
-                        onPress={onPress}
-                        style={{
-                          justifyContent: 'center',
-                          paddingVertical: scaleSize(12),
-                          paddingHorizontal: scaleSize(16),
-                          maxWidth: scaleSize(130),
-                        }}
-                      >
-                        <GlobalText
-                          style={{
-                            fontSize: scaleFontSize(14),
-                            fontWeight: '600',
-                            color: isFocused ? colors.text.primary : colors.text.muted,
-                            textTransform: 'none',
-                            textAlign: 'center',
-                          }}
-                          numberOfLines={1}
-                          ellipsizeMode="tail"
-                          onLayout={(e) => {
-                            const w = e.nativeEvent.layout.width;
-                            setTabLabelWidths((prev) =>
-                              prev[route.key] === w ? prev : { ...prev, [route.key]: w }
-                            );
-                          }}
-                        >
-                          {label}
-                        </GlobalText>
-                        {isFocused && (
-                          <View
-                            style={{
-                              position: 'absolute',
-                              bottom: 0,
-                              height: 3,
-                              backgroundColor: colors.brand.primary,
-                              marginLeft: scaleSize(16),
-                              borderRadius: 1.5,
-                              width: tabLabelWidths[route.key] || 0,
-                            }}
-                          />
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-              <View
-                style={{
-                  padding: scaleSize(12),
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                }}
-              >
-                {tabKey !== 'following' ? (
+                return (
                   <TouchableOpacity
-                    onPress={enterChoose}
-                    activeOpacity={0.7}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  >
-                    <MenuIcon
-                      height={scaleSize(22)}
-                      width={scaleSize(22)}
-                      color={colors.icon.secondary}
-                    />
-                  </TouchableOpacity>
-                ) : (
-                  <View
+                    key={route.key}
+                    onPress={onPress}
                     style={{
-                      width: scaleSize(22),
-                      height: scaleSize(22),
+                      flex: 1,
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      paddingVertical: scaleSize(12),
                     }}
-                  />
-                )}
-              </View>
+                  >
+                    <GlobalText
+                      style={{
+                        fontSize: scaleFontSize(14),
+                        fontWeight: '600',
+                        color: isFocused ? colors.text.primary : colors.text.muted,
+                        textTransform: 'none',
+                        textAlign: 'center',
+                      }}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                      onLayout={(e) => {
+                        const w = e.nativeEvent.layout.width;
+                        setTabLabelWidths((prev) =>
+                          prev[route.key] === w ? prev : { ...prev, [route.key]: w }
+                        );
+                      }}
+                    >
+                      {label}
+                    </GlobalText>
+                    {isFocused && (
+                      <View
+                        style={{
+                          position: 'absolute',
+                          bottom: 0,
+                          height: 3,
+                          backgroundColor: colors.brand.primary,
+                          borderRadius: 1.5,
+                          width: tabLabelWidths[route.key] || 0,
+                        }}
+                      />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           );
         }}
@@ -727,28 +636,6 @@ export default function MyListScreen() {
               navigation={navigation}
               t={t}
               listRef={followingListRef}
-              activePressRef={activePress}
-              colors={colors}
-              styles={styles}
-            />
-          )}
-        </Tab.Screen>
-
-        <Tab.Screen name="history" options={{ tabBarLabel: t('my_list_screen.watch_history_tab') }}>
-          {() => (
-            <HistoryTabContent
-              loading={loadingHistory}
-              data={history}
-              refreshing={refreshing}
-              loadMore={loadMoreHistory}
-              isChoosing={isChoosing}
-              selectedHistory={selectedHistory}
-              onRefresh={onRefresh}
-              onToggleSelect={toggleSelect}
-              enterChoose={enterChoose}
-              navigation={navigation}
-              trending={trending}
-              t={t}
               activePressRef={activePress}
               colors={colors}
               styles={styles}

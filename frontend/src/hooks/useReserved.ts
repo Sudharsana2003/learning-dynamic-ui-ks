@@ -27,49 +27,53 @@ export const useReserved = (autoRefresh = true, isScreenFocused = true): UseRese
   const [comingSoon, setComingSoon] = useState<TrendingShow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const inFlight = useRef(false);
+  const reservedInFlight = useRef(false);
+  const comingSoonInFlight = useRef(false);
+  const hasLoadedOnce = useRef(false);
 
   const cacheScope = useCacheScope();
 
   const refreshReserved = useCallback(
     async (forceRefresh: boolean = false) => {
-      if (inFlight.current) return;
-      inFlight.current = true;
+      if (reservedInFlight.current) return;
+      reservedInFlight.current = true;
 
       try {
         setError(null);
-
-        // Try to load from cache first
         const cached = await myListCacheService.getCachedReserved(cacheScope);
-
-        if (cached?.data) {
-          setReserved(cached.data);
-        }
-
-        // Check if cache is stale
         const isStale = await myListCacheService.isReservedStale(cacheScope);
 
-        if (!forceRefresh && !isStale && cached) {
+        // Fresh cache + not forced → single state update, no API call
+        if (!forceRefresh && !isStale && cached?.data) {
+          setReserved(cached.data);
+          setIsLoading(false);
+          hasLoadedOnce.current = true;
           return;
         }
 
-        // Show loading only if we don't have cached data
-        if (!cached?.data) {
+        // First load with no data → show loading
+        if (!hasLoadedOnce.current && !cached?.data) {
           setIsLoading(true);
         }
+        // First load with stale cache → show stale while fetching
+        else if (!hasLoadedOnce.current && cached?.data) {
+          setReserved(cached.data);
+        }
+        // Subsequent refreshes: keep current UI, avoid cache→API flicker
 
-        // Fetch fresh data
         const result = await myListCacheService.fetchReserved(cacheScope, forceRefresh);
 
-        if (result.data) {
-          setReserved(result.data);
-        }
+        // Re-read MMKV as source of truth (respects optimistic locks)
+        const finalCached = await myListCacheService.getCachedReserved(cacheScope);
+        setReserved(finalCached?.data ?? result.data ?? []);
+
+        hasLoadedOnce.current = true;
       } catch (err: any) {
         setError(err.message || 'Failed to load reserved shows');
         console.error('Error fetching reserved shows:', err);
       } finally {
         setIsLoading(false);
-        inFlight.current = false;
+        reservedInFlight.current = false;
       }
     },
     [cacheScope]
@@ -77,32 +81,30 @@ export const useReserved = (autoRefresh = true, isScreenFocused = true): UseRese
 
   const refreshComingSoon = useCallback(
     async (forceRefresh: boolean = false) => {
+      if (comingSoonInFlight.current) return;
+      comingSoonInFlight.current = true;
+
       try {
         setError(null);
-
-        // Try to load from cache first
         const cached = await myListCacheService.getCachedComingSoon(cacheScope);
-
-        if (cached?.data) {
-          setComingSoon(cached.data);
-        }
-
-        // Check if cache is stale
         const isStale = await myListCacheService.isComingSoonStale(cacheScope);
 
-        if (!forceRefresh && !isStale && cached) {
+        // Fresh cache + not forced → use cache, no API call
+        if (!forceRefresh && !isStale && cached?.data) {
+          setComingSoon(cached.data);
           return;
         }
 
-        // Fetch fresh data
         const result = await myListCacheService.fetchComingSoon(cacheScope, forceRefresh);
 
-        if (result.data) {
-          setComingSoon(result.data);
-        }
+        // Re-read MMKV as source of truth
+        const finalCached = await myListCacheService.getCachedComingSoon(cacheScope);
+        setComingSoon(finalCached?.data ?? result.data ?? []);
       } catch (err: any) {
         setError(err.message || 'Failed to load coming soon shows');
         console.error('Error fetching coming soon shows:', err);
+      } finally {
+        comingSoonInFlight.current = false;
       }
     },
     [cacheScope]
@@ -135,7 +137,6 @@ export const useReserved = (autoRefresh = true, isScreenFocused = true): UseRese
       }
     };
 
-    // Use React Native's AppState for proper mobile app state management
     const subscription = AppState.addEventListener('change', handleReservedRefresh);
 
     // Check staleness periodically instead of blindly refreshing

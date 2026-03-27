@@ -3,6 +3,7 @@ from django.contrib import admin
 from .models import (
     EpisodeResumeState,
     Reservation,
+    SavedShow,
     UserEpisodeUnlock,
     VideoWatchHistory,
 )
@@ -19,6 +20,14 @@ class UserEpisodeUnlockAdmin(admin.ModelAdmin):
         (None, {"fields": ("user", "episode", "coins_spent", "unlock_method")}),
         ("Timestamps", {"fields": ("unlocked_at",), "classes": ("collapse",)}),
     )
+
+
+@admin.register(SavedShow)
+class SavedShowAdmin(admin.ModelAdmin):
+    list_display = ["user", "show", "created_at"]
+    list_filter = ["created_at"]
+    search_fields = ["user__username", "show__title"]
+    readonly_fields = ["created_at"]
 
 
 @admin.register(Reservation)

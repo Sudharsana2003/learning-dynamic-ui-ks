@@ -1167,25 +1167,36 @@ const VideoScreen = ({
       return;
     }
 
-    // Optimistic update: update local state immediately for instant UI feedback
+    // 1. Optimistic UI: update local + context immediately
     setLocalIsInList(true);
     addBookmarkedShow(showId);
-    myListCacheService.invalidateFollowing(cacheScope);
-
-    // Also update shared parent state (applies to all episodes)
     if (setShowBookmarkState) {
       setShowBookmarkState({ showId, isBookmarked: true });
     }
 
-    // Call API in background
     try {
+      // 2. Await API call
       await bookmarkShow(showId);
-      await trackEvent('show_bookmarked_from_video', {
+
+      // 3. On success: update MMKV cache to match UI
+      const showData = episodes[0]?.show;
+      if (showData) {
+        await myListCacheService.optimisticAddFollowing(cacheScope, {
+          id: showData.id,
+          title: showData.title,
+          description: showData.description,
+          thumbnail: showData.thumbnail,
+          genre: showData.genre,
+          episode_count: showData.episode_count,
+        });
+      }
+
+      trackEvent('show_bookmarked_from_video', {
         show_id: showId,
         episode_id: episodeId,
-      });
+      }).catch(() => {});
     } catch (e) {
-      // Revert on failure
+      // 4. On failure: revert UI + context only (cache was never touched)
       setLocalIsInList(false);
       removeBookmarkedShow(showId);
       if (setShowBookmarkState) {
@@ -1208,25 +1219,26 @@ const VideoScreen = ({
       return;
     }
 
-    // Optimistic update: update local state immediately for instant UI feedback
+    // 1. Optimistic UI: update local + context immediately
     setLocalIsInList(false);
     removeBookmarkedShow(showId);
-    myListCacheService.invalidateFollowing(cacheScope);
-
-    // Also update shared parent state (applies to all episodes)
     if (setShowBookmarkState) {
       setShowBookmarkState({ showId, isBookmarked: false });
     }
 
-    // Call API in background
     try {
+      // 2. Await API call
       await unbookmarkShow(showId);
-      await trackEvent('show_unbookmarked_from_video', {
+
+      // 3. On success: update MMKV cache to match UI
+      await myListCacheService.optimisticRemoveFollowing(cacheScope, showId);
+
+      trackEvent('show_unbookmarked_from_video', {
         show_id: showId,
         episode_id: episodeId,
-      });
+      }).catch(() => {});
     } catch (e) {
-      // Revert on failure
+      // 4. On failure: revert UI + context only (cache was never touched)
       setLocalIsInList(true);
       addBookmarkedShow(showId);
       if (setShowBookmarkState) {

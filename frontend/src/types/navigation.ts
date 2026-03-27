@@ -95,7 +95,7 @@ export type RootStackParamList = {
 export type TabParamList = {
   Home: undefined;
   Explore: { trailerId?: number; showId?: number } | undefined;
-  'My List': { initialTab?: 'following' | 'history' | 'reserved' } | undefined;
+  'My List': { initialTab?: 'following' | 'reserved' } | undefined;
   Profile: undefined;
 };
 

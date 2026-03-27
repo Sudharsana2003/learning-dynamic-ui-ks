@@ -1,4 +1,4 @@
-export type TabKey = 'following' | 'history' | 'reserved';
+export type TabKey = 'following' | 'reserved';
 
 export type FollowingItem = {
   id: number;

@@ -43,7 +43,6 @@ import GiftIcon from '../assets/profilePage/gift.svg';
 import LogoutIcon from '../assets/profilePage/logout.svg';
 import MyCoinsCardBG from '../assets/profilePage/MyCoinsCardBG.svg';
 import AudioLanguageIcon from '../assets/profilePage/globe.svg';
-import HistoryIcon from '../assets/profilePage/HistoryIcon.svg';
 import CoinPurchaseBottomSheet from '../components/home/CoinPurchaseBottomSheet';
 import { useLanguages } from '../contexts/LanguagesContext';
 import openExternalLink from '@/utils/externalLinking';
@@ -167,10 +166,6 @@ const ProfileScreen = () => {
 
   const handleAudioLanguagePress = () => {
     navigation.navigate('SelectLanguageScreen', { fromSettings: true });
-  };
-
-  const handleWatchHistory = () => {
-    (navigation as any).navigate('My List', { initialTab: 'history' });
   };
 
   const handleSettings = () => {
@@ -407,26 +402,6 @@ const ProfileScreen = () => {
 
           {/* Menu Options */}
           <View style={styles.menuSection}>
-            <TouchableOpacity style={styles.menuItem} onPress={handleWatchHistory}>
-              <View style={styles.menuItemLeft}>
-                <View style={styles.menuIcon}>
-                  <HistoryIcon
-                    width={scaleSize(24)}
-                    height={scaleSize(24)}
-                    color={colors.icon.primary}
-                  />
-                </View>
-                <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
-                  {t('my_list_screen.watch_history_tab')}
-                </GlobalText>
-              </View>
-              <RightArrow
-                width={scaleSize(6)}
-                height={scaleSize(10)}
-                stroke={colors.icon.primary}
-              />
-            </TouchableOpacity>
-
             {/* My Wallet */}
             {coinSystemEnabled && (
               <TouchableOpacity style={styles.menuItem} onPress={handleMyWallet}>
