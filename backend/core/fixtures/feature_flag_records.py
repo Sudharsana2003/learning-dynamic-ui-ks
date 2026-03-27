@@ -24,7 +24,7 @@ feature_flag_records = [
     },
     {
         "key": "enable_coin_system",
-        "enabled": True,
+        "enabled": False,
         "description": (
             "Enable coin-based episode unlocking and purchases. "
             "When disabled, subscription-only model. "
@@ -35,7 +35,7 @@ feature_flag_records = [
     },
     {
         "key": "enable_screenshot_protection",
-        "enabled": False,
+        "enabled": True,
         "description": "Enable screenshot protection during video playback to prevent content piracy.",
         "scope": "global",
         "allow_posthog_override": True,
@@ -98,7 +98,7 @@ feature_flag_records = [
     },
     {
         "key": "enable_hd_quality",
-        "enabled": False,
+        "enabled": True,
         "description": (
             "Allow normal (non-subscribed) users to access 720p quality. "
             "When enabled, free users can select and stream at 720p without a subscription. "
@@ -141,7 +141,7 @@ feature_flag_records = [
     },
     {
         "key": "enable_show_level_unlock",
-        "enabled": False,
+        "enabled": True,
         "description": (
             "Enable show-level (ticket-mode) unlock sheet on the video player. "
             "When enabled and both enable_coin_system and enable_membership are disabled, "

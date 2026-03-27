@@ -80,7 +80,7 @@ class FeatureFlagService {
           allow_posthog_override: false,
         },
         enable_hd_quality: {
-          enabled: false,
+          enabled: true,
           scope: 'global',
           allow_posthog_override: false,
         },
@@ -100,7 +100,7 @@ class FeatureFlagService {
           allow_posthog_override: false,
         },
         enable_show_level_unlock: {
-          enabled: false,
+          enabled: true,
           scope: 'global',
           allow_posthog_override: false,
         },
